@@ -81,6 +81,7 @@ export function GraphPane({
   );
   const selection = useCommitSelection(orderedOids);
   const clearSelection = selection.clear;
+  const isBatchActive = batchMode || selection.oids.length > 0;
   const selectedCommits = useMemo(() => {
     if (selection.oids.length === 0) {
       return [];
@@ -148,11 +149,11 @@ export function GraphPane({
         </span>
         <button
           type="button"
-          className={batchMode ? "graph-batch-toggle active" : "graph-batch-toggle"}
-          aria-pressed={batchMode}
+          className={isBatchActive ? "graph-batch-toggle active" : "graph-batch-toggle"}
+          aria-pressed={isBatchActive}
           title={t("graph.batchModeToggleTitle")}
           onClick={() => {
-            if (batchMode) {
+            if (isBatchActive) {
               exitBatchMode();
             } else {
               setBatchMode(true);
@@ -276,14 +277,24 @@ export function GraphPane({
           }
           onScrollTop={scrollRestore?.onScroll}
           onSelect={(oid) => {
-            if (!batchMode) {
+            if (!isBatchActive) {
               clearSelection();
             }
             selection.setAnchor(oid);
             onSelect(oid);
           }}
-          onRangeSelect={selection.selectRange}
-          onToggleSelect={selection.toggle}
+          onRangeSelect={(oid) => {
+            selection.selectRange(oid);
+            if (selectedOid !== null) {
+              onSelect(oid);
+            }
+          }}
+          onToggleSelect={(oid, options) => {
+            selection.toggle(oid, options);
+            if (selectedOid !== null) {
+              onSelect(oid);
+            }
+          }}
           onCtrlSelect={onCtrlSelect}
           onContextMenu={onContextMenu}
           selectionIndexOf={selection.indexOf}

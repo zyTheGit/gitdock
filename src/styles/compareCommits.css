@@ -190,9 +190,9 @@
 .commit-explorer-item {
   width: 100%;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 7px 10px;
+  flex-direction: row;
+  align-items: stretch;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -200,6 +200,10 @@
   font-size: 12px;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.commit-explorer-item.is-batch-active {
+  cursor: pointer;
 }
 
 .commit-explorer-item:hover {
@@ -215,8 +219,26 @@
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+.commit-explorer-check-hit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  cursor: pointer;
+}
+
+.commit-explorer-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 10px 7px 0;
+}
+
 .commit-explorer-check {
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 18px;
@@ -227,21 +249,24 @@
   background: var(--bg-panel);
   color: var(--muted);
   font-size: 10.5px;
-  flex: none;
-  cursor: pointer;
+  opacity: 0.28;
+  transition: opacity 0.12s ease, border-color 0.12s ease, background 0.12s ease;
 }
 
 .commit-explorer-item:hover .commit-explorer-check,
-.commit-explorer-check.is-visible,
-.commit-explorer-check.is-selected {
-  display: inline-flex;
+.commit-explorer-check.is-visible {
+  opacity: 0.9;
 }
 
-.commit-explorer-check:hover {
+.commit-explorer-check-hit:hover .commit-explorer-check {
+  opacity: 1;
   border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
-.commit-explorer-check.is-selected {
+.commit-explorer-check.is-selected,
+.commit-explorer-check-hit:hover .commit-explorer-check.is-selected {
+  opacity: 1;
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
