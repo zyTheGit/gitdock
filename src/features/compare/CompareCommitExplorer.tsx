@@ -128,6 +128,7 @@ export function CompareCommitExplorer({
   const selection = useCommitSelection(flatOids);
   const clearSelection = selection.clear;
   const setSelectionAnchor = selection.setAnchor;
+  const isBatchActive = batchMode || selection.oids.length > 0;
 
   const selectedCommits = useMemo(() => {
     if (selection.oids.length === 0) {
@@ -267,7 +268,7 @@ export function CompareCommitExplorer({
   };
 
   const handleCommitMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
-    if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
+    if (isBatchActive || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
       event.preventDefault();
       return;
     }
@@ -286,22 +287,26 @@ export function CompareCommitExplorer({
       } else {
         selection.toggle(oid, { includeAnchor: false });
       }
+      setSelectedOid(oid);
       return;
     }
     if (event.shiftKey) {
       event.preventDefault();
       window.getSelection()?.removeAllRanges();
       selection.selectRange(oid);
+      setSelectedOid(oid);
       return;
     }
     if (event.altKey) {
       event.preventDefault();
       selection.toggle(oid, { includeAnchor: true });
+      setSelectedOid(oid);
       return;
     }
-    if (batchMode) {
+    if (isBatchActive) {
       event.preventDefault();
       selection.toggle(oid, { includeAnchor: false });
+      setSelectedOid(oid);
       return;
     }
     clearSelection();
@@ -348,6 +353,7 @@ export function CompareCommitExplorer({
                     type="button"
                     className={[
                       "commit-explorer-item",
+                      isBatchActive ? "is-batch-active" : "",
                       active && selection.oids.length === 0 ? "active" : "",
                       batchSelected ? "batch-selected" : "",
                       eqOid ? "equivalent" : "",
@@ -362,39 +368,45 @@ export function CompareCommitExplorer({
                     }}
                     title={commit.oid}
                   >
-                    <div className="commit-explorer-row-top">
+                    <span
+                      className="commit-explorer-check-hit"
+                      data-select-toggle={commit.oid}
+                      role="checkbox"
+                      aria-checked={batchSelected}
+                      aria-label={t("graph.toggleSelectCommitAria")}
+                      title={t("graph.toggleSelectCommitTitle")}
+                    >
                       <span
                         className={[
                           "commit-explorer-check",
                           batchSelected ? "is-selected mono" : "",
-                          batchMode || selection.oids.length > 0 ? "is-visible" : "",
+                          isBatchActive ? "is-visible" : "",
                         ]
                           .filter(Boolean)
                           .join(" ")}
-                        data-select-toggle={commit.oid}
-                        role="checkbox"
-                        aria-checked={batchSelected}
-                        aria-label={t("graph.toggleSelectCommitAria")}
-                        title={t("graph.toggleSelectCommitTitle")}
                       >
                         {batchSelected ? selectionIndex + 1 : ""}
                       </span>
-                      <span className="commit-explorer-summary">
-                        {commit.summary || t("graph.noSummary")}
-                      </span>
-                      {eqOid && (
-                        <span
-                          className="commit-eq-badge"
-                          title={t("compare.equivalentHint", { oid: eqOid.slice(0, 8) })}
-                        >
-                          =
+                    </span>
+                    <div className="commit-explorer-body">
+                      <div className="commit-explorer-row-top">
+                        <span className="commit-explorer-summary">
+                          {commit.summary || t("graph.noSummary")}
                         </span>
-                      )}
-                    </div>
-                    <div className="commit-explorer-row-meta muted">
-                      <span className="commit-explorer-author">{commit.author_name}</span>
-                      <span>{formatDate(commit.authored_at)}</span>
-                      <span className="mono">{commit.short_oid}</span>
+                        {eqOid && (
+                          <span
+                            className="commit-eq-badge"
+                            title={t("compare.equivalentHint", { oid: eqOid.slice(0, 8) })}
+                          >
+                            =
+                          </span>
+                        )}
+                      </div>
+                      <div className="commit-explorer-row-meta muted">
+                        <span className="commit-explorer-author">{commit.author_name}</span>
+                        <span>{formatDate(commit.authored_at)}</span>
+                        <span className="mono">{commit.short_oid}</span>
+                      </div>
                     </div>
                   </button>
                 </li>
@@ -429,11 +441,11 @@ export function CompareCommitExplorer({
             )}
             <button
               type="button"
-              className={batchMode ? "graph-batch-toggle active" : "graph-batch-toggle"}
-              aria-pressed={batchMode}
+              className={isBatchActive ? "graph-batch-toggle active" : "graph-batch-toggle"}
+              aria-pressed={isBatchActive}
               title={t("graph.batchModeToggleTitle")}
               onClick={() => {
-                if (batchMode) {
+                if (isBatchActive) {
                   exitBatchMode();
                 } else {
                   setBatchMode(true);

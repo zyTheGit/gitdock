@@ -99,6 +99,10 @@
   user-select: none;
 }
 
+.graph-list.is-batch-active .graph-row {
+  cursor: pointer;
+}
+
 .graph-row:hover {
   background: var(--row-hover);
 }
@@ -107,13 +111,24 @@
   background: var(--accent-soft);
 }
 
-/* 批量选择：左侧强调条 + 行内点选勾选框/序号，区别于单条详情选中。 */
+/* 批量选择：左侧强调条 + 行首固定宽度点选热区，避免 hover 显隐导致文字跳动。 */
 .graph-row.batch-selected {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+.graph-row-check-hit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 100%;
+  margin-right: -8px;
+  cursor: pointer;
+}
+
 .graph-row-check {
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 18px;
@@ -124,21 +139,24 @@
   background: var(--bg-panel);
   color: var(--muted);
   font-size: 10.5px;
-  flex: none;
-  cursor: pointer;
+  opacity: 0.28;
+  transition: opacity 0.12s ease, border-color 0.12s ease, background 0.12s ease;
 }
 
 .graph-row:hover .graph-row-check,
-.graph-row-check.is-visible,
-.graph-row-check.is-selected {
-  display: inline-flex;
+.graph-row-check.is-visible {
+  opacity: 0.9;
 }
 
-.graph-row-check:hover {
+.graph-row-check-hit:hover .graph-row-check {
+  opacity: 1;
   border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
-.graph-row-check.is-selected {
+.graph-row-check.is-selected,
+.graph-row-check-hit:hover .graph-row-check.is-selected {
+  opacity: 1;
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);

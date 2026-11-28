@@ -66,8 +66,14 @@ export const GraphRow = memo(function GraphRow({
       aria-selected={selected && !batchActive}
       style={{ transform: `translateY(${start}px)`, height }}
     >
-      <GraphCell layout={layout} laneCount={laneCount} height={height} />
-      <div className="graph-row-summary">
+      <span
+        className="graph-row-check-hit"
+        data-select-toggle={oid}
+        role="checkbox"
+        aria-checked={selectionIndex >= 0}
+        aria-label={t("graph.toggleSelectCommitAria")}
+        title={t("graph.toggleSelectCommitTitle")}
+      >
         <span
           className={[
             "graph-row-check",
@@ -76,14 +82,12 @@ export const GraphRow = memo(function GraphRow({
           ]
             .filter(Boolean)
             .join(" ")}
-          data-select-toggle={oid}
-          role="checkbox"
-          aria-checked={selectionIndex >= 0}
-          aria-label={t("graph.toggleSelectCommitAria")}
-          title={t("graph.toggleSelectCommitTitle")}
         >
           {selectionIndex >= 0 ? selectionIndex + 1 : ""}
         </span>
+      </span>
+      <GraphCell layout={layout} laneCount={laneCount} height={height} />
+      <div className="graph-row-summary">
         <span className="commit-summary">{commit?.summary || t("graph.noSummary")}</span>
         {commit?.refs.map((badge) => (
           <span className="ref-group" key={`${badge.kind}:${badge.name}`}>

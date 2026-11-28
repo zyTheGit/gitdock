@@ -151,17 +151,21 @@ export function GraphList({
   // 行交互全部委托到列表容器一次挂接，行组件不再携带回调 props，
   // GraphRow 靠 memo 浅比较即可阻断无关状态（toast、悬浮卡等）引发的全行重渲染。
   const hoveredOidRef = useRef<string | null>(null);
+  const multiSelectActive = batchMode || selectedOids.length > 0;
 
-  const handleListMouseDown = useCallback((event: MouseEvent<HTMLDivElement>) => {
-    if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
-      // macOS WebKit 在 Shift+点击前先触发 mousedown 选区锚定，必须在 mousedown 阶段阻止默认选区行为。
-      event.preventDefault();
-      return;
-    }
-    if ((event.target as Element).closest("[data-select-toggle]")) {
-      event.preventDefault();
-    }
-  }, []);
+  const handleListMouseDown = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      if (multiSelectActive || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
+        // macOS WebKit 在 Shift+点击前先触发 mousedown 选区锚定，必须在 mousedown 阶段阻止默认选区行为。
+        event.preventDefault();
+        return;
+      }
+      if ((event.target as Element).closest("[data-select-toggle]")) {
+        event.preventDefault();
+      }
+    },
+    [multiSelectActive],
+  );
 
   const handleListClick = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
@@ -200,14 +204,22 @@ export function GraphList({
         onCtrlSelect(commit);
         return;
       }
-      if (batchMode && onToggleSelect) {
+      if (multiSelectActive && onToggleSelect) {
         event.preventDefault();
         onToggleSelect(oid, { includeAnchor: false });
         return;
       }
       onSelect(oid);
     },
-    [batchMode, commitsByOid, cancelHover, onCtrlSelect, onRangeSelect, onSelect, onToggleSelect],
+    [
+      multiSelectActive,
+      commitsByOid,
+      cancelHover,
+      onCtrlSelect,
+      onRangeSelect,
+      onSelect,
+      onToggleSelect,
+    ],
   );
 
   const handleListContextMenu = useCallback(
@@ -315,7 +327,7 @@ export function GraphList({
 
   return (
     <div
-      className="graph-list"
+      className={multiSelectActive ? "graph-list is-batch-active" : "graph-list"}
       ref={scrollRef}
       tabIndex={0}
       role="listbox"
