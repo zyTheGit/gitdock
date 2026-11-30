@@ -456,17 +456,6 @@ export function CompareCommitExplorer({
             </button>
           </div>
         )}
-        <CompareCommitBatchBar
-          selectedCommits={selectedCommits}
-          batchMode={batchMode}
-          writeDisabled={writeDisabled}
-          onCherryPick={onCherryPick}
-          onRevert={onRevert}
-          onBatchCherryPick={onBatchCherryPick}
-          onBatchRevert={onBatchRevert}
-          onClear={clearSelection}
-          onExitBatchMode={exitBatchMode}
-        />
         <div className="commit-explorer-groups">
           {renderGroup(
             "compare",
@@ -480,6 +469,17 @@ export function CompareCommitExplorer({
             setBaseCollapsed((v) => !v),
           )}
         </div>
+        <CompareCommitBatchBar
+          selectedCommits={selectedCommits}
+          batchMode={batchMode}
+          writeDisabled={writeDisabled}
+          onCherryPick={onCherryPick}
+          onRevert={onRevert}
+          onBatchCherryPick={onBatchCherryPick}
+          onBatchRevert={onBatchRevert}
+          onClear={clearSelection}
+          onExitBatchMode={exitBatchMode}
+        />
       </div>
 
       <div className="commit-explorer-detail">

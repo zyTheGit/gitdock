@@ -6,6 +6,8 @@
 //! PATH 只取绝对条目、绝不启动进程。
 
 mod installer;
+#[cfg(any(target_os = "macos", test))]
+mod macos_paths;
 mod paths;
 mod reveal;
 mod shell;
@@ -13,7 +15,10 @@ mod tools;
 mod url;
 
 pub(crate) use installer::{launch_installer, InstallerLaunchMode};
-pub(crate) use paths::{absolute_path_entries, configure_external_tool_env, same_path};
+pub(crate) use paths::{
+    absolute_path_entries, configure_external_tool_env, enriched_terminal_path,
+    executable_search_dirs, expand_user_path, same_path,
+};
 pub(crate) use reveal::{resolve_in_repo, reveal};
 #[cfg(windows)]
 pub(crate) use shell::detect_git_bash;

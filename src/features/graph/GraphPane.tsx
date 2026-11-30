@@ -189,6 +189,53 @@ export function GraphPane({
         </div>
       )}
 
+      <div className="graph-scroll">
+        <GraphList
+          view={view}
+          loading={loading}
+          loadingMore={loadingMore}
+          selectedOid={selectedOid}
+          selectedOids={selection.oids}
+          batchMode={batchMode}
+          focusedOid={focusedOid}
+          focusSeq={focusSeq}
+          scrollRestore={
+            scrollRestore
+              ? {
+                  top: scrollRestore.top,
+                  ownerPath: repo.path,
+                  loadedPath: graph.loadedRepo,
+                  onConsumed: scrollRestore.onConsumed,
+                }
+              : null
+          }
+          onScrollTop={scrollRestore?.onScroll}
+          onSelect={(oid) => {
+            if (!isBatchActive) {
+              clearSelection();
+            }
+            selection.setAnchor(oid);
+            onSelect(oid);
+          }}
+          onRangeSelect={(oid) => {
+            selection.selectRange(oid);
+            if (selectedOid !== null) {
+              onSelect(oid);
+            }
+          }}
+          onToggleSelect={(oid, options) => {
+            selection.toggle(oid, options);
+            if (selectedOid !== null) {
+              onSelect(oid);
+            }
+          }}
+          onCtrlSelect={onCtrlSelect}
+          onContextMenu={onContextMenu}
+          selectionIndexOf={selection.indexOf}
+          onLoadMore={() => void graph.loadMore()}
+        />
+      </div>
+
       {(batchMode || selectedCommits.length >= 1) && (
         <div className="graph-batch-bar" role="region" aria-label={t("graph.batchBarAria")}>
           <span className="graph-batch-count">
@@ -254,53 +301,6 @@ export function GraphPane({
           </div>
         </div>
       )}
-
-      <div className="graph-scroll">
-        <GraphList
-          view={view}
-          loading={loading}
-          loadingMore={loadingMore}
-          selectedOid={selectedOid}
-          selectedOids={selection.oids}
-          batchMode={batchMode}
-          focusedOid={focusedOid}
-          focusSeq={focusSeq}
-          scrollRestore={
-            scrollRestore
-              ? {
-                  top: scrollRestore.top,
-                  ownerPath: repo.path,
-                  loadedPath: graph.loadedRepo,
-                  onConsumed: scrollRestore.onConsumed,
-                }
-              : null
-          }
-          onScrollTop={scrollRestore?.onScroll}
-          onSelect={(oid) => {
-            if (!isBatchActive) {
-              clearSelection();
-            }
-            selection.setAnchor(oid);
-            onSelect(oid);
-          }}
-          onRangeSelect={(oid) => {
-            selection.selectRange(oid);
-            if (selectedOid !== null) {
-              onSelect(oid);
-            }
-          }}
-          onToggleSelect={(oid, options) => {
-            selection.toggle(oid, options);
-            if (selectedOid !== null) {
-              onSelect(oid);
-            }
-          }}
-          onCtrlSelect={onCtrlSelect}
-          onContextMenu={onContextMenu}
-          selectionIndexOf={selection.indexOf}
-          onLoadMore={() => void graph.loadMore()}
-        />
-      </div>
 
       {pruneOpen && (
         <FetchPruneDialog onCancel={() => setPruneOpen(false)} onMutated={onMutated} />

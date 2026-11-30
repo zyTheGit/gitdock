@@ -119,6 +119,26 @@ export function useTerminalSession({
     };
   }, [lazygitConfig]);
 
+  // 初次未找到 LazyGit 时，终端标签再次切为可见时静默重探一次（便于安装后免重启生效）。
+  useEffect(() => {
+    if (!visible || lazygitPath !== null) {
+      return;
+    }
+    let disposed = false;
+    void ipc
+      .terminalCapabilities()
+      .then((capabilities) => {
+        if (!disposed) {
+          setLazygitPath(capabilities.lazygit_path ?? null);
+          setGitBashPath(capabilities.git_bash_path ?? null);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+    };
+  }, [visible, lazygitPath]);
+
   useEffect(() => {
     onRunningChange(status === "starting" || status === "running");
   }, [status, onRunningChange]);
