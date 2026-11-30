@@ -109,5 +109,6 @@ export function interruptionHintText(kinds: InterruptionKind[]): string {
   if (kinds.includes("revert")) return looseT("errors.hintRevert");
   if (kinds.includes("rebase")) return looseT("errors.hintRebase");
   if (kinds.includes("merge")) return looseT("errors.hintMerge");
+  if (kinds.includes("sequencer")) return looseT("errors.hintSequencer");
   return looseT("errors.hintGeneral");
 }

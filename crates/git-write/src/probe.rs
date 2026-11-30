@@ -42,6 +42,31 @@ impl GitWriteModule {
             .is_some()
     }
 
+    pub(crate) fn sequencer_action(&self) -> Option<git_core::InterruptionKind> {
+        self.git_dir()
+            .and_then(|dir| git_core::sequencer_action(&dir))
+    }
+
+    pub(crate) fn interruption_active(&self, kind: git_core::InterruptionKind) -> bool {
+        match kind {
+            git_core::InterruptionKind::CherryPick => {
+                self.marker_exists("CHERRY_PICK_HEAD")
+                    || self.sequencer_action() == Some(git_core::InterruptionKind::CherryPick)
+            }
+            git_core::InterruptionKind::Revert => {
+                self.marker_exists("REVERT_HEAD")
+                    || self.sequencer_action() == Some(git_core::InterruptionKind::Revert)
+            }
+            git_core::InterruptionKind::Merge => self.marker_exists("MERGE_HEAD"),
+            git_core::InterruptionKind::Rebase => {
+                self.marker_exists("REBASE_HEAD")
+                    || self.marker_exists("rebase-merge")
+                    || self.marker_exists("rebase-apply")
+            }
+            _ => false,
+        }
+    }
+
     /// per-worktree Git 目录；一次 `--absolute-git-dir` 解析后进程内缓存，
     /// 与旧版逐标记 `rev-parse --git-path` 的路径语义等价。
     fn git_dir(&self) -> Option<PathBuf> {

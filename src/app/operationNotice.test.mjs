@@ -22,37 +22,6 @@ registerHooks({
         };
       }
     }
-    if (context.parentURL?.endsWith("/src/app/useWriteFlow.ts")) {
-      if (specifier === "react") {
-        return {
-          url: stubUrl([
-            "export const useCallback = () => {};",
-            "export const useEffect = () => {};",
-            "export const useRef = () => {};",
-            "export const useState = () => {};",
-          ].join("\n")),
-          shortCircuit: true,
-        };
-      }
-      if (specifier === "../features/write/messages") {
-        return {
-          url: stubUrl("export function outcomeMessage() { return ''; }"),
-          shortCircuit: true,
-        };
-      }
-      if (specifier === "../shared/error") {
-        return {
-          url: stubUrl("export function errorText(error) { return String(error); } export function outcomeText() { return ''; }"),
-          shortCircuit: true,
-        };
-      }
-      if (specifier === "../shared/ipc") {
-        return {
-          url: stubUrl("export const ipc = {}; export const activeIpcRepoId = () => null;"),
-          shortCircuit: true,
-        };
-      }
-    }
     return nextResolve(specifier, context);
   },
 });
@@ -69,7 +38,13 @@ const {
   remoteDeletePartialNotice,
   writeOutcomeNotice,
 } = await import("./operationNotice.ts");
-const { acquireWriteFlowLock, releaseWriteFlowLock } = await import("./useWriteFlow.ts");
+const {
+  acquireWriteFlowLock,
+  nextBatchPromptState,
+  prepareBatchCommits,
+  releaseWriteFlowLock,
+  shouldSkipWriteConfirm,
+} = await import("./writeFlowState.ts");
 
 function input(tone, summary, overrides = {}) {
   return { tone, title: summary, summary, ...overrides };
@@ -195,4 +170,110 @@ test("write-flow ref lock rejects same-tick reentry and releases only its owner"
   releaseWriteFlowLock(lock, owner);
   assert.equal(lock.current, null);
   assert.equal(typeof acquireWriteFlowLock(lock), "symbol");
+});
+
+test("shouldSkipWriteConfirm skips only clean switch_branch and continue_operation", () => {
+  const cleanGate = {
+    ok: true,
+    issues: [],
+    warnings: [],
+    summary: "ok",
+    affected_paths: [],
+    affected_total: 0,
+    is_merge_commit: false,
+    parents: [],
+  };
+  assert.equal(shouldSkipWriteConfirm("switch_branch", cleanGate), true);
+  assert.equal(shouldSkipWriteConfirm("continue_operation", cleanGate), true);
+
+  assert.equal(
+    shouldSkipWriteConfirm("switch_branch", {
+      ...cleanGate,
+      warnings: [{ code: "worktree_dirty", message: "dirty" }],
+      affected_paths: ["a.txt"],
+      affected_total: 1,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldSkipWriteConfirm("switch_branch", {
+      ...cleanGate,
+      affected_total: 2,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldSkipWriteConfirm("switch_branch", {
+      ...cleanGate,
+      ok: false,
+    }),
+    false,
+  );
+  for (const kind of ["cherry_pick", "revert", "merge", "rebase", "abort_operation"]) {
+    assert.equal(shouldSkipWriteConfirm(kind, cleanGate), false);
+  }
+});
+
+test("nextBatchPromptState handles empty, single-commit transition, and batch preservation", () => {
+  const mkCommit = (oid, parents = ["p1"]) => ({
+    oid,
+    short_oid: oid.slice(0, 7),
+    parents,
+    summary: `commit ${oid}`,
+    author_name: "tester",
+    author_email: "tester@example.com",
+    authored_at: 1,
+    committed_at: 1,
+    refs: [],
+  });
+  const c1 = mkCommit("aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111", ["p1", "p2"]);
+  const c2 = mkCommit("bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222");
+  const c3 = mkCommit("cccc3333cccc3333cccc3333cccc3333cccc3333");
+
+  assert.equal(nextBatchPromptState("cherry_pick", []), null);
+
+  const single = nextBatchPromptState("cherry_pick", [c1]);
+  assert.deepEqual(single, {
+    prompt: { kind: "cherry_pick", commit: c1, gate: null },
+    request: { kind: "cherry_pick", oid: c1.oid },
+  });
+  assert.equal("commits" in single.prompt, false);
+  assert.equal("oids" in single.request, false);
+
+  const batch = nextBatchPromptState("revert", [c2, c3]);
+  assert.deepEqual(batch, {
+    prompt: { kind: "revert", commits: [c2, c3], gate: null },
+    request: { kind: "revert", oids: [c2.oid, c3.oid] },
+  });
+  assert.equal("commit" in batch.prompt, false);
+  assert.equal("oid" in batch.request, false);
+});
+
+test("prepareBatchCommits skips merge commits and orders revert newest-first", () => {
+  const mkCommit = (oid, parents = ["p1"]) => ({
+    oid,
+    short_oid: oid.slice(0, 7),
+    parents,
+    summary: `commit ${oid}`,
+    author_name: "tester",
+    author_email: "tester@example.com",
+    authored_at: 1,
+    committed_at: 1,
+    refs: [],
+  });
+  const oldCommit = mkCommit("1111111111111111111111111111111111111111");
+  const mergeCommit = mkCommit("2222222222222222222222222222222222222222", ["p1", "p2"]);
+  const newCommit = mkCommit("3333333333333333333333333333333333333333");
+
+  const picked = prepareBatchCommits("cherry_pick", [oldCommit, mergeCommit, newCommit]);
+  assert.deepEqual(picked.commits.map((c) => c.oid), [oldCommit.oid, newCommit.oid]);
+  assert.equal(picked.skippedMergeCount, 1);
+
+  const reverted = prepareBatchCommits("revert", [oldCommit, mergeCommit, newCommit]);
+  assert.deepEqual(reverted.commits.map((c) => c.oid), [newCommit.oid, oldCommit.oid]);
+  assert.equal(reverted.skippedMergeCount, 1);
+
+  const allMerged = prepareBatchCommits("cherry_pick", [mergeCommit]);
+  assert.deepEqual(allMerged.commits.map((c) => c.oid), [mergeCommit.oid]);
+  assert.equal(allMerged.skippedMergeCount, 0);
 });

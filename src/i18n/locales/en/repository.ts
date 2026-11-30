@@ -46,15 +46,11 @@ const repository = {
   noStartPoint: "No commit is available as a starting point",
   branchCreating: "Creating…",
 
-  renameBranchCheck: "Check name",
-  renameBranchConfirmAction: "Confirm rename",
   renameBranchTitle: "Rename local branch",
-  renameBranchConfirmTitle: "Confirm branch rename",
   newBranchNameLabel: "Rename branch {{branch}} to",
   renameBranchHint:
     "Renaming only moves the ref name and does not rewrite history; rename it back to restore.",
   branchRenaming: "Renaming…",
-  branchValidating: "Checking…",
   tags: "Tags",
   noTags: "No local tags",
   tagMenuEditDescription: "Edit description",

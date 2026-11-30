@@ -122,12 +122,13 @@ impl GitWriteModule {
                     ]
                 }
             }
-            WriteKind::ContinueOperation | WriteKind::AbortOperation => {
+            WriteKind::ContinueOperation | WriteKind::AbortOperation | WriteKind::QuitOperation => {
                 let (action, _) = interruption_command(request)?;
-                let flag = if request.kind == WriteKind::ContinueOperation {
-                    "--continue"
-                } else {
-                    "--abort"
+                let flag = match request.kind {
+                    WriteKind::ContinueOperation => "--continue",
+                    WriteKind::AbortOperation => "--abort",
+                    WriteKind::QuitOperation => "--quit",
+                    _ => unreachable!(),
                 };
                 vec![action.to_owned(), flag.to_owned()]
             }
@@ -374,10 +375,22 @@ fn require_branch_name(request: &WriteRequest) -> Result<&str> {
     Ok(branch)
 }
 
-/// 继续/中止对应的 Git 子命令与操作标记；拒绝其他中断类型。
+/// 继续/中止/结束序列对应的 Git 子命令与操作标记；拒绝其他中断类型。
 pub(crate) fn interruption_command(
     request: &WriteRequest,
 ) -> Result<(&'static str, Vec<&'static str>)> {
+    if request.kind == WriteKind::QuitOperation {
+        return match request.interruption {
+            Some(InterruptionKind::CherryPick) => Ok(("cherry-pick", vec!["CHERRY_PICK_HEAD"])),
+            Some(InterruptionKind::Revert) => Ok(("revert", vec!["REVERT_HEAD"])),
+            Some(InterruptionKind::Sequencer) => Ok(("cherry-pick", vec!["sequencer"])),
+            _ => Err(UserVisibleError::new(
+                ErrorCode::InvalidArgument,
+                "继续/中止需要有效的 Git 中断类型",
+            )
+            .with_key("errors.commandInterruptionKindInvalid")),
+        };
+    }
     match request.interruption {
         Some(InterruptionKind::CherryPick) => Ok(("cherry-pick", vec!["CHERRY_PICK_HEAD"])),
         Some(InterruptionKind::Revert) => Ok(("revert", vec!["REVERT_HEAD"])),

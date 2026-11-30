@@ -11,45 +11,33 @@ import type {
   WriteKind,
   WriteRequest,
 } from "../shared/types";
+import {
+  acquireWriteFlowLock,
+  nextBatchPromptState,
+  prepareBatchCommits,
+  releaseWriteFlowLock,
+  shouldSkipWriteConfirm,
+  type InterruptionWriteKind,
+  type PromptWriteKind,
+  type SingleInterruption,
+  type WriteFlowRefLock,
+  type WritePrompt,
+} from "./writeFlowState";
 
-export type PromptWriteKind = Extract<
-  WriteKind,
-  "cherry_pick" | "revert" | "switch_branch" | "merge" | "rebase" | "continue_operation" | "abort_operation"
->;
-export type InterruptionWriteKind = Extract<WriteKind, "continue_operation" | "abort_operation">;
-export type SingleInterruption = "cherry_pick" | "revert" | "merge" | "rebase";
-
-export interface WriteFlowRefLock {
-  current: symbol | null;
-}
-
-/** 同步占锁：同一 tick 的后续调用在 React 渲染前就会被拒绝。 */
-export function acquireWriteFlowLock(lock: WriteFlowRefLock): symbol | null {
-  if (lock.current !== null) {
-    return null;
-  }
-  const token = Symbol("write-flow-lock");
-  lock.current = token;
-  return token;
-}
-
-export function releaseWriteFlowLock(lock: WriteFlowRefLock, token: symbol): void {
-  if (lock.current === token) {
-    lock.current = null;
-  }
-}
-
-export interface WritePrompt {
-  kind: PromptWriteKind;
-  commit?: CommitSummaryDto;
-  /** 批量 cherry-pick / revert 的目标列表；与 commit 互斥。 */
-  commits?: CommitSummaryDto[];
-  branch?: string;
-  /** 继续/中止对应的中断类型；必须与后端探测结果严格一致。 */
-  interruption?: SingleInterruption;
-  gate: GateReportDto | null;
-  gateError?: string;
-}
+export {
+  acquireWriteFlowLock,
+  nextBatchPromptState,
+  prepareBatchCommits,
+  releaseWriteFlowLock,
+  shouldSkipWriteConfirm,
+};
+export type {
+  InterruptionWriteKind,
+  PromptWriteKind,
+  SingleInterruption,
+  WriteFlowRefLock,
+  WritePrompt,
+};
 
 interface WriteFlowOptions {
   repo: RepoStateDto | null;
@@ -98,47 +86,160 @@ export function useWriteFlow({
     setValidating(false);
   }, [repoPath]);
 
-  const fetchGate = useCallback(async (request: WriteRequest): Promise<GateReportDto | null> => {
-    const seq = ++gateSeq.current;
-    const targetRepoId = activeIpcRepoId() ?? undefined;
-    validatingCountRef.current += 1;
-    setValidating(true);
-    try {
-      const gate = await ipc.validateWrite(request, targetRepoId);
-      if (gateSeq.current !== seq) {
-        return null;
+  const fetchGate = useCallback(
+    async (
+      request: WriteRequest,
+      options?: { updatePrompt?: boolean },
+    ): Promise<{ gate: GateReportDto | null; gateError?: string; stale?: boolean }> => {
+      const updatePrompt = options?.updatePrompt ?? true;
+      const seq = ++gateSeq.current;
+      const targetRepoId = activeIpcRepoId() ?? undefined;
+      validatingCountRef.current += 1;
+      setValidating(true);
+      try {
+        const gate = await ipc.validateWrite(request, targetRepoId);
+        if (gateSeq.current !== seq) {
+          return { gate: null, stale: true };
+        }
+        if (
+          gate.repo_id !== undefined &&
+          activeIpcRepoId() !== null &&
+          gate.repo_id !== activeIpcRepoId()
+        ) {
+          return { gate: null, stale: true };
+        }
+        if (updatePrompt) {
+          setPrompt((current) => (current ? { ...current, gate, gateError: undefined } : current));
+        }
+        return { gate };
+      } catch (err) {
+        if (gateSeq.current === seq) {
+          const gateError = errorText(err);
+          if (updatePrompt) {
+            setPrompt((current) =>
+              current ? { ...current, gate: null, gateError } : current,
+            );
+          }
+          return { gate: null, gateError };
+        }
+        return { gate: null, stale: true };
+      } finally {
+        validatingCountRef.current -= 1;
+        if (validatingCountRef.current === 0) {
+          setValidating(false);
+        }
       }
-      if (
-        gate.repo_id !== undefined &&
-        activeIpcRepoId() !== null &&
-        gate.repo_id !== activeIpcRepoId()
-      ) {
-        return null;
-      }
-      setPrompt((current) => (current ? { ...current, gate, gateError: undefined } : current));
-      return gate;
-    } catch (err) {
-      if (gateSeq.current === seq) {
-        setPrompt((current) =>
-          current ? { ...current, gate: null, gateError: errorText(err) } : current,
-        );
-      }
-      return null;
-    } finally {
-      validatingCountRef.current -= 1;
-      if (validatingCountRef.current === 0) {
-        setValidating(false);
-      }
-    }
-  }, []);
+    },
+    [],
+  );
 
-  const validatePrompt = useCallback(async (request: WriteRequest): Promise<void> => {
-    const gate = await fetchGate(request);
-    // merge commit 的 Gate 要求显式 mainline：用默认第 1 父再查一次，让摘要直接显示基线父。
-    if (gate?.is_merge_commit) {
-      await fetchGate({ ...request, mainline: 1 });
-    }
-  }, [fetchGate]);
+  const validatePrompt = useCallback(
+    async (request: WriteRequest): Promise<void> => {
+      const { gate } = await fetchGate(request);
+      // merge commit 的 Gate 要求显式 mainline：用默认第 1 父再查一次，让摘要直接显示基线父。
+      if (gate?.is_merge_commit) {
+        await fetchGate({ ...request, mainline: 1 });
+      }
+    },
+    [fetchGate],
+  );
+
+  const executeRequest = useCallback(
+    async ({
+      kind,
+      commit,
+      commits,
+      branch,
+      interruption,
+      gate,
+      mainlineValue,
+      lockHeld = false,
+    }: {
+      kind: PromptWriteKind;
+      commit?: CommitSummaryDto;
+      commits?: CommitSummaryDto[];
+      branch?: string;
+      interruption?: SingleInterruption;
+      gate: GateReportDto;
+      mainlineValue: number;
+      lockHeld?: boolean;
+    }) => {
+      if (!repoPath) {
+        if (lockHeld) {
+          busyRef.current = false;
+        }
+        return;
+      }
+      const requestedRepoPath = repoPath;
+      const targetRepoId = gate.repo_id;
+      if (
+        targetRepoId !== undefined &&
+        activeIpcRepoId() !== null &&
+        targetRepoId !== activeIpcRepoId()
+      ) {
+        if (lockHeld) {
+          busyRef.current = false;
+        }
+        return;
+      }
+      const request: WriteRequest = {
+        kind,
+        oid: commit?.oid,
+        oids: commits?.map((item) => item.oid),
+        branch,
+        interruption,
+        // 非 merge commit 不得携带 mainline，否则 Gate 会拒绝。
+        mainline: gate.is_merge_commit ? mainlineValue : undefined,
+      };
+      // 先同步占锁，再触发渲染；同一事件循环内的快速连点也不能重复执行。
+      if (!lockHeld) {
+        busyRef.current = true;
+      }
+      setBusy(true);
+      setError(null);
+      setDiagnostic(null);
+      try {
+        const outcome = await ipc.executeWrite(request, targetRepoId);
+        if (repoPathRef.current !== requestedRepoPath) {
+          return;
+        }
+        setPrompt(null);
+        setToast(outcomeMessage(kind, outcome, branch, interruption));
+        if (outcome.status === "failed") {
+          // 切换分支与继续/中止失败时直接展示 stderr，用户需要看到 Git 点名的路径或拒绝原因。
+          const showStderr =
+            Boolean(outcome.stderr) &&
+            (kind === "switch_branch" ||
+              kind === "continue_operation" ||
+              kind === "abort_operation" ||
+              kind === "quit_operation" ||
+              kind === "merge" ||
+              kind === "rebase");
+          const headline = outcomeText(outcome);
+          setError(showStderr ? `${headline}\n\n${outcome.stderr!.trim()}` : headline);
+          setDiagnostic(outcome.stderr ?? headline);
+        }
+        if (outcome.status !== "rejected") {
+          const [state, status] = await readSnapshot();
+          // generation 是 refs/HEAD 指纹（随机 64 位），不具备单调性，不能做大小比较；
+          // 写后状态是重新探测的，只需确认仓库未被切换，避免旧仓库结果覆盖新界面。
+          if (!repoPath || state.path === repoPath) {
+            applySnapshot(state, status);
+            await reload({ keepRows: true });
+          }
+        }
+      } catch (err) {
+        if (repoPathRef.current === requestedRepoPath) {
+          setPrompt(null);
+          setError(errorText(err));
+        }
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    },
+    [repoPath, readSnapshot, applySnapshot, reload, setDiagnostic, setError, setToast],
+  );
 
   const start = useCallback(
     async (
@@ -156,17 +257,41 @@ export function useWriteFlow({
         setError(null);
         setDiagnostic(null);
         setMainline(1);
-        setPrompt({ kind, ...target, gate: null });
         const request: WriteRequest = { kind, oid: target.commit?.oid, branch: target.branch };
+        if (kind === "switch_branch") {
+          const result = await fetchGate(request, { updatePrompt: false });
+          if (result.stale) {
+            return;
+          }
+          if (result.gateError) {
+            setError(result.gateError);
+            return;
+          }
+          if (result.gate && shouldSkipWriteConfirm(kind, result.gate)) {
+            busyRef.current = true;
+            releaseWriteFlowLock(validationLockRef, lock);
+            await executeRequest({
+              kind,
+              branch: target.branch,
+              gate: result.gate,
+              mainlineValue: 1,
+              lockHeld: true,
+            });
+            return;
+          }
+          setPrompt({ kind, ...target, gate: result.gate });
+          return;
+        }
+        setPrompt({ kind, ...target, gate: null });
         await validatePrompt(request);
       } finally {
         releaseWriteFlowLock(validationLockRef, lock);
       }
     },
-    [setDiagnostic, setError, validatePrompt],
+    [executeRequest, fetchGate, setDiagnostic, setError, validatePrompt],
   );
 
-  /** 批量 cherry-pick / revert：oids 顺序即执行顺序。 */
+  /** 批量 cherry-pick / revert：自动剔除混合选区中的 Merge 提交，并按操作语义排好顺序。 */
   const startBatch = useCallback(
     async (kind: "cherry_pick" | "revert", commits: CommitSummaryDto[]) => {
       if (
@@ -177,6 +302,11 @@ export function useWriteFlow({
       ) {
         return;
       }
+      const prepared = prepareBatchCommits(kind, commits);
+      const nextState = nextBatchPromptState(kind, prepared.commits, prepared.skippedMergeCount);
+      if (!nextState) {
+        return;
+      }
       const lock = acquireWriteFlowLock(validationLockRef);
       if (!lock) {
         return;
@@ -185,14 +315,47 @@ export function useWriteFlow({
         setError(null);
         setDiagnostic(null);
         setMainline(1);
-        setPrompt({ kind, commits, gate: null });
-        const request: WriteRequest = { kind, oids: commits.map((commit) => commit.oid) };
-        await validatePrompt(request);
+        setPrompt(nextState.prompt);
+        await validatePrompt(nextState.request);
       } finally {
         releaseWriteFlowLock(validationLockRef, lock);
       }
     },
     [setDiagnostic, setError, validatePrompt],
+  );
+
+  /** 在批量确认框内移除/反序条目后重跑 Gate，剩 1 条时自动切换回单提交模式。 */
+  const updateBatchCommits = useCallback(
+    async (next: CommitSummaryDto[]) => {
+      if (
+        busyRef.current ||
+        validationLockRef.current !== null ||
+        validatingCountRef.current > 0 ||
+        !prompt?.commits ||
+        (prompt.kind !== "cherry_pick" && prompt.kind !== "revert") ||
+        next.length === 0
+      ) {
+        return;
+      }
+      const nextState = nextBatchPromptState(prompt.kind, next, prompt.skippedMergeCount ?? 0);
+      if (!nextState) {
+        return;
+      }
+      const lock = acquireWriteFlowLock(validationLockRef);
+      if (!lock) {
+        return;
+      }
+      try {
+        setError(null);
+        setDiagnostic(null);
+        setMainline(1);
+        setPrompt(nextState.prompt);
+        await validatePrompt(nextState.request);
+      } finally {
+        releaseWriteFlowLock(validationLockRef, lock);
+      }
+    },
+    [prompt, setDiagnostic, setError, validatePrompt],
   );
 
   /** 继续/中止没有提交目标，只带中断类型；是否可用仍由 Gate 决定。 */
@@ -208,13 +371,37 @@ export function useWriteFlow({
       try {
         setError(null);
         setDiagnostic(null);
+        if (kind === "continue_operation") {
+          const result = await fetchGate({ kind, interruption }, { updatePrompt: false });
+          if (result.stale) {
+            return;
+          }
+          if (result.gateError) {
+            setError(result.gateError);
+            return;
+          }
+          if (result.gate && shouldSkipWriteConfirm(kind, result.gate)) {
+            busyRef.current = true;
+            releaseWriteFlowLock(validationLockRef, lock);
+            await executeRequest({
+              kind,
+              interruption,
+              gate: result.gate,
+              mainlineValue: 1,
+              lockHeld: true,
+            });
+            return;
+          }
+          setPrompt({ kind, interruption, gate: result.gate });
+          return;
+        }
         setPrompt({ kind, interruption, gate: null });
         await fetchGate({ kind, interruption });
       } finally {
         releaseWriteFlowLock(validationLockRef, lock);
       }
     },
-    [fetchGate, setDiagnostic, setError],
+    [executeRequest, fetchGate, setDiagnostic, setError],
   );
 
   /** 打开重置确认框：只记录目标提交，模式与 Gate 由 ResetDialog 内部维护。 */
@@ -263,68 +450,16 @@ export function useWriteFlow({
       return;
     }
     const { kind, commit, commits, branch, interruption, gate } = prompt;
-    const requestedRepoPath = repoPath;
-    const targetRepoId = gate.repo_id;
-    if (
-      targetRepoId !== undefined &&
-      activeIpcRepoId() !== null &&
-      targetRepoId !== activeIpcRepoId()
-    ) {
-      return;
-    }
-    const request: WriteRequest = {
+    await executeRequest({
       kind,
-      oid: commit?.oid,
-      oids: commits?.map((item) => item.oid),
+      commit,
+      commits,
       branch,
       interruption,
-      // 非 merge commit 不得携带 mainline，否则 Gate 会拒绝。
-      mainline: gate.is_merge_commit ? mainline : undefined,
-    };
-    // 先同步占锁，再触发渲染；同一事件循环内的快速连点也不能重复执行。
-    busyRef.current = true;
-    setBusy(true);
-    setError(null);
-    setDiagnostic(null);
-    try {
-      const outcome = await ipc.executeWrite(request, targetRepoId);
-      if (repoPathRef.current !== requestedRepoPath) {
-        return;
-      }
-      setPrompt(null);
-      setToast(outcomeMessage(kind, outcome, branch, interruption));
-      if (outcome.status === "failed") {
-        // 切换分支与继续/中止失败时直接展示 stderr，用户需要看到 Git 点名的路径或拒绝原因。
-        const showStderr =
-          Boolean(outcome.stderr) &&
-          (kind === "switch_branch" ||
-            kind === "continue_operation" ||
-            kind === "abort_operation" ||
-            kind === "merge" ||
-            kind === "rebase");
-        const headline = outcomeText(outcome);
-        setError(showStderr ? `${headline}\n\n${outcome.stderr!.trim()}` : headline);
-        setDiagnostic(outcome.stderr ?? headline);
-      }
-      if (outcome.status !== "rejected") {
-        const [state, status] = await readSnapshot();
-        // generation 是 refs/HEAD 指纹（随机 64 位），不具备单调性，不能做大小比较；
-        // 写后状态是重新探测的，只需确认仓库未被切换，避免旧仓库结果覆盖新界面。
-        if (!repoPath || state.path === repoPath) {
-          applySnapshot(state, status);
-          await reload({ keepRows: true });
-        }
-      }
-    } catch (err) {
-      if (repoPathRef.current === requestedRepoPath) {
-        setPrompt(null);
-        setError(errorText(err));
-      }
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }, [prompt, mainline, repoPath, readSnapshot, applySnapshot, reload, setDiagnostic, setError, setToast]);
+      gate,
+      mainlineValue: mainline,
+    });
+  }, [executeRequest, mainline, prompt, repoPath]);
 
   const cancel = useCallback(() => {
     if (busyRef.current) {
@@ -368,6 +503,7 @@ export function useWriteFlow({
     mainline,
     start,
     startBatch,
+    updateBatchCommits,
     startInterruption,
     changeMainline,
     run,

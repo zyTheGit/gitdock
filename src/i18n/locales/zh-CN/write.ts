@@ -15,6 +15,8 @@ const write = {
   labelDiscardHunk: "丢弃此块",
   labelContinueOperation: "继续操作",
   labelAbortOperation: "中止操作",
+  labelQuitOperation: "结束序列",
+  labelSequencer: "批量序列",
   labelCreateCommit: "创建提交",
   labelAmendCommit: "修改提交",
   labelCreateBranch: "创建分支",
@@ -60,11 +62,18 @@ const write = {
   resetHardAck: "我明白未提交改动不可恢复",
   resetConfirm: "执行重置",
   resetBusy: "正在重置…",
-  batchOrderHint: "将按以下顺序执行，共 {{n}} 个提交",
+  batchOrderHint: "按顺序执行 {{n}} 个提交",
+  batchReverseOrder: "反序",
+  batchSkippedMergeHint: "已自动跳过选区中的 {{n}} 个 Merge 提交；如需应用请单独选择它执行。",
+  batchMergeBadge: "Merge",
+  batchMergeBadgeTitle: "批量操作不支持 Merge 提交，请移除或单独执行",
+  batchRemoveMerge: "移除 {{n}} 个 Merge 提交",
+  batchRemoveCommitAria: "从本次批量操作移除 {{oid}}",
   // 写操作结果消息（状态栏 toast）。
   outcomeSwitchedToBranch: "已切换到分支 {{branch}}",
   outcomeContinueDone: "已继续并完成操作，已刷新图谱",
   outcomeAbortDone: "已中止操作并回到操作前状态，已刷新图谱",
+  outcomeQuitDone: "已结束序列并保留已提交改动，已刷新图谱",
   outcomeSucceeded: "{{label}} 成功，已刷新图谱",
   outcomeEmptyPick: "无变更（空 pick），已清理本次操作状态",
   outcomeConflicted:
@@ -75,6 +84,7 @@ const write = {
   // 确认框：标题、操作提示与按钮。
   titleContinue: "继续操作确认",
   titleAbort: "中止操作确认",
+  titleQuit: "结束序列确认",
   titleConfirm: "{{label}} 确认",
   closeDialogAria: "关闭确认框",
   interruptedOperation: "中断的操作",
@@ -85,11 +95,13 @@ const write = {
   actionHintContinue:
     "将完成当前中断的操作。请先在终端解决全部冲突并 git add；若结果为空提交，Git 会失败并保留中断标记，此时需在终端执行 --skip 跳过本次操作（本应用不会自动跳过）。",
   actionHintAbort: "将回到操作开始前的状态，已手工解决的冲突内容会丢失。",
+  actionHintQuit: "仅清理批量序列（sequencer）状态，已提交的修改都会保留，不会回滚当前分支。",
   actionHintMerge: "将把所选分支 merge 到当前分支（--no-edit），可能产生合并提交。",
   actionHintRebase:
     "将把当前分支 rebase 到所选分支；这会改写提交历史，可用 git rebase --abort 恢复。",
   confirmContinue: "继续并完成操作",
   confirmAbort: "中止并丢弃冲突解决",
+  confirmQuit: "结束序列（保留已提交）",
   confirmExecute: "执行 {{label}}",
   // 写前检查（确认框与分支描述弹窗共用）。
   gateTitle: "写前检查",

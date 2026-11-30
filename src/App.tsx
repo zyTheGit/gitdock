@@ -154,6 +154,10 @@ export default function App() {
         slots.setSide("base", {
           oid: repo.head.oid,
           label: repo.head.kind === "branch" ? repo.head.branch ?? "HEAD" : "detached HEAD",
+          refFullName:
+            repo.head.kind === "branch" && repo.head.branch
+              ? `refs/heads/${repo.head.branch}`
+              : undefined,
         });
       }
       slots.setSide("compare", branchSlot(branch));
@@ -304,6 +308,12 @@ export default function App() {
 
   // 全局 Esc 分层退出（放大 diff、搜索弹层等模态已消费的按键让路），细节见 useGlobalEsc。
   useGlobalEsc({ mode, slots, setMode });
+
+  useEffect(() => {
+    if (mode === "compare" && (!slots.base || !slots.compare)) {
+      setMode("graph");
+    }
+  }, [mode, slots.base, slots.compare, setMode]);
 
   // 描述编辑只依赖 Git CLI；不受中断态、bare 工作区写限制影响。
   const descriptionDisabled = busy || write.busy || !repo || !info?.git_version_supported;

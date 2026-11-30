@@ -38,7 +38,7 @@ impl GitWriteModule {
 
         let continues_interruption = matches!(
             request.kind,
-            WriteKind::ContinueOperation | WriteKind::AbortOperation
+            WriteKind::ContinueOperation | WriteKind::AbortOperation | WriteKind::QuitOperation
         );
         // 冲突解决发生在中断态内部（merge / rebase / cherry-pick 未完成时），
         // 不能被「存在未完成操作即拒绝」挡住（ADR-0033）。
@@ -485,7 +485,7 @@ impl GitWriteModule {
                 issues.extend(change.issues);
                 (change.summary, change.summary_key, change.summary_args)
             }
-            WriteKind::ContinueOperation | WriteKind::AbortOperation => {
+            WriteKind::ContinueOperation | WriteKind::AbortOperation | WriteKind::QuitOperation => {
                 crate::gate_interruption::validate_and_summarize(
                     self,
                     request.kind,

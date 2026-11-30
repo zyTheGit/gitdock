@@ -17,6 +17,7 @@ pub enum WriteKind {
     UnstageFiles,
     ContinueOperation,
     AbortOperation,
+    QuitOperation,
     CreateCommit,
     AmendCommit,
     CreateBranch,

@@ -189,6 +189,7 @@ export function AppDialogs({
           kind={write.prompt.kind}
           commit={write.prompt.commit}
           commits={write.prompt.commits}
+          skippedMergeCount={write.prompt.skippedMergeCount}
           branch={write.prompt.branch}
           interruption={write.prompt.interruption}
           gate={write.prompt.gate}
@@ -196,6 +197,7 @@ export function AppDialogs({
           validating={write.validating}
           mainline={write.mainline}
           onMainlineChange={write.changeMainline}
+          onUpdateBatchCommits={(commits) => void write.updateBatchCommits(commits)}
           busy={write.busy}
           onCancel={write.cancel}
           onConfirm={() => void write.run()}

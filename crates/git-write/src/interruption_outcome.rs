@@ -17,20 +17,35 @@ pub(crate) fn interruption_outcome(
 ) -> Result<Option<WriteOutcomeDto>> {
     if !matches!(
         request.kind,
-        WriteKind::ContinueOperation | WriteKind::AbortOperation
+        WriteKind::ContinueOperation | WriteKind::AbortOperation | WriteKind::QuitOperation
     ) {
         return Ok(None);
     }
     let (action, markers) = interruption_command(request)?;
     let marker_text = markers.join(" / ");
     let continuing = request.kind == WriteKind::ContinueOperation;
-    let marker_present = markers.iter().any(|marker| module.marker_exists(marker));
+    let quitting = request.kind == WriteKind::QuitOperation;
+    let marker_present = if quitting {
+        module.marker_exists("sequencer")
+            || module.marker_exists("CHERRY_PICK_HEAD")
+            || module.marker_exists("REVERT_HEAD")
+    } else {
+        request
+            .interruption
+            .is_some_and(|kind| module.interruption_active(kind))
+    };
     if exit_code == Some(0) && !marker_present {
         let (message, key, args) = if continuing {
             (
                 format!("已继续并完成 {action} 操作，图谱已刷新"),
                 "errors.outcomeContinueCompleted",
                 args_map(&[("action", action)]),
+            )
+        } else if quitting {
+            (
+                "已结束当前序列并保留已提交改动，图谱已刷新".to_owned(),
+                "errors.outcomeQuitCompleted",
+                None,
             )
         } else {
             (
@@ -46,6 +61,20 @@ pub(crate) fn interruption_outcome(
             message,
             exit_code,
             stderr: None,
+            conflict_files: Vec::new(),
+            interruption: Some(module.inspect_interruption()?),
+            generation: None,
+            head_oid: module.head_oid().ok(),
+        }));
+    }
+    if quitting {
+        return Ok(Some(WriteOutcomeDto {
+            key: Some("errors.outcomeQuitFailed".into()),
+            args: None,
+            status: WriteStatus::Failed,
+            message: "结束序列未完成，请在终端处理".to_owned(),
+            exit_code,
+            stderr: stderr_option(stderr),
             conflict_files: Vec::new(),
             interruption: Some(module.inspect_interruption()?),
             generation: None,

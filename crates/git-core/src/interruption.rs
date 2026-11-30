@@ -33,7 +33,36 @@ pub fn detect_kinds(git_dir: &Path) -> Vec<InterruptionKind> {
             kinds.push(*kind);
         }
     }
+    if kinds.contains(&InterruptionKind::Sequencer)
+        && !kinds.contains(&InterruptionKind::CherryPick)
+        && !kinds.contains(&InterruptionKind::Revert)
+    {
+        if let Some(action) = sequencer_action(git_dir) {
+            if let Some(pos) = kinds.iter().position(|k| *k == InterruptionKind::Sequencer) {
+                kinds.insert(pos, action);
+            }
+        }
+    }
     kinds
+}
+
+/// 解析 `.git/sequencer/todo` 的下一条待执行动作；用于单步 HEAD 标记已被外部提交清除的批量序列。
+pub fn sequencer_action(git_dir: &Path) -> Option<InterruptionKind> {
+    let content = std::fs::read_to_string(git_dir.join("sequencer").join("todo")).ok()?;
+    for raw_line in content.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if line.starts_with("pick ") || line.starts_with("p ") {
+            return Some(InterruptionKind::CherryPick);
+        }
+        if line.starts_with("revert ") {
+            return Some(InterruptionKind::Revert);
+        }
+        return None;
+    }
+    None
 }
 
 /// 中断类型的用户可见名称；多个时以「、」连接。
@@ -78,6 +107,10 @@ pub fn terminal_hint(kinds: &[InterruptionKind]) -> String {
     }
     if kinds.contains(&InterruptionKind::Merge) {
         return "请在终端执行 git merge --continue（或 git merge --abort）".into();
+    }
+    if kinds.contains(&InterruptionKind::Sequencer) {
+        return "检测到未完成的批量序列（.git/sequencer），请在终端执行 git cherry-pick --continue / --abort / --quit（或对应 git revert 命令）"
+            .into();
     }
     "请在终端完成或放弃当前操作".into()
 }
@@ -174,5 +207,37 @@ mod tests {
             kind_names(&[InterruptionKind::Sequencer]),
             "sequencer 未完成"
         );
+    }
+
+    #[test]
+    fn sequencer_action_detects_todo_without_step_head() {
+        let dir = temp_git_dir("seq-todo");
+        let seq_dir = dir.join("sequencer");
+        std::fs::create_dir_all(&seq_dir).expect("创建 sequencer");
+        std::fs::write(
+            seq_dir.join("todo"),
+            "# comment\npick 0123456789abcdef first\n",
+        )
+        .expect("写 todo");
+        assert_eq!(
+            detect_kinds(&dir),
+            vec![InterruptionKind::CherryPick, InterruptionKind::Sequencer]
+        );
+        assert_eq!(kind_names(&detect_kinds(&dir)), "cherry-pick 未完成");
+        assert!(terminal_hint(&detect_kinds(&dir)).contains("git cherry-pick --continue"));
+
+        std::fs::write(seq_dir.join("todo"), "\n# comment\nrevert abcdef01 next\n")
+            .expect("写 revert todo");
+        assert_eq!(
+            detect_kinds(&dir),
+            vec![InterruptionKind::Revert, InterruptionKind::Sequencer]
+        );
+        assert!(terminal_hint(&detect_kinds(&dir)).contains("git revert --continue"));
+
+        std::fs::write(seq_dir.join("todo"), "# only comments\n").expect("写空 todo");
+        assert_eq!(detect_kinds(&dir), vec![InterruptionKind::Sequencer]);
+        assert!(terminal_hint(&detect_kinds(&dir)).contains(".git/sequencer"));
+        assert!(terminal_hint(&detect_kinds(&dir)).contains("--quit"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -97,9 +97,59 @@ export function useConflictFlow(options: ConflictFlowOptions): ConflictFlow {
     setError(null);
   };
 
+  const runMarkResolved = async (path: string) => {
+    const opts = optionsRef.current;
+    const action: ConflictAction = "mark_conflict_resolved";
+    const request: WriteRequest = { kind: action, path };
+    runningRef.current = true;
+    opts.setBusy(true);
+    setBusyTarget({ path, action });
+    opts.setError(null);
+    try {
+      const report = await ipc.validateWrite(request);
+      const found = report.warnings.filter((warning) => warning.code === MARKERS_WARNING);
+      if (!report.ok) {
+        setPending({ path, action });
+        setStage("confirm");
+        setGate(report);
+        setIssues(report.issues);
+        setMarkers(found);
+        setError(null);
+        return;
+      }
+      if (found.length > 0) {
+        setPending({ path, action });
+        setStage("markers");
+        setGate(report);
+        setIssues(null);
+        setMarkers(found);
+        setError(null);
+        return;
+      }
+      const outcome = await ipc.executeWrite(request);
+      if (outcome.status !== "succeeded") {
+        opts.setError([outcomeText(outcome), outcome.stderr?.trim()].filter(Boolean).join("\n\n"));
+        return;
+      }
+      const message = outcomeText(outcome);
+      await opts.reload();
+      await opts.onMutated(message);
+    } catch (err) {
+      opts.setError(errorText(err));
+    } finally {
+      runningRef.current = false;
+      setBusyTarget(null);
+      opts.setBusy(false);
+    }
+  };
+
   const open = useCallback((path: string, action: ConflictAction) => {
     const { disabled, isBusy } = optionsRef.current;
     if (path.length === 0 || runningRef.current || disabled || isBusy()) {
+      return;
+    }
+    if (action === "mark_conflict_resolved") {
+      void runMarkResolved(path);
       return;
     }
     setPending({ path, action });
