@@ -44,6 +44,7 @@ const shell = {
   interruptionContinue: "Continue",
   interruptionAbort: "Abort…",
   interruptionQuit: "Quit sequence…",
+  interruptionSkip: "Skip commit…",
   interruptionHintSingle:
     "This app never runs --abort / --quit / --skip automatically; Continue or Abort only runs after a manual click and confirmation, and other write operations stay disabled until the interruption clears.",
   interruptionHintGeneral:

@@ -12,6 +12,7 @@ export type WriteKind =
   | "continue_operation"
   | "abort_operation"
   | "quit_operation"
+  | "skip_operation"
   | "create_commit"
   | "amend_commit"
   | "create_branch"

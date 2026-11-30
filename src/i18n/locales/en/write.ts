@@ -16,6 +16,7 @@ const write = {
   labelContinueOperation: "Continue operation",
   labelAbortOperation: "Abort operation",
   labelQuitOperation: "Quit sequence",
+  labelSkipOperation: "Skip commit",
   labelSequencer: "Batch sequence",
   labelCreateCommit: "Create commit",
   labelAmendCommit: "Amend commit",
@@ -89,6 +90,7 @@ const write = {
   titleContinue: "Confirm continue",
   titleAbort: "Confirm abort",
   titleQuit: "Confirm quit sequence",
+  titleSkip: "Confirm skip commit",
   titleConfirm: "Confirm {{label}}",
   closeDialogAria: "Close confirmation dialog",
   interruptedOperation: "Interrupted operation",
@@ -104,6 +106,8 @@ const write = {
     "Restores the state from before the operation started; manually resolved conflict changes will be lost.",
   actionHintQuit:
     "Clears only the batch sequencer state; existing commits stay intact and the current branch is not rolled back.",
+  actionHintSkip:
+    "Skips the current commit and continues the remaining sequence; changes from this step will be discarded.",
   actionHintMerge:
     "Merges the selected branch into the current branch (--no-edit); this may create a merge commit.",
   actionHintRebase:
@@ -111,6 +115,9 @@ const write = {
   confirmContinue: "Continue and complete",
   confirmAbort: "Abort and discard resolutions",
   confirmQuit: "Quit sequence (keep commits)",
+  confirmSkip: "Skip and continue",
+  confirmStashAndRetry: "Stash changes & retry",
+  confirmStashBusy: "Stashing…",
   confirmExecute: "Run {{label}}",
   // Pre-write check (shared by the confirm dialog and the branch description dialog).
   gateTitle: "Pre-write check",

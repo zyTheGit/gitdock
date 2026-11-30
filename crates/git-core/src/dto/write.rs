@@ -18,6 +18,7 @@ pub enum WriteKind {
     ContinueOperation,
     AbortOperation,
     QuitOperation,
+    SkipOperation,
     CreateCommit,
     AmendCommit,
     CreateBranch,

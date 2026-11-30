@@ -44,6 +44,7 @@ const shell = {
   interruptionContinue: "继续",
   interruptionAbort: "中止…",
   interruptionQuit: "结束序列…",
+  interruptionSkip: "跳过此提交…",
   interruptionHintSingle:
     "本应用不会自动执行 --abort / --quit / --skip；继续或中止只在手动点击并确认后执行，其他写操作在中断态解除前保持禁用。",
   interruptionHintGeneral:

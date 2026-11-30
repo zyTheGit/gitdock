@@ -4,8 +4,10 @@ import type { FileDiffDto, RepoStateDto, StagingFileDto, StagingStatusDto } from
 import type { FileListMode } from "../../shared/useFileListMode";
 import { FileDiffView } from "../diff/FileDiffView";
 import type { HunkActionsConfig } from "../diff/HunkActions";
+import type { InterruptionActionKind, SingleInterruption } from "../../app/Banners";
 import { CommitComposer } from "./CommitComposer";
 import { ConflictFilesSection } from "./ConflictFilesSection";
+import { InterruptionReadySection } from "./InterruptionReadySection";
 import { StagingGroup } from "./StagingGroup";
 import type { Side } from "./StagingFileList";
 import type { HunkSelection } from "./useHunkFlow";
@@ -18,6 +20,7 @@ interface StagingBodyProps {
   disabled: boolean;
   /** 冲突三件套的禁用条件（ADR-0033）。 */
   conflictDisabled: boolean;
+  onInterruptionAction?: (kind: InterruptionActionKind, interruption: SingleInterruption) => void;
   checked: Record<string, boolean>;
   selection: HunkSelection | null;
   fileListMode: FileListMode;
@@ -49,6 +52,7 @@ export function StagingBody({
   repo,
   disabled,
   conflictDisabled,
+  onInterruptionAction,
   checked,
   selection,
   fileListMode,
@@ -123,7 +127,7 @@ export function StagingBody({
             onContextMenu={onOpenFileMenu}
           />
         ))}
-        {status.conflicted_files.length > 0 && (
+        {status.conflicted_files.length > 0 ? (
           <ConflictFilesSection
             paths={status.conflicted_files}
             kinds={repo.interruption.kinds}
@@ -135,6 +139,14 @@ export function StagingBody({
             onMutated={onMutated}
             onOpenTerminal={onOpenTerminal}
           />
+        ) : (
+          onInterruptionAction && (
+            <InterruptionReadySection
+              kinds={repo.interruption.kinds}
+              disabled={conflictDisabled}
+              onInterruptionAction={onInterruptionAction}
+            />
+          )
         )}
         <CommitComposer
           repoPath={repo.path}

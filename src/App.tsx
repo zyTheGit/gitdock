@@ -123,6 +123,7 @@ export default function App() {
     setError,
     setDiagnostic,
     setToast,
+    onConflicted: () => setMode("staging"),
   });
   writeBusyRef.current = write.busy || stagingBusy;
   useEffect(() => {

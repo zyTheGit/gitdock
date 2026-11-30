@@ -39,6 +39,8 @@ function writeLabel(kind: WriteKind): string {
       return i18next.t("write.labelAbortOperation");
     case "quit_operation":
       return i18next.t("write.labelQuitOperation");
+    case "skip_operation":
+      return i18next.t("write.labelSkipOperation");
     case "create_commit":
       return i18next.t("write.labelCreateCommit");
     case "amend_commit":

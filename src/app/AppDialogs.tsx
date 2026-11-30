@@ -199,6 +199,8 @@ export function AppDialogs({
           onMainlineChange={write.changeMainline}
           onUpdateBatchCommits={(commits) => void write.updateBatchCommits(commits)}
           busy={write.busy}
+          stashing={write.stashing}
+          onStashAndRetry={() => void write.stashAndRetry()}
           onCancel={write.cancel}
           onConfirm={() => void write.run()}
         />

@@ -42,11 +42,19 @@ pub(crate) fn validate_history_change(
             "当前处于 detached HEAD，拒绝写操作",
         ));
     }
-    if branch.is_empty() || branch.starts_with('-') || !module.local_branch_exists(branch)? {
+    let valid_target = if branch.is_empty() || branch.starts_with('-') {
+        false
+    } else if module.local_branch_exists(branch)? {
+        true
+    } else {
+        request.kind == WriteKind::Merge
+            && module.remote_ref_exists(&format!("refs/remotes/{branch}"))?
+    };
+    if !valid_target {
         issues.push(
             issue(
                 "gate_remote_branch_missing",
-                format!("本地分支 {branch} 不存在"),
+                format!("分支 {branch} 不存在"),
             )
             .with_arg("branch", branch),
         );
@@ -64,10 +72,28 @@ pub(crate) fn validate_history_change(
     }
 
     let (summary, summary_key) = match request.kind {
-        WriteKind::Merge => (
-            format!("将把 {branch} merge 到当前分支 {current}（--no-edit）"),
-            "errors.gateSummaryMerge",
-        ),
+        WriteKind::Merge => {
+            let mut key = "errors.gateSummaryMerge";
+            let mut text = format!("将把 {branch} merge 到当前分支 {current}（--no-edit）");
+            if issues.is_empty() {
+                if module.is_ancestor(branch, "HEAD")? == Some(true) {
+                    issues.push(
+                        issue(
+                            "gate_merge_already_up_to_date",
+                            format!("当前分支 {current} 已包含 {branch} 的所有提交，无需合并"),
+                        )
+                        .with_arg("branch", branch)
+                        .with_arg("current", current.as_str()),
+                    );
+                } else if module.is_ancestor("HEAD", branch)? == Some(true) {
+                    key = "errors.gateSummaryMergeFastForward";
+                    text = format!(
+                        "将把当前分支 {current} 快进（Fast-Forward）到 {branch}，不会产生合并提交"
+                    );
+                }
+            }
+            (text, key)
+        }
         WriteKind::Rebase => (
             format!("将把当前分支 {current} rebase 到 {branch}；可用 git rebase --abort 恢复"),
             "errors.gateSummaryRebase",

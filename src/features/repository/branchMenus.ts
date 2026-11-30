@@ -108,6 +108,11 @@ export function remoteBranchMenuItems(branch: RefDto, actions: BranchMenuActions
       onSelect: () => actions.onCheckoutRemote(branch),
     },
     {
+      label: i18next.t("repository.branchMenuMerge"),
+      disabled: actions.writeDisabled,
+      onSelect: () => actions.onMergeBranch(branch.short_name),
+    },
+    {
       label: i18next.t("repository.branchMenuCreateBranchFrom"),
       disabled: actions.writeDisabled || !(branch.commit_oid ?? branch.target_oid),
       onSelect: () => actions.onCreateBranchFromRef(branch),

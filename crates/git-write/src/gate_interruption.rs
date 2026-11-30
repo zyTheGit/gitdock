@@ -16,10 +16,13 @@ pub(crate) fn validate_and_summarize(
 ) -> (String, &'static str, Option<BTreeMap<String, String>>) {
     let continuing = kind == WriteKind::ContinueOperation;
     let quitting = kind == WriteKind::QuitOperation;
+    let skipping = kind == WriteKind::SkipOperation;
     let verb = if continuing {
         "继续"
     } else if quitting {
         "结束"
+    } else if skipping {
+        "跳过"
     } else {
         "中止"
     };
@@ -27,6 +30,8 @@ pub(crate) fn validate_and_summarize(
         "continue"
     } else if quitting {
         "quit"
+    } else if skipping {
+        "skip"
     } else {
         "abort"
     };
@@ -34,8 +39,10 @@ pub(crate) fn validate_and_summarize(
         Some(InterruptionKind::CherryPick) => Some(("cherry-pick", vec!["CHERRY_PICK_HEAD"])),
         Some(InterruptionKind::Revert) => Some(("revert", vec!["REVERT_HEAD"])),
         Some(InterruptionKind::Sequencer) if quitting => Some(("sequencer", vec!["sequencer"])),
-        Some(InterruptionKind::Merge) if !quitting => Some(("merge", vec!["MERGE_HEAD"])),
-        Some(InterruptionKind::Rebase) if !quitting => Some((
+        Some(InterruptionKind::Merge) if !quitting && !skipping => {
+            Some(("merge", vec!["MERGE_HEAD"]))
+        }
+        Some(InterruptionKind::Rebase) if !quitting && !skipping => Some((
             "rebase",
             vec!["REBASE_HEAD", "rebase-merge", "rebase-apply"],
         )),
@@ -148,6 +155,10 @@ pub(crate) fn validate_and_summarize(
         if continuing {
             summary = format!("将执行 git {action} --continue，完成当前 {action} 操作");
             summary_key = "errors.gateSummaryContinue";
+            summary_args = args_map(&[("action", action)]);
+        } else if skipping {
+            summary = format!("将执行 git {action} --skip，跳过当前提交并继续后续操作");
+            summary_key = "errors.gateSummarySkip";
             summary_args = args_map(&[("action", action)]);
         } else if quitting {
             summary = "将结束当前序列并保留已提交的改动，不会回滚分支指针".to_owned();
