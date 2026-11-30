@@ -122,12 +122,16 @@ impl GitWriteModule {
                     ]
                 }
             }
-            WriteKind::ContinueOperation | WriteKind::AbortOperation | WriteKind::QuitOperation => {
+            WriteKind::ContinueOperation
+            | WriteKind::AbortOperation
+            | WriteKind::QuitOperation
+            | WriteKind::SkipOperation => {
                 let (action, _) = interruption_command(request)?;
                 let flag = match request.kind {
                     WriteKind::ContinueOperation => "--continue",
                     WriteKind::AbortOperation => "--abort",
                     WriteKind::QuitOperation => "--quit",
+                    WriteKind::SkipOperation => "--skip",
                     _ => unreachable!(),
                 };
                 vec![action.to_owned(), flag.to_owned()]
@@ -379,6 +383,17 @@ fn require_branch_name(request: &WriteRequest) -> Result<&str> {
 pub(crate) fn interruption_command(
     request: &WriteRequest,
 ) -> Result<(&'static str, Vec<&'static str>)> {
+    if request.kind == WriteKind::SkipOperation {
+        return match request.interruption {
+            Some(InterruptionKind::CherryPick) => Ok(("cherry-pick", vec!["CHERRY_PICK_HEAD"])),
+            Some(InterruptionKind::Revert) => Ok(("revert", vec!["REVERT_HEAD"])),
+            _ => Err(UserVisibleError::new(
+                ErrorCode::InvalidArgument,
+                "跳过操作只支持 cherry-pick 或 revert 中断",
+            )
+            .with_key("errors.commandInterruptionKindInvalid")),
+        };
+    }
     if request.kind == WriteKind::QuitOperation {
         return match request.interruption {
             Some(InterruptionKind::CherryPick) => Ok(("cherry-pick", vec!["CHERRY_PICK_HEAD"])),

@@ -221,3 +221,89 @@ fn batch_gate_reports_count_and_rejects_merge_commit() {
     assert!(!gate.ok);
     assert!(issue_codes(&gate).contains(&"gate_batch_merge_commit"));
 }
+
+#[test]
+fn merge_gate_detects_fast_forward_and_already_up_to_date() {
+    let temp = init_temp_repo();
+    let dir = temp.path();
+    commit(dir, "a.txt", "base\n", "c1");
+    git_ok(dir, &["switch", "-c", "feature"]);
+    commit(dir, "b.txt", "b\n", "c2");
+    let module = GitWriteModule::new(dir).expect("打开写模块");
+
+    // 当前在 feature，已经包含 main 的提交，合并 main 应提示无需合并
+    let up_to_date = module
+        .validate(&branch_request(WriteKind::Merge, "main"))
+        .expect("Gate");
+    assert!(!up_to_date.ok);
+    assert!(issue_codes(&up_to_date).contains(&"gate_merge_already_up_to_date"));
+
+    // 切回 main，合并 feature 应识别为 Fast-Forward
+    git_ok(dir, &["switch", "main"]);
+    let ff = module
+        .validate(&branch_request(WriteKind::Merge, "feature"))
+        .expect("Gate");
+    assert!(ff.ok, "{:?}", ff.issues);
+    assert_eq!(
+        ff.summary_key.as_deref(),
+        Some("errors.gateSummaryMergeFastForward")
+    );
+}
+
+#[test]
+fn merge_supports_remote_tracking_branch() {
+    let temp = init_temp_repo();
+    let dir = temp.path();
+    commit(dir, "a.txt", "base\n", "c1");
+    let base_oid = git_ok(dir, &["rev-parse", "HEAD"]);
+    git_ok(dir, &["switch", "-c", "feature"]);
+    commit(dir, "b.txt", "b\n", "c2");
+    let feat_oid = git_ok(dir, &["rev-parse", "HEAD"]);
+    // 模拟本地已 fetch 的远程跟踪分支 refs/remotes/origin/feature
+    git_ok(
+        dir,
+        &["update-ref", "refs/remotes/origin/feature", feat_oid.trim()],
+    );
+    git_ok(dir, &["switch", "main"]);
+    git_ok(dir, &["branch", "-D", "feature"]);
+    let _ = base_oid;
+
+    let module = GitWriteModule::new(dir).expect("打开写模块");
+    let gate = module
+        .validate(&branch_request(WriteKind::Merge, "origin/feature"))
+        .expect("Gate");
+    assert!(gate.ok, "{:?}", gate.issues);
+
+    let outcome = module
+        .execute(&branch_request(WriteKind::Merge, "origin/feature"))
+        .expect("merge remote");
+    assert_eq!(outcome.status, WriteStatus::Succeeded, "{outcome:?}");
+    assert!(dir.join("b.txt").exists());
+}
+
+#[test]
+fn skip_operation_skips_conflicted_revert() {
+    let temp = init_temp_repo();
+    let dir = temp.path();
+    commit(dir, "a.txt", "base\n", "c1");
+    let target_oid = commit(dir, "a.txt", "second\n", "c2");
+    commit(dir, "a.txt", "third\n", "c3");
+    let module = GitWriteModule::new(dir).expect("打开写模块");
+
+    let revert_req = WriteRequest {
+        oid: Some(Oid::new(target_oid.trim()).expect("oid")),
+        ..base_request(WriteKind::Revert)
+    };
+    let conflict = module.execute(&revert_req).expect("revert conflict");
+    assert_eq!(conflict.status, WriteStatus::Conflicted);
+
+    let skip_req = WriteRequest {
+        interruption: Some(git_core::InterruptionKind::Revert),
+        ..base_request(WriteKind::SkipOperation)
+    };
+    let gate = module.validate(&skip_req).expect("skip gate");
+    assert!(gate.ok, "{:?}", gate.issues);
+    let outcome = module.execute(&skip_req).expect("skip execute");
+    assert_eq!(outcome.status, WriteStatus::Succeeded, "{outcome:?}");
+    assert!(!dir.join(".git").join("REVERT_HEAD").exists());
+}

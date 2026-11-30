@@ -15,6 +15,7 @@ type DialogKind = Extract<
   | "continue_operation"
   | "abort_operation"
   | "quit_operation"
+  | "skip_operation"
 >;
 
 interface ConfirmWriteDialogProps {
@@ -36,6 +37,8 @@ interface ConfirmWriteDialogProps {
   onMainlineChange: (mainline: number) => void;
   onUpdateBatchCommits?: (commits: CommitSummaryDto[]) => void;
   busy: boolean;
+  stashing?: boolean;
+  onStashAndRetry?: () => void;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -55,11 +58,13 @@ export function ConfirmWriteDialog({
   onMainlineChange,
   onUpdateBatchCommits,
   busy,
+  stashing = false,
+  onStashAndRetry,
   onCancel,
   onConfirm,
 }: ConfirmWriteDialogProps) {
   const { t } = useI18n();
-  useEscClose(onCancel, busy || validating);
+  useEscClose(onCancel, busy || validating || stashing);
 
   const actionLabel: Record<DialogKind, string> = {
     cherry_pick: t("write.labelCherryPick"),
@@ -70,6 +75,7 @@ export function ConfirmWriteDialog({
     continue_operation: t("write.labelContinueOperation"),
     abort_operation: t("write.labelAbortOperation"),
     quit_operation: t("write.labelQuitOperation"),
+    skip_operation: t("write.labelSkipOperation"),
   };
   const label = actionLabel[kind];
   const actionHint: Record<DialogKind, string> = {
@@ -81,16 +87,19 @@ export function ConfirmWriteDialog({
     continue_operation: t("write.actionHintContinue"),
     abort_operation: t("write.actionHintAbort"),
     quit_operation: t("write.actionHintQuit"),
+    skip_operation: t("write.actionHintSkip"),
   };
   const confirmLabel: Partial<Record<DialogKind, string>> = {
     continue_operation: t("write.confirmContinue"),
     abort_operation: t("write.confirmAbort"),
     quit_operation: t("write.confirmQuit"),
+    skip_operation: t("write.confirmSkip"),
   };
   const dialogTitle: Partial<Record<DialogKind, string>> = {
     continue_operation: t("write.titleContinue"),
     abort_operation: t("write.titleAbort"),
     quit_operation: t("write.titleQuit"),
+    skip_operation: t("write.titleSkip"),
   };
   const interruptionLabel: Record<
     "cherry_pick" | "revert" | "merge" | "rebase" | "sequencer",
@@ -103,7 +112,16 @@ export function ConfirmWriteDialog({
     sequencer: t("write.labelSequencer"),
   };
   const blocked = Boolean(gateError) || !gate?.ok || validating;
-  const destructive = kind === "abort_operation";
+  const dirtyBlocked = Boolean(
+    !validating &&
+      gate &&
+      !gate.ok &&
+      onStashAndRetry &&
+      gate.issues.some(
+        (item) => item.code === "gate_worktree_dirty" || item.code === "gate_remote_dirty_history",
+      ),
+  );
+  const destructive = kind === "abort_operation" || kind === "skip_operation";
   const isBatch = Boolean(commits && commits.length > 0);
   const mergeCount = isBatch ? commits!.filter((item) => item.parents.length > 1).length : 0;
   const nonMergeCommits = isBatch ? commits!.filter((item) => item.parents.length <= 1) : [];
@@ -263,13 +281,18 @@ export function ConfirmWriteDialog({
       )}
 
       <footer>
-        <button onClick={onCancel} disabled={busy}>
+        <button onClick={onCancel} disabled={busy || stashing}>
           {t("write.cancel")}
         </button>
+        {dirtyBlocked && onStashAndRetry && (
+          <button onClick={onStashAndRetry} disabled={busy || stashing || validating}>
+            {stashing ? t("write.confirmStashBusy") : t("write.confirmStashAndRetry")}
+          </button>
+        )}
         <button
           className={destructive ? "danger" : "primary"}
           onClick={onConfirm}
-          disabled={blocked || busy}
+          disabled={blocked || busy || stashing}
         >
           {busy
             ? t("write.executing")

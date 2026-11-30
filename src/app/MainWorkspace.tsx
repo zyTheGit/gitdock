@@ -226,6 +226,9 @@ export function MainWorkspace({
             changeTick={changeTick}
             writeDisabled={write.disabled}
             conflictWriteDisabled={write.interruptionDisabled}
+            onInterruptionAction={(action, interruption) =>
+              void write.startInterruption(action, interruption)
+            }
             onBusyChange={setStagingBusy}
             onMutated={stagingMutated}
             onOpenStash={stash.openStash}

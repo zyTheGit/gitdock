@@ -6,14 +6,18 @@ import {
 } from "../shared/error";
 import type { AppInfoDto, InterruptionKind, RepoStateDto } from "../shared/types";
 
-export type InterruptionActionKind = "continue_operation" | "abort_operation" | "quit_operation";
+export type InterruptionActionKind =
+  | "continue_operation"
+  | "abort_operation"
+  | "quit_operation"
+  | "skip_operation";
 export type SingleInterruption = Extract<
   InterruptionKind,
   "cherry_pick" | "revert" | "merge" | "rebase" | "sequencer"
 >;
 
 /** 恰好一个可接管的中断标记才在应用内提供继续/中止；批量序列的 sequencer 不算独立操作。 */
-function singleInterruption(
+export function singleInterruption(
   kinds: InterruptionKind[],
 ): Exclude<SingleInterruption, "sequencer"> | null {
   if (kinds.includes("index_lock")) {
@@ -94,6 +98,14 @@ export function Banners({
                   >
                     {t("shell.interruptionAbort")}
                   </button>
+                  {(single === "cherry_pick" || single === "revert") && (
+                    <button
+                      onClick={() => onInterruptionAction("skip_operation", single)}
+                      disabled={interruptionDisabled}
+                    >
+                      {t("shell.interruptionSkip")}
+                    </button>
+                  )}
                 </>
               )}
               {quitTarget && (

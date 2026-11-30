@@ -17,7 +17,10 @@ pub(crate) fn interruption_outcome(
 ) -> Result<Option<WriteOutcomeDto>> {
     if !matches!(
         request.kind,
-        WriteKind::ContinueOperation | WriteKind::AbortOperation | WriteKind::QuitOperation
+        WriteKind::ContinueOperation
+            | WriteKind::AbortOperation
+            | WriteKind::QuitOperation
+            | WriteKind::SkipOperation
     ) {
         return Ok(None);
     }
@@ -25,6 +28,7 @@ pub(crate) fn interruption_outcome(
     let marker_text = markers.join(" / ");
     let continuing = request.kind == WriteKind::ContinueOperation;
     let quitting = request.kind == WriteKind::QuitOperation;
+    let skipping = request.kind == WriteKind::SkipOperation;
     let marker_present = if quitting {
         module.marker_exists("sequencer")
             || module.marker_exists("CHERRY_PICK_HEAD")
@@ -39,6 +43,12 @@ pub(crate) fn interruption_outcome(
             (
                 format!("已继续并完成 {action} 操作，图谱已刷新"),
                 "errors.outcomeContinueCompleted",
+                args_map(&[("action", action)]),
+            )
+        } else if skipping {
+            (
+                format!("已跳过当前提交并完成 {action} 操作，图谱已刷新"),
+                "errors.outcomeSkipCompleted",
                 args_map(&[("action", action)]),
             )
         } else if quitting {
@@ -81,7 +91,7 @@ pub(crate) fn interruption_outcome(
             head_oid: module.head_oid().ok(),
         }));
     }
-    if !continuing {
+    if !continuing && !skipping {
         let (message, key, args) = if marker_present {
             (
                 format!("中止 {action} 未完成，中断标记仍然存在；请在终端处理"),

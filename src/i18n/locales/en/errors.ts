@@ -280,9 +280,10 @@ const errors = {
   gateInvalidRemoteBranch:
     "Invalid remote branch name: {{branch}} (expected form origin/<branch>)",
   gateRemoteDirtyPull: "The working tree is dirty; commit or stash before pull --ff-only",
-  gateRemoteBranchMissing: "Local branch {{branch}} does not exist",
+  gateRemoteBranchMissing: "Branch {{branch}} does not exist",
   gateRemoteBranchSelf: "Cannot integrate the current branch into itself",
   gateRemoteDirtyHistory: "The working tree is dirty; commit or stash before merge / rebase",
+  gateMergeAlreadyUpToDate: "Branch {{current}} already contains all commits from {{branch}}; nothing to merge",
   commandMissingNewName: "Missing new branch name",
   gateInvalidBranchName: "Invalid branch name",
   gateInvalidTagName: "Invalid tag name",
@@ -389,9 +390,12 @@ const errors = {
     "Will set upstream for local branch {{branch}} and push it to {{remote}}/{{branch}} (git push -u)",
   gateSummaryTagPush: "Will push local tag {{tag}} to remote {{remote}} (refs/tags/{{tag}})",
   gateSummaryMerge: "Will merge {{branch}} into the current branch {{current}} (--no-edit)",
+  gateSummaryMergeFastForward:
+    "Will fast-forward {{current}} to {{branch}} without creating a merge commit",
   gateSummaryRebase:
     "Will rebase the current branch {{current}} onto {{branch}}; restore with git rebase --abort",
   gateSummaryContinue: "Will run git {{action}} --continue to finish the current {{action}} operation",
+  gateSummarySkip: "Will run git {{action}} --skip to skip the current commit and continue",
   gateSummaryQuit:
     "Will end the current sequence while keeping committed changes intact without rolling back the branch pointer",
   gateSummaryAbort:
@@ -402,6 +406,7 @@ const errors = {
   outcomeDescriptionRemoved: "Removed the local description of branch {{branch}}",
   outcomeDescriptionUpdated: "Updated the local description of branch {{branch}}",
   outcomeContinueCompleted: "Continued and completed the {{action}} operation; graph refreshed",
+  outcomeSkipCompleted: "Skipped the current commit and completed the {{action}} operation; graph refreshed",
   outcomeQuitCompleted: "Ended the sequence while keeping committed changes; graph refreshed",
   outcomeQuitFailed: "Failed to end the sequence; finish handling it in the terminal",
   outcomeAbortCompleted: "Aborted the {{action}} operation; the repository is back to its pre-operation state",

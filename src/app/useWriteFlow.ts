@@ -49,6 +49,7 @@ interface WriteFlowOptions {
   setError: (message: string | null) => void;
   setDiagnostic: (text: string | null) => void;
   setToast: (message: string | null) => void;
+  onConflicted?: () => void;
 }
 
 /** 写操作两步流程：先取 Gate 结论展示在确认框中，Gate 通过后才允许执行。 */
@@ -62,6 +63,7 @@ export function useWriteFlow({
   setError,
   setDiagnostic,
   setToast,
+  onConflicted,
 }: WriteFlowOptions) {
   const [prompt, setPrompt] = useState<WritePrompt | null>(null);
   // 重置（ADR-0029）有独立的模式选择与 Gate 预览，这里只持有目标提交；
@@ -70,6 +72,7 @@ export function useWriteFlow({
   const [mainline, setMainline] = useState(1);
   const [validating, setValidating] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [stashing, setStashing] = useState(false);
   const busyRef = useRef(false);
   const validationLockRef = useRef<symbol | null>(null);
   const validatingCountRef = useRef(0);
@@ -137,7 +140,7 @@ export function useWriteFlow({
     async (request: WriteRequest): Promise<void> => {
       const { gate } = await fetchGate(request);
       // merge commit 的 Gate 要求显式 mainline：用默认第 1 父再查一次，让摘要直接显示基线父。
-      if (gate?.is_merge_commit) {
+      if (gate?.is_merge_commit && !request.mainline) {
         await fetchGate({ ...request, mainline: 1 });
       }
     },
@@ -213,8 +216,11 @@ export function useWriteFlow({
               kind === "continue_operation" ||
               kind === "abort_operation" ||
               kind === "quit_operation" ||
+              kind === "skip_operation" ||
               kind === "merge" ||
-              kind === "rebase");
+              kind === "rebase" ||
+              kind === "revert" ||
+              kind === "cherry_pick");
           const headline = outcomeText(outcome);
           setError(showStderr ? `${headline}\n\n${outcome.stderr!.trim()}` : headline);
           setDiagnostic(outcome.stderr ?? headline);
@@ -226,6 +232,9 @@ export function useWriteFlow({
           if (!repoPath || state.path === repoPath) {
             applySnapshot(state, status);
             await reload({ keepRows: true });
+            if (outcome.status === "conflicted" || outcome.conflict_files.length > 0) {
+              onConflicted?.();
+            }
           }
         }
       } catch (err) {
@@ -238,7 +247,7 @@ export function useWriteFlow({
         setBusy(false);
       }
     },
-    [repoPath, readSnapshot, applySnapshot, reload, setDiagnostic, setError, setToast],
+    [repoPath, readSnapshot, applySnapshot, reload, setDiagnostic, setError, setToast, onConflicted],
   );
 
   const start = useCallback(
@@ -257,8 +266,18 @@ export function useWriteFlow({
         setError(null);
         setDiagnostic(null);
         setMainline(1);
-        const request: WriteRequest = { kind, oid: target.commit?.oid, branch: target.branch };
-        if (kind === "switch_branch") {
+        const isMerge = Boolean(
+          (kind === "revert" || kind === "cherry_pick") &&
+            target.commit &&
+            target.commit.parents.length > 1,
+        );
+        const request: WriteRequest = {
+          kind,
+          oid: target.commit?.oid,
+          branch: target.branch,
+          ...(isMerge ? { mainline: 1 } : {}),
+        };
+        if (kind === "switch_branch" || (kind === "revert" && !isMerge)) {
           const result = await fetchGate(request, { updatePrompt: false });
           if (result.stale) {
             return;
@@ -267,11 +286,12 @@ export function useWriteFlow({
             setError(result.gateError);
             return;
           }
-          if (result.gate && shouldSkipWriteConfirm(kind, result.gate)) {
+          if (result.gate && shouldSkipWriteConfirm(kind, result.gate, false)) {
             busyRef.current = true;
             releaseWriteFlowLock(validationLockRef, lock);
             await executeRequest({
               kind,
+              commit: target.commit,
               branch: target.branch,
               gate: result.gate,
               mainlineValue: 1,
@@ -461,6 +481,53 @@ export function useWriteFlow({
     });
   }, [executeRequest, mainline, prompt, repoPath]);
 
+  const stashAndRetry = useCallback(async () => {
+    if (busyRef.current || stashing || !repoPath || !prompt) {
+      return;
+    }
+    const targetRepoId = prompt.gate?.repo_id ?? activeIpcRepoId() ?? undefined;
+    setStashing(true);
+    setError(null);
+    setDiagnostic(null);
+    try {
+      const outcome = await ipc.executeWrite(
+        { kind: "stash_save", include_untracked: true },
+        targetRepoId,
+      );
+      if (outcome.status !== "succeeded") {
+        setError(outcomeText(outcome));
+        setDiagnostic(outcome.stderr ?? outcomeText(outcome));
+        return;
+      }
+      const [state, status] = await readSnapshot();
+      if (!repoPath || state.path === repoPath) {
+        applySnapshot(state, status);
+      }
+      await validatePrompt({
+        kind: prompt.kind,
+        oid: prompt.commit?.oid,
+        oids: prompt.commits?.map((c) => c.oid),
+        branch: prompt.branch,
+        interruption: prompt.interruption,
+        mainline: prompt.gate?.is_merge_commit ? mainline : undefined,
+      });
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setStashing(false);
+    }
+  }, [
+    applySnapshot,
+    mainline,
+    prompt,
+    readSnapshot,
+    repoPath,
+    setDiagnostic,
+    setError,
+    stashing,
+    validatePrompt,
+  ]);
+
   const cancel = useCallback(() => {
     if (busyRef.current) {
       return;
@@ -499,6 +566,7 @@ export function useWriteFlow({
     closeReset,
     menuWriteActions,
     busy,
+    stashing,
     validating,
     mainline,
     start,
@@ -507,6 +575,7 @@ export function useWriteFlow({
     startInterruption,
     changeMainline,
     run,
+    stashAndRetry,
     cancel,
     disabled,
     interruptionDisabled,

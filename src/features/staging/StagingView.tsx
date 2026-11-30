@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import type { InterruptionActionKind, SingleInterruption } from "../../app/Banners";
 import { useI18n } from "../../i18n";
 import { useIgnoreWhitespace } from "../diff/diffOptions";
 import { isEscConsumed, isEventInBottomPanel } from "../../shared/esc";
@@ -31,6 +32,7 @@ interface StagingViewProps {
   writeDisabled: boolean;
   /** 冲突解决三件套的禁用条件：中断态内仍可执行，只是同样受忙碌 / bare / 版本限制（ADR-0033）。 */
   conflictWriteDisabled: boolean;
+  onInterruptionAction?: (kind: InterruptionActionKind, interruption: SingleInterruption) => void;
   onBusyChange: (busy: boolean) => void;
   onMutated: (message: string) => Promise<void>;
   onOpenStash: () => void;
@@ -46,6 +48,7 @@ export function StagingView({
   changeTick = 0,
   writeDisabled,
   conflictWriteDisabled,
+  onInterruptionAction,
   onBusyChange,
   onMutated,
   onOpenStash,
@@ -377,6 +380,7 @@ export function StagingView({
         repo={repo}
         disabled={disabled}
         conflictDisabled={conflictDisabled}
+        onInterruptionAction={onInterruptionAction}
         checked={checked}
         selection={selection}
         fileListMode={fileListMode}
