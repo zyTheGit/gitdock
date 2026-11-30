@@ -12,7 +12,7 @@ const repository = {
   noMatches: "No matching repositories",
   recentCleared: "Recent repositories cleared; add one back via \"Open local repository…\" below",
   neverOpened: "No repository opened yet; start with \"Open local repository…\" below",
-  removeRecentTitle: "Remove from recent (does not delete the local repository)",
+  removeRecentTitle: "Remove from recent (also closes its tab if open; does not delete the local repository)",
   removeRecentAria: "Remove {{name}} from recent repositories",
   openLocalRepo: "Open local repository…",
   menuHint: "↑↓ Select · Enter Open · Esc Close",

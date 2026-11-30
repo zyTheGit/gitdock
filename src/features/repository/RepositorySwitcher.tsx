@@ -77,7 +77,7 @@ export function RepositorySwitcher({
           name: tab.name,
           current: false,
           repoId: tab.repo_id,
-          removable: false,
+          removable: true,
         };
       });
     const recentEntries: Entry[] = recent

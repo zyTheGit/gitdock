@@ -12,7 +12,7 @@ const repository = {
   noMatches: "没有匹配的仓库",
   recentCleared: "最近仓库已清空，可从下方“打开本地仓库…”重新添加",
   neverOpened: "尚未打开过仓库，可从下方“打开本地仓库…”开始",
-  removeRecentTitle: "从最近仓库移除（不删除本地仓库）",
+  removeRecentTitle: "从最近仓库移除（已打开时一并关闭标签，不删除本地仓库）",
   removeRecentAria: "从最近仓库移除 {{name}}",
   openLocalRepo: "打开本地仓库…",
   menuHint: "↑↓ 选择 · Enter 打开 · Esc 关闭",
