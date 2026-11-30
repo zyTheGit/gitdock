@@ -21,7 +21,7 @@ const terminal = {
   lazygitNoticePrefix: "未找到 LazyGit：可运行 ",
   lazygitNoticeSuffix: " 安装，或在设置中填写可执行文件路径；Shell 不受影响。",
   lazygitInstallWindows: "winget install JesseDuffield.lazygit",
-  lazygitInstallMac: "brew install jessevield/tap/lazygit",
+  lazygitInstallMac: "brew install lazygit",
   lazygitInstallLinux: "请用发行版包管理器或从 GitHub Releases 下载",
   openSettings: "打开设置",
   processExited: "[进程已退出，代码 {{code}}]",

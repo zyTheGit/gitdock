@@ -4,11 +4,35 @@ use std::path::{Path, PathBuf};
 
 /// PATH 查找只保留绝对路径条目：相对条目与 "." 会随进程当前目录解析，
 /// 仓库内伪造的同名可执行文件可能先于系统目录命中（当前目录劫持）。
-/// 消费方：LazyGit 解析（terminal.rs）与 Linux 工具探测（tools.rs）。
+/// 消费方：可执行目录集合（collect_executable_search_dirs）、Windows Git Bash 探测与 Linux 工具探测。
 pub(crate) fn absolute_path_entries(paths: &std::ffi::OsStr) -> Vec<PathBuf> {
     std::env::split_paths(paths)
         .filter(|dir| dir.is_absolute())
         .collect()
+}
+
+/// 合并已有 `PATH` 绝对条目与追加目录：保留原有顺序、去除重复项并跳过相对路径。
+pub(crate) fn collect_executable_search_dirs(
+    existing: Option<&std::ffi::OsStr>,
+    extras: &[PathBuf],
+) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(raw) = existing {
+        for dir in absolute_path_entries(raw) {
+            if !dirs.iter().any(|item| same_path_entry(item, &dir)) {
+                dirs.push(dir);
+            }
+        }
+    }
+    for dir in extras {
+        if !dir.is_absolute() {
+            continue;
+        }
+        if !dirs.iter().any(|item| same_path_entry(item, dir)) {
+            dirs.push(dir.clone());
+        }
+    }
+    dirs
 }
 
 /// 合并已有 `PATH` 与追加目录：保留原有顺序，仅补充尚未出现的绝对目录。
@@ -40,7 +64,6 @@ pub(crate) fn merge_path_entries(
     std::env::join_paths(merged).ok()
 }
 
-#[cfg(any(target_os = "macos", test))]
 fn same_path_entry(a: &Path, b: &Path) -> bool {
     if cfg!(windows) {
         a.to_string_lossy()
@@ -106,62 +129,74 @@ pub(crate) fn find_vscode_bundled_rg_dir(executable: &Path, arch: &str) -> Optio
 }
 
 #[cfg(target_os = "macos")]
-fn read_path_lines(file: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(content) = std::fs::read_to_string(file) else {
-        return;
-    };
-    for line in content.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
-        }
-        let candidate = PathBuf::from(trimmed);
-        if candidate.is_absolute() && candidate.is_dir() {
-            out.push(candidate);
-        }
-    }
-}
-
-#[cfg(target_os = "macos")]
 fn macos_extra_path_dirs(executable: &Path) -> Vec<PathBuf> {
-    let mut extras = Vec::new();
-    for dir in [
-        "/opt/homebrew/bin",
-        "/opt/homebrew/sbin",
-        "/usr/local/bin",
-        "/usr/local/sbin",
-        "/opt/local/bin",
-    ] {
-        let path = PathBuf::from(dir);
-        if path.is_dir() {
-            extras.push(path);
-        }
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        let home = PathBuf::from(home);
-        for rel in [".local/bin", ".cargo/bin"] {
-            let path = home.join(rel);
-            if path.is_dir() {
-                extras.push(path);
-            }
-        }
-    }
-    read_path_lines(Path::new("/etc/paths"), &mut extras);
-    if let Ok(entries) = std::fs::read_dir("/etc/paths.d") {
-        let mut files: Vec<PathBuf> = entries
-            .flatten()
-            .map(|entry| entry.path())
-            .filter(|path| path.is_file())
-            .collect();
-        files.sort();
-        for file in files {
-            read_path_lines(&file, &mut extras);
-        }
-    }
+    let mut extras = super::macos_paths::common_path_dirs();
     if let Some(rg_dir) = find_vscode_bundled_rg_dir(executable, std::env::consts::ARCH) {
         extras.push(rg_dir);
     }
     extras
+}
+
+/// 返回可执行文件搜索目录列表（`PATH` 绝对条目 + 平台常见工具目录 + 工具专属目录）。
+/// macOS GUI 进程默认只继承 launchd 极简 `PATH`，需补充 Homebrew 与用户常见工具目录。
+pub(crate) fn executable_search_dirs(tool_name: &str) -> Vec<PathBuf> {
+    #[cfg(target_os = "macos")]
+    let extras = {
+        let mut dirs = super::macos_paths::common_path_dirs();
+        dirs.extend(super::macos_paths::tool_extra_dirs(tool_name));
+        dirs
+    };
+    #[cfg(not(target_os = "macos"))]
+    let extras: [PathBuf; 0] = {
+        let _ = tool_name;
+        []
+    };
+    collect_executable_search_dirs(std::env::var_os("PATH").as_deref(), &extras)
+}
+
+/// 为非登录 shell 直接启动的终端子进程（如 LazyGit）补全 macOS 工具目录到 `PATH`。
+pub(crate) fn enriched_terminal_path(extra_dir: Option<&Path>) -> Option<std::ffi::OsString> {
+    #[cfg(target_os = "macos")]
+    {
+        let mut extras = super::macos_paths::common_path_dirs();
+        if let Some(dir) = extra_dir.filter(|dir| dir.is_absolute()) {
+            extras.push(dir.to_path_buf());
+        }
+        merge_path_entries(std::env::var_os("PATH").as_deref(), &extras)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = extra_dir;
+        None
+    }
+}
+
+#[cfg(any(not(windows), test))]
+fn expand_tilde(raw: &str, home: Option<&Path>) -> PathBuf {
+    if raw == "~" {
+        return home
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from(raw));
+    }
+    if let Some(rest) = raw.strip_prefix("~/") {
+        if let Some(home_dir) = home {
+            return home_dir.join(rest);
+        }
+    }
+    PathBuf::from(raw)
+}
+
+/// 展开设置中输入的 `~/` 用户目录前缀（Windows 下原样返回）。
+pub(crate) fn expand_user_path(raw: &str) -> PathBuf {
+    #[cfg(not(windows))]
+    {
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        expand_tilde(raw, home.as_deref())
+    }
+    #[cfg(windows)]
+    {
+        PathBuf::from(raw)
+    }
 }
 
 /// 为外部对比工具子进程补全平台环境（macOS GUI 进程继承 launchd 极简 PATH，
@@ -281,6 +316,77 @@ mod tests {
         };
         let extra = PathBuf::from(existing);
         assert!(merge_path_entries(Some(std::ffi::OsStr::new(existing)), &[extra]).is_none());
+    }
+
+    #[test]
+    fn collect_executable_search_dirs_merges_and_filters_relative_entries() {
+        let existing = if cfg!(windows) {
+            r"C:\Tools;.;relative;C:\Bin"
+        } else {
+            "/usr/bin:.:relative:/bin"
+        };
+        let extras = if cfg!(windows) {
+            vec![
+                PathBuf::from(r"c:\bin"),
+                PathBuf::from("rel_extra"),
+                PathBuf::from(r"C:\Extra"),
+            ]
+        } else {
+            vec![
+                PathBuf::from("/usr/bin"),
+                PathBuf::from("rel_extra"),
+                PathBuf::from("/opt/homebrew/bin"),
+            ]
+        };
+        let dirs = collect_executable_search_dirs(Some(std::ffi::OsStr::new(existing)), &extras);
+        if cfg!(windows) {
+            assert_eq!(
+                dirs,
+                vec![
+                    PathBuf::from(r"C:\Tools"),
+                    PathBuf::from(r"C:\Bin"),
+                    PathBuf::from(r"C:\Extra"),
+                ]
+            );
+        } else {
+            assert_eq!(
+                dirs,
+                vec![
+                    PathBuf::from("/usr/bin"),
+                    PathBuf::from("/bin"),
+                    PathBuf::from("/opt/homebrew/bin"),
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn collect_executable_search_dirs_uses_extras_when_path_missing() {
+        let extras = if cfg!(windows) {
+            vec![PathBuf::from("rel"), PathBuf::from(r"C:\Tools")]
+        } else {
+            vec![PathBuf::from("rel"), PathBuf::from("/opt/homebrew/bin")]
+        };
+        let dirs = collect_executable_search_dirs(None, &extras);
+        if cfg!(windows) {
+            assert_eq!(dirs, vec![PathBuf::from(r"C:\Tools")]);
+        } else {
+            assert_eq!(dirs, vec![PathBuf::from("/opt/homebrew/bin")]);
+        }
+    }
+
+    #[test]
+    fn expand_tilde_replaces_leading_home_prefix() {
+        let home = PathBuf::from("/Users/alice");
+        assert_eq!(expand_tilde("~", Some(&home)), home);
+        assert_eq!(
+            expand_tilde("~/bin/lazygit", Some(&home)),
+            home.join("bin/lazygit")
+        );
+        assert_eq!(
+            expand_tilde("/opt/homebrew/bin/lazygit", Some(&home)),
+            PathBuf::from("/opt/homebrew/bin/lazygit")
+        );
     }
 
     #[test]

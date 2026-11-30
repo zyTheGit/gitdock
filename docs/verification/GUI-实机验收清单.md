@@ -44,7 +44,7 @@
 | 编号 | 证据与覆盖边界 |
 |---|---|
 | **E-BASE** | `9b1e371`；`docs/05-交接文档.md` §8.1–§8.2：2026-11-26 本地 `npm run check` 372 passed / 1 ignored、release exe 构建成功。不是远端 CI，也不是安装包验收 |
-| **E-COMMIT** | `e607131`、ADR-0007、`docs/11-G6-Git能力扩展需求与优先级.md` §5：提交/amend 代码与自动化；无对应 release 全流程记录 |
+| **E-COMMIT** | `e607131`、ADR-0007：提交/amend 代码与自动化；无对应 release 全流程记录 |
 | **E-BRANCH** | `91e810e`、ADR-0008/0022/0024、`docs/05` §1.1（2026-11-04、11-13）：分支/标签代码与自动化；无对应用户实机记录 |
 | **E-STASH** | `4a372c6` / `b5cc7e4`、ADR-0009、`docs/11` §5：stash 写操作代码与自动化；release 只覆盖列表预览 |
 | **E-REMOTE** | `8325ac2`、ADR-0010/0011/0028、`docs/03` 写操作白名单：远程代码与自动化；push/tag 未复测 |
@@ -57,7 +57,7 @@
 | **E-DIR** | `docs/05` §1.1（2026-11-13）与 §8.2：目录对比按钮、command 注册与错误返回；文件级外部工具曾实际启动；目录级真实启动/清理未验收 |
 | **E-REG** | `docs/05` §8.2（2026-10-30 至 11-20）：主题、缩放、设置、Esc、暂存、部分刷新回归；每项覆盖范围以该节原文为准 |
 | **E-USER-G1** | `docs/05` §1.1（2026-11-03）：用户确认英文长文本/窄窗口/缩放布局。只覆盖当时 G1 界面，不能扩展到当前全部界面 |
-| **E-PLATFORM** | `docs/verification/Linux-安装验收.md`、`docs/verification/macOS-实机验收清单.md`、`docs/09-G2-跨平台差距清单.md`：CI/构建与待实机边界 |
+| **E-PLATFORM** | `docs/verification/Linux-安装验收.md`、`docs/verification/macOS-实机验收清单.md`：CI/构建与待实机边界 |
 
 ## 1. 批次 1：提交创建与 amend（ADR-0007）
 

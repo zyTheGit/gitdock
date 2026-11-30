@@ -20,7 +20,7 @@ use tauri::{AppHandle, Emitter};
 
 use super::config::SettingsDto;
 use super::logging;
-use super::platform::absolute_path_entries;
+use super::platform::{enriched_terminal_path, executable_search_dirs, expand_user_path};
 use super::state::{AppState, RepoId};
 use super::watch::{RepositoryChangedDto, EVENT_REPOSITORY_CHANGED};
 
@@ -196,19 +196,9 @@ fn kill(session: &Session) {
     }
 }
 
-pub fn resolve_lazygit(settings: &SettingsDto) -> Option<PathBuf> {
-    if let Some(raw) = settings
-        .lazygit_path
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
-        let path = PathBuf::from(raw);
-        return path.is_file().then_some(path);
-    }
-    let paths = std::env::var_os("PATH")?;
-    for dir in absolute_path_entries(&paths) {
-        for name in ["lazygit.exe", "lazygit"] {
+fn resolve_lazygit_in_dirs(dirs: &[PathBuf], names: &[&str]) -> Option<PathBuf> {
+    for dir in dirs {
+        for name in names {
             let candidate = dir.join(name);
             if candidate.is_file() {
                 return Some(candidate);
@@ -216,6 +206,25 @@ pub fn resolve_lazygit(settings: &SettingsDto) -> Option<PathBuf> {
         }
     }
     None
+}
+
+pub fn resolve_lazygit(settings: &SettingsDto) -> Option<PathBuf> {
+    if let Some(raw) = settings
+        .lazygit_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        if !raw.contains('/') && !raw.contains('\\') && raw != "~" {
+            return resolve_lazygit_in_dirs(&executable_search_dirs("lazygit"), &[raw]);
+        }
+        let path = expand_user_path(raw);
+        return path.is_file().then_some(path);
+    }
+    resolve_lazygit_in_dirs(
+        &executable_search_dirs("lazygit"),
+        &["lazygit.exe", "lazygit"],
+    )
 }
 
 pub fn capabilities(state: &AppState) -> Result<TerminalCapabilitiesDto> {
@@ -254,6 +263,7 @@ pub fn open(
     };
     let settings = state.settings()?;
 
+    let mut lazygit_dir: Option<PathBuf> = None;
     let (program, args) = match mode {
         "lazygit" => {
             let path = resolve_lazygit(&settings).ok_or_else(|| {
@@ -263,6 +273,7 @@ pub fn open(
                 )
                 .with_key("errors.terminalLazygitNotFound")
             })?;
+            lazygit_dir = path.parent().map(std::path::Path::to_path_buf);
             (path.to_string_lossy().into_owned(), Vec::<String>::new())
         }
         "shell" => {
@@ -291,6 +302,11 @@ pub fn open(
     command.cwd(&repo);
     for arg in args {
         command.arg(arg);
+    }
+    if mode == "lazygit" {
+        if let Some(path) = enriched_terminal_path(lazygit_dir.as_deref()) {
+            command.env("PATH", path);
+        }
     }
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
@@ -473,6 +489,30 @@ mod tests {
     }
 
     #[test]
+    fn resolve_lazygit_in_dirs_finds_unix_binary_in_fallback_dir() {
+        let first = tempfile::tempdir().expect("创建首个临时目录失败");
+        let second = tempfile::tempdir().expect("创建回退临时目录失败");
+        let expected = second.path().join("lazygit");
+        std::fs::write(&expected, b"fake").expect("写入假 lazygit 失败");
+
+        let resolved = resolve_lazygit_in_dirs(
+            &[first.path().to_path_buf(), second.path().to_path_buf()],
+            &["lazygit.exe", "lazygit"],
+        );
+        assert_eq!(resolved, Some(expected));
+    }
+
+    #[test]
+    fn resolve_lazygit_in_dirs_matches_custom_bare_command_name() {
+        let dir = tempfile::tempdir().expect("创建临时目录失败");
+        let expected = dir.path().join("lazygit-custom");
+        std::fs::write(&expected, b"fake").expect("写入假 lazygit 失败");
+
+        let resolved = resolve_lazygit_in_dirs(&[dir.path().to_path_buf()], &["lazygit-custom"]);
+        assert_eq!(resolved, Some(expected));
+    }
+
+    #[test]
 
     fn path_lookup_skips_relative_entries_and_dot() {
         let absolute = if cfg!(windows) {
@@ -481,7 +521,7 @@ mod tests {
             "/usr/tools"
         };
         let raw = std::env::join_paths([".", "relative", absolute]).expect("构造 PATH 值");
-        let dirs = absolute_path_entries(&raw);
+        let dirs = super::super::platform::absolute_path_entries(&raw);
         assert_eq!(dirs, vec![PathBuf::from(absolute)]);
     }
 

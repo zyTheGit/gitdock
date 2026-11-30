@@ -353,7 +353,7 @@ export function AppShell({
         lazygitConfig={settings?.lazygit_path ?? ""}
         shellProfile={settings?.shell_profile === "git_bash" ? "git_bash" : "default"}
         onShellProfileSaved={setSettings}
-        onOpenSettings={() => actions.execute("shell:openSettings")}
+        onOpenSettings={() => settingsEntry.openSettings("terminal")}
         onTerminalRunningChange={tabCtrl.handleTerminalRunning}
         onTerminalRepoChanged={tabCtrl.handleTerminalRepoChanged}
         terminalShortcut={displaySpec(bindings["terminal.toggle"])}

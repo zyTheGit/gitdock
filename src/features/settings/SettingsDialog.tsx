@@ -80,6 +80,12 @@ export function SettingsDialog({
   useEscClose(onClose, draft.saving);
 
   useEffect(() => {
+    if (initialSection) {
+      setActiveSection(initialSection);
+    }
+  }, [initialSection]);
+
+  useEffect(() => {
     if (activeSection === "git-config") setGitConfigOpened(true);
   }, [activeSection]);
 
@@ -129,6 +135,7 @@ export function SettingsDialog({
 
             <TerminalSection
               active={activeSection === "terminal"}
+              autoFocusLazygit={initialSection === "terminal"}
               lazygitPath={draft.lazygitPath}
               onLazygitPathChange={draft.setLazygitPath}
 

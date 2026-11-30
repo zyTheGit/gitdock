@@ -21,7 +21,7 @@ const terminal = {
   lazygitNoticePrefix: "LazyGit not found: run ",
   lazygitNoticeSuffix: " to install it, or set the executable path in settings; the shell is unaffected. ",
   lazygitInstallWindows: "winget install JesseDuffield.lazygit",
-  lazygitInstallMac: "brew install jessevield/tap/lazygit",
+  lazygitInstallMac: "brew install lazygit",
   lazygitInstallLinux: "Use your distribution's package manager or download from GitHub Releases",
   openSettings: "Open settings",
   processExited: "[Process exited, code {{code}}]",
