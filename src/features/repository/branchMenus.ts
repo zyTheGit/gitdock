@@ -21,6 +21,7 @@ export interface BranchMenuActions {
   /** 本地缓存里存在 origin/<branch> 远程跟踪引用；决定「删除本地和远程分支」是否可用。 */
   hasRemoteTracking: boolean;
   onSwitchBranch: (branch: RefDto) => void;
+  onCreateBranchFromRef: (branch: RefDto) => void;
   onFilterGraph: (ref: RefDto) => void;
   onEditDescription: (shortName: string) => void;
   onCompareWithHead: (branch: RefDto) => void;
@@ -45,6 +46,11 @@ export function branchMenuItems(branch: RefDto, actions: BranchMenuActions): Men
       label: i18next.t("repository.branchMenuSwitchTo"),
       disabled: actions.writeDisabled || branch.is_head,
       onSelect: () => actions.onSwitchBranch(branch),
+    },
+    {
+      label: i18next.t("repository.branchMenuCreateBranchFrom"),
+      disabled: actions.writeDisabled || !(branch.commit_oid ?? branch.target_oid),
+      onSelect: () => actions.onCreateBranchFromRef(branch),
     },
     {
       label: i18next.t("repository.branchMenuEditDescription"),
@@ -91,13 +97,18 @@ export function branchMenuItems(branch: RefDto, actions: BranchMenuActions): Men
     },
   ];
 }
-/** 远程分支右键菜单：检出为本地跟踪分支（写） + 对比与图谱导航（只读）。 */
+/** 远程分支右键菜单：检出为本地跟踪分支 / 基于此分支新建本地分支（写） + 对比与图谱导航（只读）。 */
 export function remoteBranchMenuItems(branch: RefDto, actions: BranchMenuActions): MenuItem[] {
   return [
     {
       label: i18next.t("repository.branchMenuCheckoutRemote"),
       disabled: actions.writeDisabled,
       onSelect: () => actions.onCheckoutRemote(branch),
+    },
+    {
+      label: i18next.t("repository.branchMenuCreateBranchFrom"),
+      disabled: actions.writeDisabled || !(branch.commit_oid ?? branch.target_oid),
+      onSelect: () => actions.onCreateBranchFromRef(branch),
     },
     {
       label: i18next.t("repository.branchMenuSetBase"),
