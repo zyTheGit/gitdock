@@ -15,9 +15,11 @@ mod tools;
 mod url;
 
 pub(crate) use installer::{launch_installer, InstallerLaunchMode};
+#[cfg(any(windows, all(unix, not(target_os = "macos")), test))]
+pub(crate) use paths::absolute_path_entries;
 pub(crate) use paths::{
-    absolute_path_entries, configure_external_tool_env, enriched_terminal_path,
-    executable_search_dirs, expand_user_path, same_path,
+    configure_external_tool_env, enriched_terminal_path, executable_search_dirs, expand_user_path,
+    same_path,
 };
 pub(crate) use reveal::{resolve_in_repo, reveal};
 #[cfg(windows)]
