@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckoutRemoteBranchDialog } from "../features/repository/CheckoutRemoteBranchDialog";
-import { CreateBranchDialog } from "../features/repository/CreateBranchDialog";
+import { CreateBranchDialog, type CreateBranchStart } from "../features/repository/CreateBranchDialog";
 import { CreateTagDialog } from "../features/repository/CreateTagDialog";
 import { DeleteRefDialog, type DeleteKind } from "../features/repository/DeleteRefDialog";
 import { PushTagDialog } from "../features/repository/PushTagDialog";
@@ -27,7 +27,7 @@ interface DeleteTarget {
  */
 export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsParams) {
   const [createBranchOpen, setCreateBranchOpen] = useState(false);
-  const [createBranchStart, setCreateBranchStart] = useState<CommitSummaryDto | null>(null);
+  const [createBranchStart, setCreateBranchStart] = useState<CreateBranchStart | null>(null);
   const [renameBranch, setRenameBranch] = useState<string | null>(null);
   const [createTagOpen, setCreateTagOpen] = useState(false);
   const [createTagStart, setCreateTagStart] = useState<CommitSummaryDto | null>(null);
@@ -62,7 +62,22 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
       if (!available) {
         return;
       }
-      setCreateBranchStart(commit ?? null);
+      setCreateBranchStart(commit ? { oid: commit.oid, shortOid: commit.short_oid } : null);
+      setCreateBranchOpen(true);
+    },
+    [available],
+  );
+
+  const openCreateBranchFromRef = useCallback(
+    (branch: RefDto) => {
+      if (!available) {
+        return;
+      }
+      const oid = branch.commit_oid ?? branch.target_oid;
+      if (!oid) {
+        return;
+      }
+      setCreateBranchStart({ oid, shortOid: oid.slice(0, 7), branchLabel: branch.short_name });
       setCreateBranchOpen(true);
     },
     [available],
@@ -208,6 +223,7 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     openPushTag,
     menuActions: {
       onNewBranch: openCreateBranch,
+      onCreateBranchFromRef: openCreateBranchFromRef,
       onNewTag: openCreateTag,
       onRenameBranch: openRenameBranch,
       onDeleteBranch: openDeleteBranch,

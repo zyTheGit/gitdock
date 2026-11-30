@@ -10,12 +10,19 @@ import { useEscClose } from "../../shared/useEscClose";
 import { errorText, issueText, outcomeText } from "../../shared/error";
 import { ipc } from "../../shared/ipc";
 import { Modal } from "../../shared/Modal";
-import type { CommitSummaryDto, GateIssueDto, WriteRequest } from "../../shared/types";
+import type { GateIssueDto, WriteRequest } from "../../shared/types";
 import { GateReportView } from "../write/GateReportView";
 
+export interface CreateBranchStart {
+  oid: string;
+  shortOid: string;
+  /** 起点分支名（本地或远程）；右键分支创建时展示。 */
+  branchLabel?: string;
+}
+
 interface CreateBranchDialogProps {
-  /** 图谱选中提交；null 表示以当前 HEAD 为起点。 */
-  start: CommitSummaryDto | null;
+  /** 起点提交或分支；null 表示以当前 HEAD 为起点。 */
+  start: CreateBranchStart | null;
   hasHead: boolean;
   onCancel: () => void;
   onMutated: (message: string) => Promise<void>;
@@ -89,7 +96,7 @@ export function CreateBranchDialog({
     }
   }, [name, onCancel, onMutated, start?.oid]);
 
-  const shortStart = start?.short_oid ?? "";
+  const shortStart = start?.shortOid ?? "";
   const canSubmit = name.trim().length > 0 && (start !== null || hasHead) && !busy;
 
   return (
@@ -127,9 +134,11 @@ export function CreateBranchDialog({
           }}
         />
         <p className="muted confirm-hint">
-          {start !== null
-            ? t("repository.branchStartCommit", { oid: shortStart })
-            : t("repository.branchStartHead")}
+          {start === null
+            ? t("repository.branchStartHead")
+            : start.branchLabel
+              ? t("repository.branchStartBranch", { branch: start.branchLabel, oid: shortStart })
+              : t("repository.branchStartCommit", { oid: shortStart })}
         </p>
         {!hasHead && start === null && (
           <p className="danger-text confirm-hint">{t("repository.noStartPoint")}</p>
