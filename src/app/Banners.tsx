@@ -6,16 +6,21 @@ import {
 } from "../shared/error";
 import type { AppInfoDto, InterruptionKind, RepoStateDto } from "../shared/types";
 
-export type InterruptionActionKind = "continue_operation" | "abort_operation";
-export type SingleInterruption = Extract<InterruptionKind, "cherry_pick" | "revert" | "merge" | "rebase">;
+export type InterruptionActionKind = "continue_operation" | "abort_operation" | "quit_operation";
+export type SingleInterruption = Extract<
+  InterruptionKind,
+  "cherry_pick" | "revert" | "merge" | "rebase" | "sequencer"
+>;
 
 /** 恰好一个可接管的中断标记才在应用内提供继续/中止；批量序列的 sequencer 不算独立操作。 */
-function singleInterruption(kinds: InterruptionKind[]): SingleInterruption | null {
+function singleInterruption(
+  kinds: InterruptionKind[],
+): Exclude<SingleInterruption, "sequencer"> | null {
   if (kinds.includes("index_lock")) {
     return null;
   }
   const actionable = kinds.filter(
-    (kind) =>
+    (kind): kind is Exclude<SingleInterruption, "sequencer"> =>
       kind === "cherry_pick" || kind === "revert" || kind === "merge" || kind === "rebase",
   );
   return actionable.length === 1 ? actionable[0] : null;
@@ -46,6 +51,18 @@ export function Banners({
 }: BannersProps) {
   const { t } = useI18n();
   const single = repo ? singleInterruption(repo.interruption.kinds) : null;
+  const hasSequencer = Boolean(
+    repo &&
+      !repo.interruption.kinds.includes("index_lock") &&
+      repo.interruption.kinds.includes("sequencer"),
+  );
+  const quitTarget: SingleInterruption | null = hasSequencer
+    ? single === "cherry_pick" || single === "revert"
+      ? single
+      : single === null && repo!.interruption.kinds.every((kind) => kind === "sequencer")
+        ? "sequencer"
+        : null
+    : null;
 
   return (
     <>
@@ -60,21 +77,33 @@ export function Banners({
             </span>
           )}
           <code>{interruptionHintText(repo.interruption.kinds)}</code>
-          {single && (
+          {(single || quitTarget) && (
             <div className="banner-actions">
-              <button
-                onClick={() => onInterruptionAction("continue_operation", single)}
-                disabled={interruptionDisabled}
-              >
-                {t("shell.interruptionContinue")}
-              </button>
-              <button
-                className="danger-text"
-                onClick={() => onInterruptionAction("abort_operation", single)}
-                disabled={interruptionDisabled}
-              >
-                {t("shell.interruptionAbort")}
-              </button>
+              {single && (
+                <>
+                  <button
+                    onClick={() => onInterruptionAction("continue_operation", single)}
+                    disabled={interruptionDisabled}
+                  >
+                    {t("shell.interruptionContinue")}
+                  </button>
+                  <button
+                    className="danger-text"
+                    onClick={() => onInterruptionAction("abort_operation", single)}
+                    disabled={interruptionDisabled}
+                  >
+                    {t("shell.interruptionAbort")}
+                  </button>
+                </>
+              )}
+              {quitTarget && (
+                <button
+                  onClick={() => onInterruptionAction("quit_operation", quitTarget)}
+                  disabled={interruptionDisabled}
+                >
+                  {t("shell.interruptionQuit")}
+                </button>
+              )}
             </div>
           )}
           <span className="muted">

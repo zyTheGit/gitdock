@@ -5,12 +5,14 @@ import type { RefDto } from "../../shared/types";
 export interface BranchSlot {
   oid: string;
   label: string;
+  refFullName?: string;
 }
 
 export function branchSlot(branch: RefDto): BranchSlot {
   return {
     oid: branch.commit_oid ?? branch.target_oid,
     label: branch.short_name,
+    refFullName: branch.full_name,
   };
 }
 

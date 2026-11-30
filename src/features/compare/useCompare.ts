@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { i18next } from "../../i18n";
 import { errorText } from "../../shared/error";
 import { CommandError, ipc } from "../../shared/ipc";
@@ -11,11 +11,9 @@ import type {
   RepoId,
   RepoStateDto,
 } from "../../shared/types";
+import { resolveCompareSlot, type CompareSlot } from "./compareSlot";
 
-export interface CompareSlot {
-  oid: string;
-  label: string;
-}
+export type { CompareSlot };
 
 export type CompareSide = "base" | "compare";
 
@@ -46,6 +44,10 @@ function headSlot(repo: RepoStateDto | null): CompareSlot | null {
   return {
     oid: repo.head.oid,
     label: repo.head.kind === "branch" ? repo.head.branch ?? "HEAD" : "detached HEAD",
+    refFullName:
+      repo.head.kind === "branch" && repo.head.branch
+        ? `refs/heads/${repo.head.branch}`
+        : undefined,
   };
 }
 
@@ -168,9 +170,31 @@ export function useCompareSlots(repo: RepoStateDto | null, tabKey: RepoId | null
     );
   }, []);
 
+  const resolvedBase = useMemo(() => resolveCompareSlot(base, repo), [base, repo]);
+  const resolvedCompare = useMemo(() => resolveCompareSlot(compare, repo), [compare, repo]);
+
+  useEffect(() => {
+    if (!repo) {
+      return;
+    }
+    setState((prev) => {
+      const nextBase = resolveCompareSlot(prev.base, repo);
+      const nextCompare = resolveCompareSlot(prev.compare, repo);
+      const nextPending = resolveCompareSlot(prev.pending, repo);
+      if (
+        nextBase === prev.base &&
+        nextCompare === prev.compare &&
+        nextPending === prev.pending
+      ) {
+        return prev;
+      }
+      return { ...prev, base: nextBase, compare: nextCompare, pending: nextPending };
+    });
+  }, [repo]);
+
   return {
-    base,
-    compare,
+    base: resolvedBase,
+    compare: resolvedCompare,
     pending,
     ctrlSelect,
     resolvePending,

@@ -294,7 +294,7 @@ pub(crate) fn success_message(
                 args_map(&[("branch", branch)]),
             )
         }
-        WriteKind::ContinueOperation | WriteKind::AbortOperation => (
+        WriteKind::ContinueOperation | WriteKind::AbortOperation | WriteKind::QuitOperation => (
             "操作已完成，图谱已刷新".to_owned(),
             "errors.outcomeCompleted",
             None,

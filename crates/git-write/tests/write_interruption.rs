@@ -345,3 +345,130 @@ fn continue_empty_result_fails_with_skip_hint() {
     // 绝不自动 skip：HEAD 保持不变。
     assert_eq!(git_ok(dir, &["rev-parse", "HEAD"]).trim(), head_before);
 }
+
+#[test]
+fn batch_pick_after_external_commit_recovers_via_sequencer_todo() {
+    let temp = init_temp_repo();
+    let dir = temp.path();
+    commit(dir, "conflict.txt", "a\nb\nc\n", "base");
+    git_ok(dir, &["switch", "-c", "feature"]);
+    let c1 = commit(dir, "conflict.txt", "a\nfeature\nc\n", "feature-1");
+    let c2 = commit(dir, "extra.txt", "extra\n", "feature-2");
+    git_ok(dir, &["switch", "main"]);
+    commit(dir, "conflict.txt", "a\nmain\nc\n", "main-conflict");
+
+    let module = GitWriteModule::new(dir).expect("打开写模块");
+    let batch_req = WriteRequest {
+        oids: Some(vec![
+            git_core::Oid::new(&c1).expect("c1"),
+            git_core::Oid::new(&c2).expect("c2"),
+        ]),
+        ..base_request(WriteKind::CherryPick)
+    };
+    let outcome = module.execute(&batch_req).expect("执行批量 pick");
+    assert_eq!(outcome.status, WriteStatus::Conflicted, "{outcome:?}");
+    assert!(dir.join(".git").join("CHERRY_PICK_HEAD").exists());
+    assert!(dir.join(".git").join("sequencer").join("todo").exists());
+
+    // 模拟用户在外部编译器解决冲突并直接 commit，导致 CHERRY_PICK_HEAD 消失但 sequencer 仍在。
+    write(&dir.join("conflict.txt"), "a\nresolved\nc\n");
+    git_ok(dir, &["add", "conflict.txt"]);
+    git_ok(dir, &["commit", "-m", "resolved feature-1"]);
+    assert!(!dir.join(".git").join("CHERRY_PICK_HEAD").exists());
+    assert!(dir.join(".git").join("sequencer").join("todo").exists());
+
+    let interrupted = module.inspect_interruption().expect("探测中断");
+    assert_eq!(
+        interrupted.kinds,
+        vec![InterruptionKind::CherryPick, InterruptionKind::Sequencer]
+    );
+
+    let report = module
+        .validate(&operation_request(
+            WriteKind::ContinueOperation,
+            InterruptionKind::CherryPick,
+        ))
+        .expect("Gate");
+    assert!(report.ok, "{:?}", report.issues);
+
+    let res = module
+        .execute(&operation_request(
+            WriteKind::ContinueOperation,
+            InterruptionKind::CherryPick,
+        ))
+        .expect("继续批量 pick");
+    assert_eq!(res.status, WriteStatus::Succeeded, "{res:?}");
+    assert!(!dir.join(".git").join("sequencer").exists());
+    assert_eq!(
+        git_ok(dir, &["log", "-1", "--format=%s"]).trim(),
+        "feature-2"
+    );
+    assert!(!module.inspect_interruption().expect("探测中断").is_active());
+}
+
+#[test]
+fn quit_operation_clears_sequencer_while_keeping_committed_work() {
+    let temp = init_temp_repo();
+    let dir = temp.path();
+    commit(dir, "conflict.txt", "a\nb\nc\n", "base");
+    git_ok(dir, &["switch", "-c", "feature"]);
+    let c1 = commit(dir, "conflict.txt", "a\nfeature\nc\n", "feature-1");
+    let c2 = commit(dir, "extra.txt", "extra\n", "feature-2");
+    git_ok(dir, &["switch", "main"]);
+    commit(dir, "conflict.txt", "a\nmain\nc\n", "main-conflict");
+
+    let module = GitWriteModule::new(dir).expect("打开写模块");
+    let batch_req = WriteRequest {
+        oids: Some(vec![
+            git_core::Oid::new(&c1).expect("c1"),
+            git_core::Oid::new(&c2).expect("c2"),
+        ]),
+        ..base_request(WriteKind::CherryPick)
+    };
+    let outcome = module.execute(&batch_req).expect("执行批量 pick");
+    assert_eq!(outcome.status, WriteStatus::Conflicted, "{outcome:?}");
+
+    // 外部提交掉第 1 步后，使用 QuitOperation(CherryPick) 清理 sequencer 并保留已提交改动。
+    write(&dir.join("conflict.txt"), "a\nresolved\nc\n");
+    git_ok(dir, &["add", "conflict.txt"]);
+    git_ok(dir, &["commit", "-m", "resolved feature-1"]);
+    let kept_head = git_ok(dir, &["rev-parse", "HEAD"]).trim().to_owned();
+
+    let gate = module
+        .validate(&operation_request(
+            WriteKind::QuitOperation,
+            InterruptionKind::CherryPick,
+        ))
+        .expect("Gate");
+    assert!(gate.ok, "{:?}", gate.issues);
+
+    let quit_res = module
+        .execute(&operation_request(
+            WriteKind::QuitOperation,
+            InterruptionKind::CherryPick,
+        ))
+        .expect("结束序列");
+    assert_eq!(quit_res.status, WriteStatus::Succeeded, "{quit_res:?}");
+    assert!(!dir.join(".git").join("sequencer").exists());
+    assert_eq!(git_ok(dir, &["rev-parse", "HEAD"]).trim(), kept_head);
+    assert!(!module.inspect_interruption().expect("探测中断").is_active());
+
+    // 仅剩空的 .git/sequencer 时，也允许通过 QuitOperation(Sequencer) 清理。
+    std::fs::create_dir_all(dir.join(".git").join("sequencer")).expect("创建空 sequencer");
+    let seq_gate = module
+        .validate(&operation_request(
+            WriteKind::QuitOperation,
+            InterruptionKind::Sequencer,
+        ))
+        .expect("Sequencer Gate");
+    assert!(seq_gate.ok, "{:?}", seq_gate.issues);
+    let seq_res = module
+        .execute(&operation_request(
+            WriteKind::QuitOperation,
+            InterruptionKind::Sequencer,
+        ))
+        .expect("清理孤立 sequencer");
+    assert_eq!(seq_res.status, WriteStatus::Succeeded, "{seq_res:?}");
+    assert!(!dir.join(".git").join("sequencer").exists());
+    assert_eq!(git_ok(dir, &["rev-parse", "HEAD"]).trim(), kept_head);
+}

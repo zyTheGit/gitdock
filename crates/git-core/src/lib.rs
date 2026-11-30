@@ -23,7 +23,7 @@ pub use dto::*;
 pub use error::{ErrorCode, Result, UserVisibleError};
 pub use image::{image_data_uri, image_kind, image_media_type};
 pub use interruption::{
-    detect_kinds, interruption_dto, is_marker, kind_names, terminal_hint, MARKERS,
+    detect_kinds, interruption_dto, is_marker, kind_names, sequencer_action, terminal_hint, MARKERS,
 };
 pub use language::language_for;
 pub use oid::{ObjectFormat, Oid, OidError};

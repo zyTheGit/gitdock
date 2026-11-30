@@ -40,6 +40,8 @@ const errors = {
   hintRevert: "可在上方横幅继续或中止；也可在终端解决冲突后执行 git revert --continue（或 --abort）",
   hintRebase: "可在上方横幅继续或中止；也可在终端执行 git rebase --continue（或 --abort）",
   hintMerge: "可在上方横幅继续或中止；也可在终端执行 git merge --continue（或 git merge --abort）",
+  hintSequencer:
+    "检测到未完成的批量序列（.git/sequencer），请在终端执行 git cherry-pick --continue / --abort / --quit（或对应 git revert 命令）",
   hintGeneral: "请在终端完成或放弃当前操作",
 
   // ---- git-write 基础设施：暂存 staging* ----
@@ -403,6 +405,7 @@ const errors = {
   gateSummaryMerge: "将把 {{branch}} merge 到当前分支 {{current}}（--no-edit）",
   gateSummaryRebase: "将把当前分支 {{current}} rebase 到 {{branch}}；可用 git rebase --abort 恢复",
   gateSummaryContinue: "将执行 git {{action}} --continue，完成当前 {{action}} 操作",
+  gateSummaryQuit: "将结束当前序列并保留已提交的改动，不会回滚分支指针",
   gateSummaryAbort:
     "将执行 git {{action}} --abort，回到操作开始前的状态；已手工解决的冲突内容会丢失",
   gateSummaryReset:
@@ -413,6 +416,8 @@ const errors = {
   outcomeDescriptionRemoved: "已删除分支 {{branch}} 的本地描述",
   outcomeDescriptionUpdated: "已更新分支 {{branch}} 的本地描述",
   outcomeContinueCompleted: "已继续并完成 {{action}} 操作，图谱已刷新",
+  outcomeQuitCompleted: "已结束当前序列并保留已提交改动，图谱已刷新",
+  outcomeQuitFailed: "结束序列未完成，请在终端处理",
   outcomeAbortCompleted: "已中止 {{action}} 操作，已回到操作开始前的状态",
   outcomeAbortIncomplete: "中止 {{action}} 未完成，中断标记仍然存在；请在终端处理",
   outcomeAbortFailed: "中止 {{action}} 未生效，Git 返回非零退出码",

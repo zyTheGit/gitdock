@@ -11,6 +11,7 @@ export type WriteKind =
   | "unstage_files"
   | "continue_operation"
   | "abort_operation"
+  | "quit_operation"
   | "create_commit"
   | "amend_commit"
   | "create_branch"
@@ -74,8 +75,8 @@ export interface WriteRequest {
   description?: string;
   /** stage/unstage/discard 的文件路径（仓库内相对路径）；其他操作忽略。 */
   paths?: string[];
-  /** 继续/中止时指定的中断类型；必须与探测到的标记严格一致。 */
-  interruption?: Exclude<InterruptionKind, "sequencer" | "index_lock">;
+  /** 继续/中止/结束序列时指定的中断类型；必须与探测到的标记严格一致。 */
+  interruption?: Exclude<InterruptionKind, "index_lock">;
   /** merge commit 的基线父序号（1 起始）；非 merge commit 不得提供。 */
   mainline?: number;
   /** create_commit / amend_commit 的提交消息；其他操作忽略。 */

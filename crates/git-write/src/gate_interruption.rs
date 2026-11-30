@@ -15,13 +15,27 @@ pub(crate) fn validate_and_summarize(
     issues: &mut Vec<GateIssueDto>,
 ) -> (String, &'static str, Option<BTreeMap<String, String>>) {
     let continuing = kind == WriteKind::ContinueOperation;
-    let verb = if continuing { "继续" } else { "中止" };
-    let verb_name = if continuing { "continue" } else { "abort" };
+    let quitting = kind == WriteKind::QuitOperation;
+    let verb = if continuing {
+        "继续"
+    } else if quitting {
+        "结束"
+    } else {
+        "中止"
+    };
+    let verb_name = if continuing {
+        "continue"
+    } else if quitting {
+        "quit"
+    } else {
+        "abort"
+    };
     let pick = match interruption {
         Some(InterruptionKind::CherryPick) => Some(("cherry-pick", vec!["CHERRY_PICK_HEAD"])),
         Some(InterruptionKind::Revert) => Some(("revert", vec!["REVERT_HEAD"])),
-        Some(InterruptionKind::Merge) => Some(("merge", vec!["MERGE_HEAD"])),
-        Some(InterruptionKind::Rebase) => Some((
+        Some(InterruptionKind::Sequencer) if quitting => Some(("sequencer", vec!["sequencer"])),
+        Some(InterruptionKind::Merge) if !quitting => Some(("merge", vec!["MERGE_HEAD"])),
+        Some(InterruptionKind::Rebase) if !quitting => Some((
             "rebase",
             vec!["REBASE_HEAD", "rebase-merge", "rebase-apply"],
         )),
@@ -59,20 +73,48 @@ pub(crate) fn validate_and_summarize(
             "rebase-merge",
             "rebase-apply",
         ];
-        // 标记必须严格匹配：磁盘上出现了请求类型之外的标记即拒绝。
-        if let Some(other_marker) = all_markers
+        // 标记必须严格匹配：磁盘上出现了请求类型之外的标记即拒绝；sequencer 允许兼容 cherry-pick/revert。
+        let requested_kind = interruption.unwrap();
+        let allowed_markers: &[&str] = if requested_kind == InterruptionKind::Sequencer {
+            &["CHERRY_PICK_HEAD", "REVERT_HEAD"]
+        } else {
+            &markers
+        };
+        let other_marker = all_markers
             .iter()
-            .find(|marker| !markers.contains(marker) && module.marker_exists(marker))
-        {
+            .copied()
+            .find(|marker| !allowed_markers.contains(marker) && module.marker_exists(marker))
+            .or_else(|| {
+                if requested_kind == InterruptionKind::Sequencer {
+                    None
+                } else {
+                    module
+                        .sequencer_action()
+                        .filter(|seq_kind| *seq_kind != requested_kind)
+                        .map(|_| "sequencer")
+                }
+            });
+        let active = if quitting {
+            match requested_kind {
+                InterruptionKind::Sequencer => module.marker_exists("sequencer"),
+                InterruptionKind::CherryPick | InterruptionKind::Revert => {
+                    module.interruption_active(requested_kind) || module.marker_exists("sequencer")
+                }
+                _ => false,
+            }
+        } else {
+            module.interruption_active(requested_kind)
+        };
+        if let Some(other_marker) = other_marker {
             issues.push(
                 issue(
                     "gate_interruption_mismatch",
                     format!("请求的是 {action} 中断，但检测到其他操作的中断标记（{other_marker}）"),
                 )
                 .with_arg("action", action)
-                .with_arg("marker", *other_marker),
+                .with_arg("marker", other_marker),
             );
-        } else if !markers.iter().any(|marker| module.marker_exists(marker)) {
+        } else if !active {
             issues.push(
                 issue(
                     "gate_interruption_marker_absent",
@@ -107,6 +149,10 @@ pub(crate) fn validate_and_summarize(
             summary = format!("将执行 git {action} --continue，完成当前 {action} 操作");
             summary_key = "errors.gateSummaryContinue";
             summary_args = args_map(&[("action", action)]);
+        } else if quitting {
+            summary = "将结束当前序列并保留已提交的改动，不会回滚分支指针".to_owned();
+            summary_key = "errors.gateSummaryQuit";
+            summary_args = None;
         } else {
             summary = format!(
                 "将执行 git {action} --abort，回到操作开始前的状态；已手工解决的冲突内容会丢失"

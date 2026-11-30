@@ -10,7 +10,7 @@ import { useEscClose } from "../../shared/useEscClose";
 import { errorText, issueText, outcomeText } from "../../shared/error";
 import { ipc } from "../../shared/ipc";
 import { Modal } from "../../shared/Modal";
-import type { GateIssueDto, GateReportDto, WriteRequest } from "../../shared/types";
+import type { GateIssueDto, WriteRequest } from "../../shared/types";
 import { GateReportView } from "../write/GateReportView";
 
 interface RenameBranchDialogProps {
@@ -20,7 +20,7 @@ interface RenameBranchDialogProps {
 }
 
 /**
- * 分支重命名（ADR 0008 §2.4）：先过 Gate，再展示专门确认块。
+ * 分支重命名（ADR 0008 §2.4）：输入新名称后校验 Gate 并直接重命名。
  * 重命名只移动引用名，不重写历史；改回原名即可恢复。
  */
 export function RenameBranchDialog({ branch, onCancel, onMutated }: RenameBranchDialogProps) {
@@ -29,28 +29,14 @@ export function RenameBranchDialog({ branch, onCancel, onMutated }: RenameBranch
   const [busy, setBusy] = useState(false);
   const [issues, setIssues] = useState<GateIssueDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pendingGate, setPendingGate] = useState<GateReportDto | null>(null);
 
   const busyRef = useRef(false);
-  const pendingGateRef = useRef<GateReportDto | null>(null);
-  pendingGateRef.current = pendingGate;
 
-  const closePending = useCallback(() => {
-    pendingGateRef.current = null;
-    setPendingGate(null);
-  }, []);
-
-  useEscClose(() => {
-    if (pendingGateRef.current) {
-      closePending();
-    } else {
-      onCancel();
-    }
-  }, busy);
+  useEscClose(onCancel, busy);
 
   const submit = useCallback(async () => {
     const newName = name.trim();
-    if (!newName || busyRef.current) {
+    if (!newName || newName === branch || busyRef.current) {
       return;
     }
     const requestedRepoPath = captureOperationNoticeRepoPath();
@@ -70,31 +56,6 @@ export function RenameBranchDialog({ branch, onCancel, onMutated }: RenameBranch
         publishOperationNotice(writeErrorNotice("rename_branch", message), requestedRepoPath);
         return;
       }
-      pendingGateRef.current = gate;
-      setPendingGate(gate);
-    } catch (err) {
-      if (captureOperationNoticeRepoPath() === requestedRepoPath) {
-        const message = errorText(err);
-        setError(message);
-        publishOperationNotice(writeErrorNotice("rename_branch", message), requestedRepoPath);
-      }
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }, [branch, name]);
-
-  const confirm = useCallback(async () => {
-    const newName = name.trim();
-    if (!newName || busyRef.current) {
-      return;
-    }
-    const requestedRepoPath = captureOperationNoticeRepoPath();
-    busyRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const request: WriteRequest = { kind: "rename_branch", branch, new_name: newName };
       const outcome = await ipc.executeWrite(request);
       if (captureOperationNoticeRepoPath() !== requestedRepoPath) {
         return;
@@ -102,8 +63,6 @@ export function RenameBranchDialog({ branch, onCancel, onMutated }: RenameBranch
       if (outcome.status !== "succeeded") {
         const message = outcomeText(outcome);
         setError(message);
-        pendingGateRef.current = null;
-        setPendingGate(null);
         publishOperationNotice(
           writeOutcomeNotice("rename_branch", outcome, { summary: message }),
           requestedRepoPath,
@@ -119,8 +78,6 @@ export function RenameBranchDialog({ branch, onCancel, onMutated }: RenameBranch
       if (captureOperationNoticeRepoPath() === requestedRepoPath) {
         const message = errorText(err);
         setError(message);
-        pendingGateRef.current = null;
-        setPendingGate(null);
         publishOperationNotice(writeErrorNotice("rename_branch", message), requestedRepoPath);
       }
     } finally {
@@ -128,43 +85,6 @@ export function RenameBranchDialog({ branch, onCancel, onMutated }: RenameBranch
       setBusy(false);
     }
   }, [branch, name, onCancel, onMutated]);
-
-  if (pendingGate) {
-    return (
-      <Modal className="confirm-dialog">
-        <header>
-          <h2>{t("repository.renameBranchConfirmTitle")}</h2>
-          <button
-            className="detail-close"
-            onClick={closePending}
-            disabled={busy}
-            aria-label={t("staging.close")}
-          >
-            ×
-          </button>
-        </header>
-
-        <section>
-          <p className="muted confirm-hint">{t("repository.renameBranchHint")}</p>
-        </section>
-
-        <GateReportView
-          gate={pendingGate}
-          gateError={null}
-          validating={false}
-        />
-
-        <footer>
-          <button onClick={closePending} disabled={busy}>
-            {t("write.cancel")}
-          </button>
-          <button className="primary" onClick={() => void confirm()} disabled={busy}>
-            {busy ? t("repository.branchRenaming") : t("repository.renameBranchConfirmAction")}
-          </button>
-        </footer>
-      </Modal>
-    );
-  }
 
   const canSubmit = name.trim().length > 0 && name.trim() !== branch && !busy;
 
@@ -201,6 +121,7 @@ export function RenameBranchDialog({ branch, onCancel, onMutated }: RenameBranch
             }
           }}
         />
+        <p className="muted confirm-hint">{t("repository.renameBranchHint")}</p>
         {issues && (
           <GateReportView gate={null} gateError={null} validating={false} issues={issues} />
         )}
@@ -212,7 +133,7 @@ export function RenameBranchDialog({ branch, onCancel, onMutated }: RenameBranch
           {t("write.cancel")}
         </button>
         <button className="primary" onClick={() => void submit()} disabled={!canSubmit}>
-          {busy ? t("repository.branchValidating") : t("repository.renameBranchCheck")}
+          {busy ? t("repository.branchRenaming") : t("repository.branchMenuRename")}
         </button>
       </footer>
     </Modal>

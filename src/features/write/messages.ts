@@ -37,6 +37,8 @@ function writeLabel(kind: WriteKind): string {
       return i18next.t("write.labelContinueOperation");
     case "abort_operation":
       return i18next.t("write.labelAbortOperation");
+    case "quit_operation":
+      return i18next.t("write.labelQuitOperation");
     case "create_commit":
       return i18next.t("write.labelCreateCommit");
     case "amend_commit":
@@ -103,7 +105,7 @@ export function outcomeMessage(
   kind: WriteKind,
   outcome: WriteOutcomeDto,
   branch?: string,
-  interruption?: "cherry_pick" | "revert" | "merge" | "rebase",
+  interruption?: "cherry_pick" | "revert" | "merge" | "rebase" | "sequencer",
 ): string {
   // Rust 侧已带 i18n key（errors 域，含全部插值）时优先使用；
   // 缺失翻译回落下方的 status 分支生成（write 域）。
@@ -119,6 +121,9 @@ export function outcomeMessage(
       }
       if (kind === "abort_operation") {
         return i18next.t("write.outcomeAbortDone");
+      }
+      if (kind === "quit_operation") {
+        return i18next.t("write.outcomeQuitDone");
       }
       // 提交类成功优先用 errors 域 key（带新提交短 oid）；Rust 未带 key 时由此回落。
       if (kind === "create_commit") {
@@ -142,7 +147,12 @@ export function outcomeMessage(
         label: writeLabel(kind),
         message: outcome.message,
       });
-      if (kind !== "continue_operation" || interruption === "merge" || interruption === "rebase") {
+      if (
+        kind !== "continue_operation" ||
+        interruption === "merge" ||
+        interruption === "rebase" ||
+        interruption === "sequencer"
+      ) {
         return base;
       }
       // 空结果结论已由 empty_pick 状态在上方分流（不解析 message 内容）；

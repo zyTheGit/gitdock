@@ -56,28 +56,117 @@
 .confirm-batch {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.confirm-batch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.confirm-batch-tools {
+  display: flex;
+  align-items: center;
   gap: 6px;
-  margin: 8px 0 4px;
+}
+
+.confirm-batch-reverse {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.confirm-batch-action {
+  padding: 2px 8px;
+  font-size: 12px;
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+  background: var(--danger-weak);
+}
+
+.confirm-batch-action:hover:not(:disabled) {
+  border-color: var(--danger);
+}
+
+.confirm-skipped-note {
+  margin-top: 6px;
+}
+
+.confirm-clean-summary {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--accent);
 }
 
 .confirm-batch-list {
+  list-style: none;
   max-height: 180px;
   overflow-y: auto;
   margin: 0;
-  padding: 0 0 0 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   font-size: 12px;
 }
 
 .confirm-batch-list li {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  padding: 2px 0;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
   min-width: 0;
 }
 
+.confirm-batch-list li.is-merge-blocked {
+  background: var(--danger-weak);
+  border-color: var(--danger-border);
+}
+
+.confirm-batch-oid {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.confirm-batch-badge {
+  flex: none;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.3;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
 .confirm-batch-list .confirm-summary {
+  flex: 1;
   min-width: 0;
+}
+
+.confirm-batch-remove {
+  flex: none;
+  padding: 0 5px;
+  min-width: 22px;
+  height: 22px;
+  line-height: 20px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.confirm-batch-remove:hover:not(:disabled) {
+  border-color: var(--border);
+  color: var(--text);
+  background: var(--bg-elevated);
 }
 
 .description-input {
@@ -101,7 +190,7 @@
 .gate-report {
   border-top: 1px solid var(--border);
   margin-top: 12px;
-  padding-top: 4px;
+  padding-top: 10px;
 }
 
 .gate-ok {

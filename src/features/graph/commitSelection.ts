@@ -8,8 +8,18 @@ export interface ToggleCommitOptions {
   includeAnchor?: boolean;
 }
 
+/** 按当前视图列表从下往上（从旧到新）重排所选 OID。 */
+function sortOidsOldestFirst(oids: string[], orderedOids: string[]): string[] {
+  const indexByOid = new Map(orderedOids.map((item, idx) => [item, idx]));
+  return [...oids].sort((a, b) => {
+    const ia = indexByOid.get(a) ?? -1;
+    const ib = indexByOid.get(b) ?? -1;
+    return ib - ia;
+  });
+}
+
 /**
- * 切换单个提交的批量选中状态；保留用户点选顺序并同步更新锚点。
+ * 切换单个提交的批量选中状态；保留从旧到新排序并同步更新锚点。
  */
 export function toggleCommitSelection(
   state: CommitSelectionState,
@@ -30,13 +40,19 @@ export function toggleCommitSelection(
     state.anchor !== oid &&
     orderedOids.includes(state.anchor)
   ) {
-    return { oids: [state.anchor, oid], anchor: oid };
+    return {
+      oids: sortOidsOldestFirst([state.anchor, oid], orderedOids),
+      anchor: oid,
+    };
   }
-  return { oids: [...state.oids, oid], anchor: oid };
+  return {
+    oids: sortOidsOldestFirst([...state.oids, oid], orderedOids),
+    anchor: oid,
+  };
 }
 
 /**
- * 按当前视图顺序选择锚点到目标提交的连续区间，并与已选提交去重合并。
+ * 按当前视图顺序选择锚点到目标提交的连续区间，并与已选提交去重后按从旧到新合并。
  */
 export function selectCommitRange(
   state: CommitSelectionState,
@@ -50,20 +66,22 @@ export function selectCommitRange(
   const anchor = state.anchor;
   const start = anchor ? orderedOids.indexOf(anchor) : -1;
   if (start < 0) {
+    const nextOids = state.oids.includes(oid)
+      ? state.oids
+      : sortOidsOldestFirst([...state.oids, oid], orderedOids);
     return {
-      oids: state.oids.includes(oid) ? state.oids : [...state.oids, oid],
+      oids: nextOids,
       anchor: oid,
     };
   }
   const from = Math.min(start, target);
   const to = Math.max(start, target);
   const range = orderedOids.slice(from, to + 1);
-  const orderedRange = start <= target ? range : [...range].reverse();
   const merged = [...state.oids];
-  for (const item of orderedRange) {
+  for (const item of range) {
     if (!merged.includes(item)) {
       merged.push(item);
     }
   }
-  return { oids: merged, anchor };
+  return { oids: sortOidsOldestFirst(merged, orderedOids), anchor };
 }

@@ -32,6 +32,8 @@ const errors = {
   hintRevert: "Continue or abort from the banner above; you can also resolve conflicts in the terminal and run git revert --continue (or --abort)",
   hintRebase: "Continue or abort from the banner above; you can also run git rebase --continue (or --abort) in the terminal",
   hintMerge: "Continue or abort from the banner above; you can also run git merge --continue (or git merge --abort) in the terminal",
+  hintSequencer:
+    "Unfinished batch sequence (.git/sequencer) detected; run git cherry-pick --continue / --abort / --quit (or the matching git revert command) in the terminal",
   hintGeneral: "Finish or abandon the current operation in the terminal",
   stagingInvalidPath: "Invalid path: {{path}}",
   stagingFileMissing: "File {{path}} not found in the staging area; refresh and retry",
@@ -390,6 +392,8 @@ const errors = {
   gateSummaryRebase:
     "Will rebase the current branch {{current}} onto {{branch}}; restore with git rebase --abort",
   gateSummaryContinue: "Will run git {{action}} --continue to finish the current {{action}} operation",
+  gateSummaryQuit:
+    "Will end the current sequence while keeping committed changes intact without rolling back the branch pointer",
   gateSummaryAbort:
     "Will run git {{action}} --abort to return to the pre-operation state; conflict resolutions made manually will be lost",
   gateSummaryReset:
@@ -398,6 +402,8 @@ const errors = {
   outcomeDescriptionRemoved: "Removed the local description of branch {{branch}}",
   outcomeDescriptionUpdated: "Updated the local description of branch {{branch}}",
   outcomeContinueCompleted: "Continued and completed the {{action}} operation; graph refreshed",
+  outcomeQuitCompleted: "Ended the sequence while keeping committed changes; graph refreshed",
+  outcomeQuitFailed: "Failed to end the sequence; finish handling it in the terminal",
   outcomeAbortCompleted: "Aborted the {{action}} operation; the repository is back to its pre-operation state",
   outcomeAbortIncomplete: "The {{action}} abort did not finish; the interruption marker is still present. Handle it in the terminal",
   outcomeAbortFailed: "The {{action}} abort did not take effect; git returned a non-zero exit code",

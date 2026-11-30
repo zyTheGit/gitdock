@@ -29,32 +29,28 @@ export function GateReportView({
 }: GateReportViewProps) {
   const { t } = useI18n();
   const warnings = gate?.warnings.filter((warning) => !hideWarnings.includes(warning.code)) ?? [];
+  const issueList = issues ?? (!gateError && gate && !gate.ok ? gate.issues : null);
   return (
     <section className="gate-report">
-      <h3>{t("write.gateTitle")}</h3>
-      {issues ? (
+      {issueList ? (
         <>
-          <p className="danger-text">{t("write.gateFailedPrefix")}</p>
+          <h3 className="danger-text">{t("write.gateFailedPrefix")}</h3>
           <ul className="gate-issues">
-            {issues.map((issue) => (
+            {issueList.map((issue) => (
               <li key={`${issue.code}:${issue.message}`}>{issueText(issue)}</li>
             ))}
           </ul>
         </>
-      ) : gateError ? (
-        <p className="danger-text">{gateError}</p>
-      ) : !gate ? (
-        <p className="muted">{t("write.gateChecking")}</p>
-      ) : gate.ok ? (
-        <p className="gate-ok">{gateSummaryText(gate)}</p>
       ) : (
         <>
-          <p className="danger-text">{t("write.gateFailedPrefix")}</p>
-          <ul className="gate-issues">
-            {gate.issues.map((issue) => (
-              <li key={`${issue.code}:${issue.message}`}>{issueText(issue)}</li>
-            ))}
-          </ul>
+          <h3>{t("write.gateTitle")}</h3>
+          {gateError ? (
+            <p className="danger-text">{gateError}</p>
+          ) : !gate ? (
+            <p className="muted">{t("write.gateChecking")}</p>
+          ) : (
+            <p className="gate-ok">{gateSummaryText(gate)}</p>
+          )}
         </>
       )}
       {validating && gate && <p className="muted">{t("write.gateRechecking")}</p>}

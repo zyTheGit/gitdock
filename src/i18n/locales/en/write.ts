@@ -15,6 +15,8 @@ const write = {
   labelDiscardHunk: "Discard this hunk",
   labelContinueOperation: "Continue operation",
   labelAbortOperation: "Abort operation",
+  labelQuitOperation: "Quit sequence",
+  labelSequencer: "Batch sequence",
   labelCreateCommit: "Create commit",
   labelAmendCommit: "Amend commit",
   labelCreateBranch: "Create branch",
@@ -62,11 +64,19 @@ const write = {
   resetHardAck: "I understand uncommitted changes cannot be recovered",
   resetConfirm: "Run reset",
   resetBusy: "Resetting…",
-  batchOrderHint: "Will run in this order, {{n}} commits",
+  batchOrderHint: "Run {{n}} commits in order",
+  batchReverseOrder: "Reverse",
+  batchSkippedMergeHint:
+    "Automatically skipped {{n}} merge commit(s) from the selection; run them individually if needed.",
+  batchMergeBadge: "Merge",
+  batchMergeBadgeTitle: "Batch operations do not support merge commits; remove it or run it individually",
+  batchRemoveMerge: "Remove {{n}} merge commit(s)",
+  batchRemoveCommitAria: "Remove {{oid}} from this batch",
   // Outcome messages (status-bar toast).
   outcomeSwitchedToBranch: "Switched to branch {{branch}}",
   outcomeContinueDone: "Operation continued and completed; graph refreshed",
   outcomeAbortDone: "Operation aborted and restored to the pre-operation state; graph refreshed",
+  outcomeQuitDone: "Sequence finished with committed changes kept; graph refreshed",
   outcomeSucceeded: "{{label}} succeeded; graph refreshed",
   outcomeEmptyPick: "No changes (empty pick); operation state cleaned up",
   outcomeConflicted:
@@ -78,6 +88,7 @@ const write = {
   // Confirm dialog: titles, action hints, and buttons.
   titleContinue: "Confirm continue",
   titleAbort: "Confirm abort",
+  titleQuit: "Confirm quit sequence",
   titleConfirm: "Confirm {{label}}",
   closeDialogAria: "Close confirmation dialog",
   interruptedOperation: "Interrupted operation",
@@ -91,12 +102,15 @@ const write = {
     "Completes the interrupted operation. Resolve all conflicts in the terminal and run git add first; if the result is an empty commit, Git fails and keeps the interruption marker; run --skip in the terminal to skip this operation (this app never skips automatically).",
   actionHintAbort:
     "Restores the state from before the operation started; manually resolved conflict changes will be lost.",
+  actionHintQuit:
+    "Clears only the batch sequencer state; existing commits stay intact and the current branch is not rolled back.",
   actionHintMerge:
     "Merges the selected branch into the current branch (--no-edit); this may create a merge commit.",
   actionHintRebase:
     "Rebases the current branch onto the selected branch; this rewrites history and can be restored with git rebase --abort.",
   confirmContinue: "Continue and complete",
   confirmAbort: "Abort and discard resolutions",
+  confirmQuit: "Quit sequence (keep commits)",
   confirmExecute: "Run {{label}}",
   // Pre-write check (shared by the confirm dialog and the branch description dialog).
   gateTitle: "Pre-write check",
