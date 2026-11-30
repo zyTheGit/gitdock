@@ -21,6 +21,7 @@ import {
   type OperationNoticeAction,
 } from "./operationNotice";
 import { OpenRepositoryDialog } from "../features/repository/OpenRepositoryDialog";
+import { normalizeRepositoryPath } from "../features/repository/repositoryEntries";
 import { CommandPalette } from "../features/commands/CommandPalette";
 import { useI18n } from "../i18n";
 import { PaneSplitter } from "../shared/PaneSplitter";
@@ -222,6 +223,19 @@ export function AppShell({
     }
   };
 
+  // 统一「从最近仓库移除」：移除历史记录；该仓库若开着标签，标签一并关闭。
+  const forgetRepository = useCallback(
+    async (path: string) => {
+      const needle = normalizeRepositoryPath(path);
+      const target = tabs.tabs.find((tab) => normalizeRepositoryPath(tab.path) === needle);
+      if (target) {
+        await tabCtrl.closeTab(target.repo_id);
+      }
+      await session.forget(path);
+    },
+    [session.forget, tabCtrl.closeTab, tabs.tabs],
+  );
+
   return (
     <div className="app">
       <TopBar
@@ -244,7 +258,7 @@ export function AppShell({
           actions.execute("repository:activateTab", { kind: "repository", repoId })
         }
         onOpenRepo={(path) => void session.open(path)}
-        onForgetRepo={(path) => void session.forget(path)}
+        onForgetRepo={(path) => void forgetRepository(path)}
         onPickRepo={() => void session.pick()}
         onRefresh={() => actions.execute("shell:refresh")}
         onOpenSettings={() => actions.execute("shell:openSettings")}
@@ -365,7 +379,7 @@ export function AppShell({
           recent={settings?.recent_repositories ?? []}
           busy={busy || tabs.busy}
           onOpen={(path) => void session.open(path)}
-          onForget={session.forget}
+          onForget={forgetRepository}
           onPick={() => void session.pick()}
           onClose={() => setOpenRepositoryOpen(false)}
         />
