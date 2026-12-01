@@ -36,3 +36,21 @@ fn changed_path_matching_agrees_with_collect_changes() {
     }
     assert!(compared > 0);
 }
+
+#[test]
+fn count_lines_matches_empty_to_text_myers_diff() {
+    use similar::{ChangeTag, TextDiff};
+
+    let samples = ["", "single", "a\nb", "a\nb\n", "\n", "\n\n", "a\r\nb\r\n"];
+    for sample in samples {
+        let expected = TextDiff::from_lines("", sample)
+            .iter_all_changes()
+            .filter(|c| c.tag() == ChangeTag::Insert)
+            .count() as u32;
+        assert_eq!(
+            super::tree_changes::count_lines(sample),
+            expected,
+            "sample={sample:?}"
+        );
+    }
+}

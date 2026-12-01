@@ -118,7 +118,8 @@ export function CommitDetailPane({
 
   const commit = detail.data?.commit;
   const files = detail.data?.files ?? [];
-  const shownDiff = fileDiff.data ?? (expandedDiff ? lastDiff : null);
+  const shownDiff = files.length > 0 ? (fileDiff.data ?? (expandedDiff ? lastDiff : null)) : null;
+  const diffLoading = fileDiff.loading || (detail.loading && Boolean(detail.data));
   const baseOid = detail.data?.parents[0] ?? null;
 
   const [listMode, setListMode] = useFileListMode();
@@ -212,8 +213,8 @@ export function CommitDetailPane({
         )}
       </header>
 
-      <div className="detail-scroll">
-        {detail.loading && <p className="muted">{t("detail.loading")}</p>}
+      <div className={detail.loading && detail.data ? "detail-scroll is-loading" : "detail-scroll"}>
+        {!detail.data && detail.loading && <p className="muted">{t("detail.loading")}</p>}
         {detail.error && <div className="banner danger">{detail.error}</div>}
 
         {detail.data && (
@@ -389,14 +390,13 @@ export function CommitDetailPane({
                 )}
               </div>
 
-              <div className="detail-diff">
-                {fileDiff.loading && !expandedDiff && (
+              <div className={diffLoading && shownDiff ? "detail-diff is-loading" : "detail-diff"}>
+                {fileDiff.loading && !shownDiff && !expandedDiff && (
                   <p className="muted">{t("detail.fileDiffLoading")}</p>
                 )}
                 {fileDiff.error && <div className="banner danger">{fileDiff.error}</div>}
                 {shownDiff && (
                   <FileDiffView
-                    key={oid}
                     diff={shownDiff}
                     files={files}
                     activePath={filePath ?? undefined}
@@ -407,7 +407,7 @@ export function CommitDetailPane({
                     }}
                     expanded={expandedDiff}
                     onExpandedChange={setExpandedDiff}
-                    loading={fileDiff.loading}
+                    loading={diffLoading}
                     sideLabels={
                       detail.data
                         ? {

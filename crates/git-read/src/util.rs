@@ -70,6 +70,27 @@ pub(crate) fn try_object_bytes(repo: &gix::Repository, oid: &Oid) -> Option<Vec<
     repo.find_object(id).ok().map(|object| object.detach().data)
 }
 
+pub(crate) enum BoundedBytes {
+    Bytes(Vec<u8>),
+    TooLarge,
+}
+
+/// 先通过对象头查大小，超限时直接跳过解压与内存分配。
+pub(crate) fn try_object_bytes_bounded(
+    repo: &gix::Repository,
+    oid: &Oid,
+    max_bytes: usize,
+) -> Option<BoundedBytes> {
+    let id = gix_oid(oid).ok()?;
+    let header = repo.find_header(id).ok()?;
+    if header.size() > max_bytes as u64 {
+        return Some(BoundedBytes::TooLarge);
+    }
+    repo.find_object(id)
+        .ok()
+        .map(|object| BoundedBytes::Bytes(object.detach().data))
+}
+
 /// 解析 `SignatureRef.time` 的原始文本（`"1700000000 +0800"`）。
 pub(crate) fn raw_time_seconds(raw: &str) -> i64 {
     raw.split_whitespace()

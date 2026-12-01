@@ -5,7 +5,10 @@ use git_core::{
     ErrorCode, FileDiffDto, FileStatus, Oid, Result, UserVisibleError, MAX_DIFF_BYTES,
 };
 
-use crate::util::{decode_text, find_tree, lossy, oid_from_gix, try_object_bytes};
+use crate::util::{
+    decode_text, find_tree, lossy, oid_from_gix, try_object_bytes, try_object_bytes_bounded,
+    BoundedBytes,
+};
 
 use super::tree_changes::tree_entry_error;
 use super::unified::build_patch;
@@ -43,8 +46,42 @@ pub(crate) fn diff_file(
     let gitlink = old_mode.map(|m| m.is_commit()).unwrap_or(false)
         || new_mode.map(|m| m.is_commit()).unwrap_or(false);
     let status = status_of(old_oid.as_ref(), new_oid.as_ref());
-    let old_bytes = old_oid.as_ref().and_then(|oid| try_object_bytes(repo, oid));
-    let new_bytes = new_oid.as_ref().and_then(|oid| try_object_bytes(repo, oid));
+    if gitlink {
+        return Ok(diff_content(
+            path,
+            status,
+            old_oid.as_ref(),
+            new_oid.as_ref(),
+            None,
+            None,
+            true,
+            ignore_whitespace,
+        ));
+    }
+
+    let read_side = |oid: Option<&Oid>| -> (Option<Vec<u8>>, bool) {
+        let Some(oid) = oid else {
+            return (None, false);
+        };
+        match try_object_bytes_bounded(repo, oid, MAX_DIFF_BYTES) {
+            Some(BoundedBytes::Bytes(bytes)) => (Some(bytes), false),
+            Some(BoundedBytes::TooLarge) => (None, true),
+            None => (None, false),
+        }
+    };
+    let (old_bytes, old_too_large) = read_side(old_oid.as_ref());
+    let (new_bytes, new_too_large) = if old_too_large {
+        (None, true)
+    } else {
+        read_side(new_oid.as_ref())
+    };
+    if old_too_large || new_too_large {
+        let mut dto = base_diff_dto(path, status, old_oid.as_ref(), new_oid.as_ref(), false);
+        dto.too_large = true;
+        dto.set_note("diff_too_large", too_large_note());
+        return Ok(dto);
+    }
+
     Ok(diff_content(
         path,
         status,
@@ -52,7 +89,7 @@ pub(crate) fn diff_file(
         new_oid.as_ref(),
         old_bytes,
         new_bytes,
-        gitlink,
+        false,
         ignore_whitespace,
     ))
 }
@@ -66,23 +103,14 @@ pub(crate) fn status_of(old_oid: Option<&Oid>, new_oid: Option<&Oid>) -> FileSta
     }
 }
 
-/// 用两侧原始字节构造 `FileDiffDto`（树 diff、工作区对比与 stash 预览共用）。
-///
-/// 降级顺序与既有读取路径一致：gitlink → 超过 2MB → 图片预览 → 二进制 →
-/// 文本 patch（可选忽略空白）→ patch 行数上限。图片预览只在两侧都不超限时附加，
-/// 不改变文本降级行为。
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn diff_content(
+fn base_diff_dto(
     path: &str,
     status: FileStatus,
     old_oid: Option<&Oid>,
     new_oid: Option<&Oid>,
-    old_bytes: Option<Vec<u8>>,
-    new_bytes: Option<Vec<u8>>,
     gitlink: bool,
-    ignore_whitespace: bool,
 ) -> FileDiffDto {
-    let mut dto = FileDiffDto {
+    FileDiffDto {
         generation: 0,
         path: path.to_owned(),
         old_path: old_oid.map(|_| path.to_owned()),
@@ -104,7 +132,26 @@ pub(crate) fn diff_content(
         image_before: None,
         image_after: None,
         image_kind: None,
-    };
+    }
+}
+
+/// 用两侧原始字节构造 `FileDiffDto`（树 diff、工作区对比与 stash 预览共用）。
+///
+/// 降级顺序与既有读取路径一致：gitlink → 超过 2MB → 图片预览 → 二进制 →
+/// 文本 patch（可选忽略空白）→ patch 行数上限。图片预览只在两侧都不超限时附加，
+/// 不改变文本降级行为。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn diff_content(
+    path: &str,
+    status: FileStatus,
+    old_oid: Option<&Oid>,
+    new_oid: Option<&Oid>,
+    old_bytes: Option<Vec<u8>>,
+    new_bytes: Option<Vec<u8>>,
+    gitlink: bool,
+    ignore_whitespace: bool,
+) -> FileDiffDto {
+    let mut dto = base_diff_dto(path, status, old_oid, new_oid, gitlink);
 
     if gitlink {
         dto.set_note("diff_gitlink", "子模块（gitlink）变更，仅显示对象 ID");
