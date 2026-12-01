@@ -13,6 +13,8 @@ export interface FileHistoryLoader {
   loadMore: () => void;
 }
 
+const FILE_HISTORY_PAGE_LIMIT = 50;
+
 /**
  * 单文件历史分页加载（ADR-0031）：cursor 由后端不透明生成，前端只负责续页与
  * 去重；`generation` 参与依赖并在响应里复核，仓库刷新后旧页直接丢弃。
@@ -39,7 +41,7 @@ export function useFileHistory(path: string, oid: string, generation: number): F
     setLoading(true);
     setLoadingMore(false);
     ipc
-      .readFileHistory(path, oid, null)
+      .readFileHistory(path, oid, null, FILE_HISTORY_PAGE_LIMIT)
       .then((page) => {
         if (current !== token.current || page.generation !== generation) {
           return;
@@ -67,7 +69,7 @@ export function useFileHistory(path: string, oid: string, generation: number): F
     const current = token.current;
     setLoadingMore(true);
     ipc
-      .readFileHistory(path, oid, cursor)
+      .readFileHistory(path, oid, cursor, FILE_HISTORY_PAGE_LIMIT)
       .then((page) => {
         if (current !== token.current || page.generation !== generation) {
           return;

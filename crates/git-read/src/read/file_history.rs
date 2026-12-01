@@ -3,17 +3,16 @@
 //! 规则与边界见 ADR-0031：与第一父比较（merge 只按第一父视角），首版不追踪重命名，
 //! cursor 复用 `git-core::cursor`（内部只记录最后处理过的提交 OID）。
 
+use std::collections::HashMap;
+
 use git_core::{
     decode_cursor, encode_cursor, ErrorCode, FileHistoryEntryDto, FileHistoryPageDto, FileStatus,
     GraphScope, Oid, Result, UserVisibleError,
 };
 
-use super::{
-    commit_summary, tree_oid_of_commit, tree_oid_of_object, GitReadModule, MAX_PAGE_LIMIT,
-};
-use crate::diff::lookup_path;
+use super::{commit_summary, gix_error, GitReadModule, MAX_PAGE_LIMIT};
 use crate::index::{self, GraphIndex};
-use crate::util::{find_commit, normalize_repo_path, oid_from_id};
+use crate::util::{gix_oid, normalize_repo_path};
 
 /// 单次请求最多扫描的提交数：文件长期未改时避免一次扫穿全库。
 const MAX_SCAN: usize = 20_000;
@@ -38,12 +37,13 @@ impl GitReadModule {
         let mut processed: Option<Oid> = None;
         let end_of_scan = (start + MAX_SCAN).min(index.order.len());
         let snapshot = self.refs_snapshot(&repo, generation)?;
+        let mut lookup = PathLookupCache::new(&path);
         for oid in &index.order[start..end_of_scan] {
             if entries.len() >= limit {
                 break;
             }
             processed = Some(oid.clone());
-            if let Some(status) = self.path_status(&repo, oid, &path)? {
+            if let Some(status) = lookup.path_status(&repo, oid)? {
                 entries.push(FileHistoryEntryDto {
                     commit: commit_summary(&repo, oid, &snapshot.badges)?,
                     status,
@@ -86,33 +86,118 @@ impl GitReadModule {
             }
             FileHistoryScope::Commit(oid) => {
                 let view_key = format!("commit:{oid}");
-                let index = index::build(
-                    repo,
-                    std::slice::from_ref(&oid),
-                    &view_key,
-                    generation,
-                    self.cache_dir.as_deref(),
-                )?;
+                let snapshot = self.refs_snapshot(repo, generation)?;
+                // 起点恰好为当前 HEAD 时复用 HEAD 索引（共享磁盘与遍历结果）；
+                // 其他旧提交不落盘写入临时 JSON，避免 I/O 卡顿并挤占图谱缓存配额。
+                let index = if snapshot.head.oid.as_ref() == Some(&oid) {
+                    let head_key = GraphScope::Head.view_key();
+                    self.build_index(repo, &GraphScope::Head, &head_key, generation)?
+                } else {
+                    index::build(
+                        repo,
+                        std::slice::from_ref(&oid),
+                        &view_key,
+                        generation,
+                        None,
+                    )?
+                };
                 Ok((view_key, index))
             }
         }
     }
+}
 
-    /// 该提交相对第一父对 `path` 的改动类型；未改动返回 None。
-    fn path_status(
-        &self,
+type TreeLookupHit = Option<(gix::object::tree::EntryMode, gix::ObjectId)>;
+
+/// 单次文件历史扫描期间的记忆化路径查找器：
+/// 1. 路径段预先切为 `&[u8]`，遍历树条目时按原始字节比对（零 `String` 分配）；
+/// 2. 缓存 `(tree_id, depth)` 查找到达末端的条目，未改动的子树与目录前缀直接 O(1) 命中；
+/// 3. 缓存 `commit_id -> root_tree_id`，相邻提交与父提交不重复读取 commit 对象。
+struct PathLookupCache<'a> {
+    parts: Vec<&'a [u8]>,
+    tree_entries: HashMap<(gix::ObjectId, usize), TreeLookupHit>,
+    commit_trees: HashMap<gix::ObjectId, gix::ObjectId>,
+}
+
+impl<'a> PathLookupCache<'a> {
+    fn new(path: &'a str) -> Self {
+        let parts = path
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .map(str::as_bytes)
+            .collect();
+        Self {
+            parts,
+            tree_entries: HashMap::new(),
+            commit_trees: HashMap::new(),
+        }
+    }
+
+    fn commit_tree(
+        &mut self,
         repo: &gix::Repository,
-        oid: &Oid,
-        path: &str,
-    ) -> Result<Option<FileStatus>> {
-        let commit = find_commit(repo, oid)?;
-        let new_tree = tree_oid_of_object(&commit)?;
-        let new_entry = lookup_path(repo, &new_tree, path)?;
-        let old_entry = match commit.parent_ids().next() {
-            Some(parent) => {
-                let parent_tree = tree_oid_of_commit(repo, &oid_from_id(&parent))?;
-                lookup_path(repo, &parent_tree, path)?
+        commit_id: gix::ObjectId,
+    ) -> Result<gix::ObjectId> {
+        if let Some(&tree_id) = self.commit_trees.get(&commit_id) {
+            return Ok(tree_id);
+        }
+        let commit = repo.find_commit(commit_id).map_err(gix_error)?;
+        let tree_id = commit.tree_id().map_err(gix_error)?.detach();
+        self.commit_trees.insert(commit_id, tree_id);
+        Ok(tree_id)
+    }
+
+    fn lookup_at(
+        &mut self,
+        repo: &gix::Repository,
+        tree_id: gix::ObjectId,
+        depth: usize,
+    ) -> Result<TreeLookupHit> {
+        let Some(&target_part) = self.parts.get(depth) else {
+            return Ok(None);
+        };
+        if let Some(&cached) = self.tree_entries.get(&(tree_id, depth)) {
+            return Ok(cached);
+        }
+        let tree = repo.find_tree(tree_id).map_err(gix_error)?;
+        let mut matched: Option<(gix::object::tree::EntryMode, gix::ObjectId)> = None;
+        for entry in tree.iter() {
+            let entry = entry.map_err(gix_error)?;
+            let name: &[u8] = entry.filename().as_ref();
+            if name == target_part {
+                matched = Some((entry.mode(), entry.oid().to_owned()));
+                break;
             }
+        }
+        let result = match matched {
+            Some((mode, oid)) if depth + 1 == self.parts.len() => Some((mode, oid)),
+            Some((mode, child_tree)) if mode.is_tree() => {
+                self.lookup_at(repo, child_tree, depth + 1)?
+            }
+            _ => None,
+        };
+        self.tree_entries.insert((tree_id, depth), result);
+        Ok(result)
+    }
+
+    /// 该提交相对第一父对目标路径的改动类型；未改动返回 None。
+    fn path_status(&mut self, repo: &gix::Repository, oid: &Oid) -> Result<Option<FileStatus>> {
+        let commit_id = gix_oid(oid)?;
+        let commit = repo.find_commit(commit_id).map_err(gix_error)?;
+        let new_tree = commit.tree_id().map_err(gix_error)?.detach();
+        self.commit_trees.entry(commit_id).or_insert(new_tree);
+
+        let parent_tree = match commit.parent_ids().next() {
+            Some(parent) => Some(self.commit_tree(repo, parent.detach())?),
+            None => None,
+        };
+        if parent_tree == Some(new_tree) {
+            return Ok(None);
+        }
+
+        let new_entry = self.lookup_at(repo, new_tree, 0)?;
+        let old_entry = match parent_tree {
+            Some(tree_id) => self.lookup_at(repo, tree_id, 0)?,
             None => None,
         };
         Ok(match (old_entry, new_entry) {

@@ -72,10 +72,14 @@ export function FileHistoryView({
   const diff = useIpcResource(
     [entry?.commit.oid, baseOid, twoDot, path, ignoreWhitespace],
     () =>
-      isRoot
-        ? ipc.readFileDiff(entry!.commit.oid, path, ignoreWhitespace)
-        : ipc.compareFileDiff(baseOid!, entry!.commit.oid, path, twoDot, ignoreWhitespace),
-    { enabled: entry !== null && (isRoot || baseOid !== null), expectedGeneration: generation },
+      twoDot
+        ? ipc.compareFileDiff(baseOid!, entry!.commit.oid, path, true, ignoreWhitespace)
+        : ipc.readFileDiff(entry!.commit.oid, path, ignoreWhitespace),
+    {
+      enabled: entry !== null && (!twoDot || baseOid !== null),
+      expectedGeneration: generation,
+      keepPreviousData: true,
+    },
   );
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -201,12 +205,11 @@ export function FileHistoryView({
             })}
           </p>
         )}
-        <div className="history-diff-body">
-          {diff.loading && <p className="muted">{t("history.loadingDiff")}</p>}
+        <div className={diff.loading && diff.data ? "history-diff-body is-loading" : "history-diff-body"}>
+          {diff.loading && !diff.data && <p className="muted">{t("history.loadingDiff")}</p>}
           {diff.error && <div className="banner danger compact">{diff.error}</div>}
           {diff.data && (
             <FileDiffView
-              key={entry?.commit.oid}
               diff={diff.data}
               expanded={expanded}
               onExpandedChange={setExpanded}
