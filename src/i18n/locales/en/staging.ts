@@ -72,7 +72,6 @@ const staging = {
   conflictReadyContinue: "Continue and complete",
   readingDiff: "Reading diff…",
   diffPlaceholder: "Select a file to view its staged/unstaged diff",
-  watchFailedPrefix: "Failed to watch repository changes: ",
   untracked: "untracked",
   submodule: "submodule",
   binary: "binary",

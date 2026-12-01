@@ -72,7 +72,6 @@ const staging = {
   conflictReadyContinue: "继续并完成操作",
   readingDiff: "正在读取 diff…",
   diffPlaceholder: "选择一个文件查看 staged/unstaged diff",
-  watchFailedPrefix: "监听仓库变更失败：",
   untracked: "未跟踪",
   submodule: "子模块",
   binary: "二进制",

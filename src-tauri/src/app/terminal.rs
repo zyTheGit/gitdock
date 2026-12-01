@@ -120,14 +120,18 @@ impl TerminalRegistry {
             .lock()
             .map(|mut index| index.take_repo(repo_id))
             .unwrap_or_default();
-        let Ok(mut sessions) = self.sessions.lock() else {
-            return;
-        };
-        for id in ids {
-            if let Some(session) = sessions.remove(&id) {
-                kill(&session);
-                logging::info(&format!("已结束仓库 {repo_id} 的终端会话 {id}"));
-            }
+        let removed: Vec<(u64, Session)> = self
+            .sessions
+            .lock()
+            .map(|mut sessions| {
+                ids.into_iter()
+                    .filter_map(|id| sessions.remove(&id).map(|session| (id, session)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for (id, session) in removed {
+            kill(&session);
+            logging::info(&format!("已结束仓库 {repo_id} 的终端会话 {id}"));
         }
     }
 

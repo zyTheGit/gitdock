@@ -12,6 +12,8 @@ const steps = [
   { name: 'i18n 完整性', command: 'node', args: ['scripts/check-i18n.mjs'] },
   // IPC 门禁：Tauri 命令名/实参写错只在运行时抛错，编译期完全无感。
   { name: 'IPC 契约', command: 'node', args: ['scripts/check-ipc-args.mjs'] },
+  // 文件行数上限：对齐 AGENTS.md 的 600 行物理行硬规则。
+  { name: '文件行数上限', command: 'node', args: ['scripts/check-line-limits.mjs'] },
   // Node 原生测试：覆盖纯 TS 模块，无需额外测试运行器或构建产物。
   { name: 'node --test', command: 'node', args: ['--test'] },
   // npm 许可证门禁：与 Rust deny.toml 白名单对齐，拦截 GPL/未知许可证。

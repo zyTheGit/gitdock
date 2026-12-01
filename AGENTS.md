@@ -21,7 +21,7 @@ Tauri 2 + React 18 + Rust workspace 的 Git 桌面客户端。前端在 `src/`�
 - 单文件上限 **600 行**，新文件按 **400 行以内**规划。
 - 动手前先估算规模：预计超 400 行的实现，先设计拆分再写，而不是写完后补救。
 - 完成判据：每次改动结束后自查所有触及文件的行数。超过 600 行必须当场拆分，拆分完成才算任务完成；不接受"先提交、后续再优化"。
-- 修改已超过 600 行的存量文件（如 `crates/git-write/src/lib.rs`、`src/App.tsx`、`src-tauri/src/app/gitconfig.rs`）时，行数只减不增：新逻辑放进新模块，或本次顺带拆出一块。
+- 全仓源码现已全部满足 ≤ 600 行，并由 `npm run check`（`scripts/check-line-limits.mjs`）自动拦截超限；逼近 600 行的文件在改动前优先拆出一块，避免新增逻辑后触线。
 
 ### 拆分方向
 
@@ -35,6 +35,17 @@ Tauri 2 + React 18 + Rust workspace 的 Git 桌面客户端。前端在 `src/`�
 
 - 前端改动跑 `npm run build`（含 `tsc --noEmit`），整体检查跑 `npm run check`。
 - 涉及窗口、终端、CSP 的改动，必须构建 release 并直接运行 GUI exe 验证；dev 模式与测试会掩盖 Windows 终端接管和 CSP 差异。
+
+## 发布与跨平台防错（硬规则）
+
+- **发版与版本**：版本号只能由 `npm run bump -- <ver>` 统一修改；发版前必须执行完整 `npm run check` 且全绿；提交、打 tag、推送仅在用户明确要求后执行，tag 须与声明版本严格一致（`vX.Y.Z`）。
+- **跨平台 `#[cfg(...)]` 一致性**：改动 `src-tauri/src/app/platform/` 或平台条件分支时，检查所有 `pub use`、辅助函数与测试的 `cfg` 属性，避免在 Windows 通过但在 macOS/Linux CI 触发 `unused_imports` / `dead_code` 导致 `clippy -D warnings` 失败。
+- **i18n 与契约同步**：
+  - Rust 端新增 `.with_key("errors.xxx")` 或 DTO `key` 时，必须同步在 `src/i18n/locales/zh-CN/errors.ts` 与 `en/errors.ts` 补齐定义（由 `check-i18n.mjs` 跨前后端强校验）。
+  - 删除或精简 UI 后同步清理不再使用的 i18n key，不留孤儿文案。
+  - 增删 `WriteKind` 或变更发布基线时，同步更新 `docs/03-技术架构.md` 与 `docs/05-交接文档.md` 的统计口径与基线记录。
+- **并发与锁边界**：禁止在持有 `TerminalRegistry::sessions` 等共享互斥锁期间执行子进程 `kill` 等可能阻塞的系统调用；`AppState` 设置的“读-改-写盘-回写内存”必须在同一次持有 `self.settings` 锁内完成，避免并发保存交错覆盖。
+- **验收口径边界**：本地 `npm run check` 不等于远端三平台 CI；WebView2 CDP 实测不等于用户实机验收；禁止代用户勾选 `docs/verification/GUI-实机验收清单.md`。
 
 ## 边界
 
