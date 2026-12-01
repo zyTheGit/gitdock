@@ -209,7 +209,7 @@ export function CompareCommitExplorer({
     setFileMenu(null);
   }, [selectedOid]);
 
-  const shownDiff = fileDiff.data ?? (expandedDiff ? lastDiff : null);
+  const shownDiff = files.length > 0 ? (fileDiff.data ?? (expandedDiff ? lastDiff : null)) : null;
   const fileMenuItems: MenuItem[] =
     fileMenu && selectedEntry && detail.data
       ? [
@@ -521,10 +521,16 @@ export function CompareCommitExplorer({
               </button>
             </div>
 
-            {detail.loading && <p className="muted">{t("compare.loadingCommitDetail")}</p>}
+            {!detail.data && detail.loading && <p className="muted">{t("compare.loadingCommitDetail")}</p>}
             {detail.error && <div className="banner danger">{detail.error}</div>}
             {detail.data && (
-              <div className="detail-columns compare-columns commit-explorer-columns">
+              <div
+                className={
+                  detail.loading
+                    ? "detail-columns compare-columns commit-explorer-columns is-loading"
+                    : "detail-columns compare-columns commit-explorer-columns"
+                }
+              >
                 <div className="commit-explorer-files">
                   <CompareFileList
                     files={files}
@@ -540,9 +546,9 @@ export function CompareCommitExplorer({
                   />
                 </div>
                 <CompareDiffPane
-                  diffKey={`commit:${selectedEntry.commit.oid}`}
+                  diffKey="commit"
                   diff={shownDiff}
-                  loading={fileDiff.loading}
+                  loading={fileDiff.loading || detail.loading}
                   error={fileDiff.error}
                   files={files}
                   activePath={filePath}

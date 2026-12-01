@@ -380,3 +380,41 @@ fn compare_skips_equiv_when_commit_touches_too_many_files() {
     assert!(!result.equivalent_commits.contains_key(feat_bulk.as_str()));
     assert!(!result.equivalent_commits.contains_key(main_pick.as_str()));
 }
+
+#[test]
+fn bounded_diff_skips_over_limit_blob_without_error() {
+    let dir = temp_dir("git-graph-read-bounded-diff");
+    let repo = dir.join("repo");
+    std::fs::create_dir_all(&repo).expect("创建仓库目录");
+    init_repo(&repo);
+
+    let large = "x".repeat(git_core::MAX_DIFF_BYTES + 128);
+    write(&repo.join("huge.txt"), &large);
+    write(&repo.join("small.txt"), "hello\nworld\n");
+    git_ok(&repo, &["add", "-A"]);
+    git_ok(&repo, &["commit", "-q", "-m", "add large and small"]);
+    let head = oid_of(&current_head(&repo));
+
+    let read = module(&repo);
+    let detail = read.read_commit(&head).expect("读取提交详情");
+    let huge = detail
+        .files
+        .iter()
+        .find(|f| f.path == "huge.txt")
+        .expect("huge.txt 存在");
+    assert_eq!(huge.additions, 0);
+    assert_eq!(huge.deletions, 0);
+
+    let small = detail
+        .files
+        .iter()
+        .find(|f| f.path == "small.txt")
+        .expect("small.txt 存在");
+    assert_eq!(small.additions, 2);
+
+    let diff = read
+        .read_file_diff(&head, "huge.txt", false)
+        .expect("读取超大文件 diff");
+    assert!(diff.too_large);
+    assert_eq!(diff.note_code.as_deref(), Some("diff_too_large"));
+}

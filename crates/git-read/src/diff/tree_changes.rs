@@ -2,13 +2,19 @@
 
 use std::collections::BTreeMap;
 
-use git_core::{ChangedFileDto, ErrorCode, FileStatus, Oid, Result, UserVisibleError};
+use git_core::{
+    ChangedFileDto, ErrorCode, FileStatus, Oid, Result, UserVisibleError, MAX_DIFF_BYTES,
+};
 use similar::{ChangeTag, TextDiff};
 
-use crate::util::{decode_text, find_tree, lossy, oid_from_gix, try_object_bytes};
+use crate::util::{
+    decode_text, find_tree, lossy, oid_from_gix, try_object_bytes_bounded, BoundedBytes,
+};
 
 pub(crate) const MAX_FILES: usize = 5000;
 pub(crate) const MAX_LINE_COUNT_FILES: usize = 2000;
+/// 列表阶段单次提交行统计的总解压字节预算，避免大合并/大文件提交在目录清单阶段卡顿。
+const MAX_LINE_COUNT_TOTAL_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub(crate) struct RawChange {
@@ -75,6 +81,7 @@ pub(crate) fn collect_changes(
     };
     let mut files = Vec::new();
     let mut truncated = false;
+    let mut counted_bytes = 0usize;
     collect_node(
         repo,
         old.as_ref(),
@@ -83,10 +90,12 @@ pub(crate) fn collect_changes(
         path_filter,
         &mut files,
         &mut truncated,
+        &mut counted_bytes,
     )?;
     Ok(ChangeSet { files, truncated })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_node(
     repo: &gix::Repository,
     old: Option<&gix::Tree<'_>>,
@@ -95,6 +104,7 @@ fn collect_node(
     path_filter: Option<&str>,
     out: &mut Vec<RawChange>,
     truncated: &mut bool,
+    counted_bytes: &mut usize,
 ) -> Result<()> {
     if *truncated {
         return Ok(());
@@ -143,6 +153,7 @@ fn collect_node(
                         path_filter,
                         out,
                         truncated,
+                        counted_bytes,
                     )?;
                 } else if old_entry.mode.is_tree() {
                     let old_child = find_tree(repo, &old_entry.oid)?;
@@ -154,10 +165,27 @@ fn collect_node(
                         path_filter,
                         out,
                         truncated,
+                        counted_bytes,
                     )?;
-                    push_blob_or_gitlink(repo, None, Some(new_entry), None, Some(&path), out)?;
+                    push_blob_or_gitlink(
+                        repo,
+                        None,
+                        Some(new_entry),
+                        None,
+                        Some(&path),
+                        out,
+                        counted_bytes,
+                    )?;
                 } else if new_entry.mode.is_tree() {
-                    push_blob_or_gitlink(repo, Some(old_entry), None, Some(&path), None, out)?;
+                    push_blob_or_gitlink(
+                        repo,
+                        Some(old_entry),
+                        None,
+                        Some(&path),
+                        None,
+                        out,
+                        counted_bytes,
+                    )?;
                     let new_child = find_tree(repo, &new_entry.oid)?;
                     collect_node(
                         repo,
@@ -167,6 +195,7 @@ fn collect_node(
                         path_filter,
                         out,
                         truncated,
+                        counted_bytes,
                     )?;
                 } else {
                     push_blob_or_gitlink(
@@ -176,6 +205,7 @@ fn collect_node(
                         Some(&path),
                         Some(&path),
                         out,
+                        counted_bytes,
                     )?;
                 }
             }
@@ -190,9 +220,18 @@ fn collect_node(
                         path_filter,
                         out,
                         truncated,
+                        counted_bytes,
                     )?;
                 } else {
-                    push_blob_or_gitlink(repo, Some(old_entry), None, Some(&path), None, out)?;
+                    push_blob_or_gitlink(
+                        repo,
+                        Some(old_entry),
+                        None,
+                        Some(&path),
+                        None,
+                        out,
+                        counted_bytes,
+                    )?;
                 }
             }
             (None, Some(new_entry)) => {
@@ -206,9 +245,18 @@ fn collect_node(
                         path_filter,
                         out,
                         truncated,
+                        counted_bytes,
                     )?;
                 } else {
-                    push_blob_or_gitlink(repo, None, Some(new_entry), None, Some(&path), out)?;
+                    push_blob_or_gitlink(
+                        repo,
+                        None,
+                        Some(new_entry),
+                        None,
+                        Some(&path),
+                        out,
+                        counted_bytes,
+                    )?;
                 }
             }
             (None, None) => {}
@@ -371,6 +419,28 @@ fn entries_of(tree: Option<&gix::Tree<'_>>) -> Result<BTreeMap<String, EntryInfo
     Ok(map)
 }
 
+pub(super) fn count_lines(text: &str) -> u32 {
+    text.lines().count().min(u32::MAX as usize) as u32
+}
+
+fn read_bounded(
+    repo: &gix::Repository,
+    oid: Option<&Oid>,
+    counted_bytes: &mut usize,
+) -> (Option<Vec<u8>>, bool) {
+    let Some(oid) = oid else {
+        return (None, false);
+    };
+    match try_object_bytes_bounded(repo, oid, MAX_DIFF_BYTES) {
+        Some(BoundedBytes::Bytes(bytes)) => {
+            *counted_bytes = counted_bytes.saturating_add(bytes.len());
+            (Some(bytes), false)
+        }
+        Some(BoundedBytes::TooLarge) => (None, true),
+        None => (None, false),
+    }
+}
+
 fn push_blob_or_gitlink(
     repo: &gix::Repository,
     old: Option<&EntryInfo>,
@@ -378,6 +448,7 @@ fn push_blob_or_gitlink(
     old_path: Option<&str>,
     new_path: Option<&str>,
     out: &mut Vec<RawChange>,
+    counted_bytes: &mut usize,
 ) -> Result<()> {
     let gitlink = old.map(|e| e.mode.is_commit()).unwrap_or(false)
         || new.map(|e| e.mode.is_commit()).unwrap_or(false);
@@ -393,22 +464,41 @@ fn push_blob_or_gitlink(
     let mut additions = 0u32;
     let mut deletions = 0u32;
 
-    if !gitlink && out.len() < MAX_LINE_COUNT_FILES {
-        let old_bytes = old_oid.as_ref().and_then(|oid| try_object_bytes(repo, oid));
-        let new_bytes = new_oid.as_ref().and_then(|oid| try_object_bytes(repo, oid));
-        let old_text = old_bytes.as_deref().map(decode_text);
-        let new_text = new_bytes.as_deref().map(decode_text);
-        binary = old_text.as_ref().map(|t| t.binary).unwrap_or(false)
-            || new_text.as_ref().map(|t| t.binary).unwrap_or(false);
-        if !binary {
-            let old_str = old_text.as_ref().map(|t| t.text.as_str()).unwrap_or("");
-            let new_str = new_text.as_ref().map(|t| t.text.as_str()).unwrap_or("");
-            let diff = TextDiff::from_lines(old_str, new_str);
-            for change in diff.iter_all_changes() {
-                match change.tag() {
-                    ChangeTag::Insert => additions += 1,
-                    ChangeTag::Delete => deletions += 1,
-                    ChangeTag::Equal => {}
+    if !gitlink && out.len() < MAX_LINE_COUNT_FILES && *counted_bytes < MAX_LINE_COUNT_TOTAL_BYTES {
+        let (old_bytes, old_too_large) = read_bounded(repo, old_oid.as_ref(), counted_bytes);
+        let (new_bytes, new_too_large) = if old_too_large {
+            (None, true)
+        } else {
+            read_bounded(repo, new_oid.as_ref(), counted_bytes)
+        };
+        if !old_too_large && !new_too_large {
+            let old_text = old_bytes.as_deref().map(decode_text);
+            let new_text = new_bytes.as_deref().map(decode_text);
+            binary = old_text.as_ref().map(|t| t.binary).unwrap_or(false)
+                || new_text.as_ref().map(|t| t.binary).unwrap_or(false);
+            if !binary {
+                match (old_oid.as_ref(), new_oid.as_ref()) {
+                    // 纯新增 / 纯删除直接计行数，省去全量 Myers diff 分配与计算。
+                    (None, Some(_)) => {
+                        additions =
+                            count_lines(new_text.as_ref().map(|t| t.text.as_str()).unwrap_or(""));
+                    }
+                    (Some(_), None) => {
+                        deletions =
+                            count_lines(old_text.as_ref().map(|t| t.text.as_str()).unwrap_or(""));
+                    }
+                    _ => {
+                        let old_str = old_text.as_ref().map(|t| t.text.as_str()).unwrap_or("");
+                        let new_str = new_text.as_ref().map(|t| t.text.as_str()).unwrap_or("");
+                        let diff = TextDiff::from_lines(old_str, new_str);
+                        for change in diff.iter_all_changes() {
+                            match change.tag() {
+                                ChangeTag::Insert => additions += 1,
+                                ChangeTag::Delete => deletions += 1,
+                                ChangeTag::Equal => {}
+                            }
+                        }
+                    }
                 }
             }
         }

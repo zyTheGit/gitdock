@@ -33,8 +33,8 @@ export function CompareDiffPane({
 }: CompareDiffPaneProps) {
   const { t } = useI18n();
   return (
-    <div className="detail-diff">
-      {loading && !expanded && <p className="muted">{t("compare.loadingDiff")}</p>}
+    <div className={loading && diff ? "detail-diff is-loading" : "detail-diff"}>
+      {loading && !diff && !expanded && <p className="muted">{t("compare.loadingDiff")}</p>}
       {error && <div className="banner danger">{error}</div>}
       {diff && (
         <FileDiffView
