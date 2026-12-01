@@ -107,7 +107,7 @@
 
 .detail-info {
   flex: none;
-  max-height: 45%;
+  max-height: 38%;
   overflow-y: auto;
   min-height: 0;
 }
@@ -126,6 +126,8 @@
 .commit-message {
   margin: 0;
   padding: 8px 10px;
+  max-height: clamp(72px, 22vh, 180px);
+  overflow-y: auto;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -514,4 +516,12 @@
   color: var(--muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+/* 切换提交或文件时保留上一份内容并轻度降暗，避免白屏闪烁与高度跳动。 */
+.detail-scroll.is-loading .detail-columns,
+.commit-explorer-columns.is-loading,
+.detail-diff.is-loading .file-diff-body {
+  opacity: 0.65;
+  transition: opacity 120ms ease;
 }

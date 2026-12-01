@@ -168,8 +168,7 @@
 .detail-pane { border-radius: 5px; }
 .detail-header { padding: 8px 10px; gap: 4px; }
 .detail-summary { font-size: 13px; }
-.detail-scroll { padding: 8px 10px 10px; overflow: auto; }
-.detail-info { max-height: none; overflow: visible; }
+.detail-scroll { padding: 8px 10px 10px; }
 .file-list { gap: 2px; }
 .file-list button, .file-item { min-height: 26px; }
 
