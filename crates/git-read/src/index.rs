@@ -1,48 +1,42 @@
 //! 拓扑索引：一次性加载某视图可达提交，再按子先于父的顺序稳定分页。
 //!
 //! gix 自带的遍历排序不提供严格的 topo-order；这里用 Kahn 算法在已加载 DAG 上排序，
-//! 保证父提交不会早于其子提交出现。索引以 generation + view_key 为键持久化到应用缓存目录。
+//! 保证父提交不会早于其子提交出现。内存采用紧凑 CSR 结构存放父子关系，
+//! 磁盘以 `.idx` 二进制格式持久化（key = 仓库路径 + view_key + generation）。
+
+#[path = "index_codec.rs"]
+mod codec;
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 use std::path::{Path, PathBuf};
 
 use git_core::{ErrorCode, Oid, Result, UserVisibleError};
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-const CACHE_VERSION: u8 = 1;
+use codec::{decode_cache, encode_cache, hex_encode};
+
 /// 磁盘索引缓存保留的文件数上限；超出按写入时间淘汰最早的（ADR-0036）。
 const CACHE_KEEP_FILES: usize = 64;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct IndexNode {
-    pub parents: Vec<String>,
-    pub time: i64,
-}
+/// CSR 中表示父节点位于可达集之外（如 shallow 边界）的哨兵下标。
+const EXTERNAL_PARENT: u32 = u32::MAX;
 
 #[derive(Debug, Clone)]
 pub struct GraphIndex {
     pub view_key: String,
     pub generation: u64,
     pub order: Vec<Oid>,
-    pub nodes: HashMap<Oid, IndexNode>,
-    pub positions: HashMap<Oid, usize>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct CacheFile {
-    version: u8,
-    view_key: String,
-    generation: u64,
-    order: Vec<String>,
-    nodes: HashMap<String, IndexNode>,
+    parent_offsets: Vec<u32>,
+    parent_indices: Vec<u32>,
+    external_parents: HashMap<(u32, u32), Oid>,
+    positions: HashMap<Oid, usize>,
 }
 
 #[derive(PartialEq, Eq)]
 struct HeapItem {
     time: i64,
-    oid: String,
+    raw_idx: usize,
+    oid: gix::ObjectId,
 }
 
 impl Ord for HeapItem {
@@ -72,6 +66,36 @@ impl GraphIndex {
             &self.order[start..end]
         }
     }
+
+    /// 返回第 `index` 行提交按原始顺序排列的父提交 OID。
+    pub fn parents_at(&self, index: usize) -> Vec<Oid> {
+        let (Some(&start), Some(&end)) = (
+            self.parent_offsets.get(index),
+            self.parent_offsets.get(index + 1),
+        ) else {
+            return Vec::new();
+        };
+        let start = start as usize;
+        let end = end as usize;
+        let mut out = Vec::with_capacity(end.saturating_sub(start));
+        for (slot, &parent_idx) in self.parent_indices[start..end].iter().enumerate() {
+            if parent_idx == EXTERNAL_PARENT {
+                if let Some(ext) = self.external_parents.get(&(index as u32, slot as u32)) {
+                    out.push(ext.clone());
+                }
+            } else if let Some(oid) = self.order.get(parent_idx as usize) {
+                out.push(oid.clone());
+            }
+        }
+        out
+    }
+}
+
+struct RawGraph {
+    oids: Vec<gix::ObjectId>,
+    times: Vec<i64>,
+    parents: Vec<Vec<gix::ObjectId>>,
+    id_to_raw: HashMap<gix::ObjectId, usize>,
 }
 
 /// 使用 gix 读取所有可达提交，随后做严格拓扑排序。
@@ -89,11 +113,10 @@ pub fn build(
         }
     }
 
-    let mut nodes: HashMap<Oid, IndexNode> = HashMap::new();
     let gix_tips: Vec<gix::hash::ObjectId> =
         tips.iter().map(to_gix_oid).collect::<Result<Vec<_>>>()?;
     if gix_tips.is_empty() {
-        return Ok(finish(vec![], nodes, view_key, generation, None));
+        return Ok(build_empty(view_key, generation));
     }
     let walk = repo
         .rev_walk(gix_tips)
@@ -103,118 +126,155 @@ pub fn build(
         .all()
         .map_err(|e| internal("遍历提交失败", e).with_key("errors.readCommitWalkFailed"))?;
 
+    let mut raw = RawGraph {
+        oids: Vec::new(),
+        times: Vec::new(),
+        parents: Vec::new(),
+        id_to_raw: HashMap::new(),
+    };
     for info in walk {
         let info = info.map_err(|e| {
             internal("读取提交遍历结果失败", e).with_key("errors.readWalkResultFailed")
         })?;
-        let oid = Oid::new(info.id.to_string()).expect("gix OID 长度合法");
-        let parents = info
-            .parent_ids
-            .iter()
-            .map(|id| id.to_string())
-            .collect::<Vec<_>>();
-        let time = info.commit_time.unwrap_or(0);
-        nodes.insert(oid, IndexNode { parents, time });
+        let raw_idx = raw.oids.len();
+        raw.id_to_raw.insert(info.id, raw_idx);
+        raw.oids.push(info.id);
+        raw.times.push(info.commit_time.unwrap_or(0));
+        raw.parents.push(info.parent_ids.into_iter().collect());
     }
 
-    let order = topo_order(&nodes);
-    Ok(finish(
-        order,
-        nodes,
-        view_key,
-        generation,
-        cache_path.as_deref(),
-    ))
-}
-
-fn finish(
-    order: Vec<Oid>,
-    nodes: HashMap<Oid, IndexNode>,
-    view_key: &str,
-    generation: u64,
-    cache_path: Option<&Path>,
-) -> GraphIndex {
-    let mut positions = HashMap::with_capacity(order.len());
-    for (i, oid) in order.iter().enumerate() {
-        positions.insert(oid.clone(), i);
-    }
-    let index = GraphIndex {
-        view_key: view_key.to_owned(),
-        generation,
-        order,
-        nodes,
-        positions,
-    };
-    if let Some(path) = cache_path {
+    let sorted_raw = topo_order(&raw);
+    let index = assemble_index(&raw, &sorted_raw, view_key, generation);
+    if let Some(path) = cache_path.as_deref() {
         if write_cache(path, &index).is_ok() {
             if let Some(dir) = path.parent() {
                 prune_cache(dir);
             }
         }
     }
-    index
+    Ok(index)
+}
+
+fn build_empty(view_key: &str, generation: u64) -> GraphIndex {
+    GraphIndex {
+        view_key: view_key.to_owned(),
+        generation,
+        order: Vec::new(),
+        parent_offsets: vec![0],
+        parent_indices: Vec::new(),
+        external_parents: HashMap::new(),
+        positions: HashMap::new(),
+    }
 }
 
 /// Kahn 拓扑排序：只有所有已知子提交都输出后，父提交才入堆。
-/// 同一时刻可输出的提交按提交时间从新到旧排列，保证结果稳定。
-fn topo_order(nodes: &HashMap<Oid, IndexNode>) -> Vec<Oid> {
-    let mut child_counts: HashMap<&Oid, usize> = nodes.keys().map(|oid| (oid, 0usize)).collect();
-    for node in nodes.values() {
-        for parent in &node.parents {
-            if let Ok(parent_oid) = Oid::new(parent.clone()) {
-                if let Some(count) = child_counts.get_mut(&parent_oid) {
-                    *count += 1;
-                }
+/// 同一时刻可输出的提交按提交时间从新到旧排列，OID 升序兜底，保证结果稳定。
+fn topo_order(raw: &RawGraph) -> Vec<usize> {
+    let n = raw.oids.len();
+    let mut child_counts = vec![0usize; n];
+    for parents in &raw.parents {
+        for parent_id in parents {
+            if let Some(&p_idx) = raw.id_to_raw.get(parent_id) {
+                child_counts[p_idx] += 1;
             }
         }
     }
 
     let mut heap = BinaryHeap::new();
-    for (oid, count) in &child_counts {
-        if *count == 0 {
-            let time = nodes.get(*oid).map(|n| n.time).unwrap_or(0);
+    for (raw_idx, &count) in child_counts.iter().enumerate() {
+        if count == 0 {
             heap.push(HeapItem {
-                time,
-                oid: oid.as_str().to_owned(),
+                time: raw.times[raw_idx],
+                raw_idx,
+                oid: raw.oids[raw_idx],
             });
         }
     }
 
-    let mut order = Vec::with_capacity(nodes.len());
+    let mut sorted = Vec::with_capacity(n);
+    let mut visited = vec![false; n];
     while let Some(item) = heap.pop() {
-        let oid = Oid::new(item.oid).expect("堆中 OID 合法");
-        if let Some(node) = nodes.get(&oid) {
-            for parent in &node.parents {
-                if let Ok(parent_oid) = Oid::new(parent.clone()) {
-                    if let Some(count) = child_counts.get_mut(&parent_oid) {
-                        if *count > 0 {
-                            *count -= 1;
-                        }
-                        if *count == 0 {
-                            let time = nodes.get(&parent_oid).map(|n| n.time).unwrap_or(0);
-                            heap.push(HeapItem {
-                                time,
-                                oid: parent_oid.as_str().to_owned(),
-                            });
-                        }
-                    }
+        let idx = item.raw_idx;
+        if visited[idx] {
+            continue;
+        }
+        visited[idx] = true;
+        for parent_id in &raw.parents[idx] {
+            if let Some(&p_idx) = raw.id_to_raw.get(parent_id) {
+                if child_counts[p_idx] > 0 {
+                    child_counts[p_idx] -= 1;
+                }
+                if child_counts[p_idx] == 0 && !visited[p_idx] {
+                    heap.push(HeapItem {
+                        time: raw.times[p_idx],
+                        raw_idx: p_idx,
+                        oid: raw.oids[p_idx],
+                    });
                 }
             }
         }
-        order.push(oid);
+        sorted.push(idx);
     }
 
     // 防御：图不应有环；若有异常数据，剩余节点按时间追加，避免静默丢失。
-    if order.len() != nodes.len() {
-        let mut rest: Vec<_> = nodes
-            .iter()
-            .filter(|(oid, _)| !order.contains(oid))
-            .map(|(oid, node)| (node.time, oid.clone()))
-            .collect();
-        rest.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-        order.extend(rest.into_iter().map(|(_, oid)| oid));
+    if sorted.len() != n {
+        let mut rest: Vec<usize> = (0..n).filter(|&idx| !visited[idx]).collect();
+        rest.sort_by(|&a, &b| {
+            raw.times[b]
+                .cmp(&raw.times[a])
+                .then_with(|| raw.oids[a].cmp(&raw.oids[b]))
+        });
+        sorted.extend(rest);
     }
-    order
+    sorted
+}
+
+fn assemble_index(
+    raw: &RawGraph,
+    sorted_raw: &[usize],
+    view_key: &str,
+    generation: u64,
+) -> GraphIndex {
+    let n = sorted_raw.len();
+    let mut raw_to_order = vec![0u32; raw.oids.len()];
+    for (order_idx, &raw_idx) in sorted_raw.iter().enumerate() {
+        raw_to_order[raw_idx] = order_idx as u32;
+    }
+
+    let mut order = Vec::with_capacity(n);
+    let mut positions = HashMap::with_capacity(n);
+    let mut parent_offsets = Vec::with_capacity(n + 1);
+    let mut parent_indices = Vec::with_capacity(n);
+    let mut external_parents = HashMap::new();
+
+    parent_offsets.push(0);
+    for (order_idx, &raw_idx) in sorted_raw.iter().enumerate() {
+        let oid = crate::util::oid_from_gix(&raw.oids[raw_idx]);
+        positions.insert(oid.clone(), order_idx);
+        order.push(oid);
+        for (slot, parent_id) in raw.parents[raw_idx].iter().enumerate() {
+            if let Some(&p_raw) = raw.id_to_raw.get(parent_id) {
+                parent_indices.push(raw_to_order[p_raw]);
+            } else {
+                parent_indices.push(EXTERNAL_PARENT);
+                external_parents.insert(
+                    (order_idx as u32, slot as u32),
+                    crate::util::oid_from_gix(parent_id),
+                );
+            }
+        }
+        parent_offsets.push(parent_indices.len() as u32);
+    }
+
+    GraphIndex {
+        view_key: view_key.to_owned(),
+        generation,
+        order,
+        parent_offsets,
+        parent_indices,
+        external_parents,
+        positions,
+    }
 }
 
 pub fn to_gix_oid(oid: &Oid) -> Result<gix::hash::ObjectId> {
@@ -233,58 +293,21 @@ fn cache_file_path(dir: &Path, repo: &gix::Repository, view_key: &str, generatio
     hasher.update(b"|");
     hasher.update(generation.to_le_bytes());
     let digest = hasher.finalize();
-    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    dir.join(format!("{hex}.json"))
+    dir.join(format!("{}.idx", hex_encode(&digest)))
 }
 
 fn load_cache(path: &Path, view_key: &str, generation: u64) -> Option<GraphIndex> {
     let bytes = std::fs::read(path).ok()?;
-    let file: CacheFile = serde_json::from_slice(&bytes).ok()?;
-    if file.version != CACHE_VERSION || file.view_key != view_key || file.generation != generation {
-        return None;
-    }
-    // 缓存必须与当前 refs/HEAD 指纹一致；generation 已包含该指纹。
-    let mut nodes = HashMap::with_capacity(file.nodes.len());
-    for (key, node) in file.nodes {
-        nodes.insert(Oid::new(key).ok()?, node);
-    }
-    let mut order = Vec::with_capacity(file.order.len());
-    for key in file.order {
-        order.push(Oid::new(key).ok()?);
-    }
-    if order.len() != nodes.len() {
-        return None;
-    }
-    let mut positions = HashMap::with_capacity(order.len());
-    for (i, oid) in order.iter().enumerate() {
-        positions.insert(oid.clone(), i);
-    }
-    Some(GraphIndex {
-        view_key: view_key.to_owned(),
-        generation,
-        order,
-        nodes,
-        positions,
-    })
+    decode_cache(&bytes, view_key, generation)
 }
 
 fn write_cache(path: &Path, index: &GraphIndex) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let file = CacheFile {
-        version: CACHE_VERSION,
-        view_key: index.view_key.clone(),
-        generation: index.generation,
-        order: index.order.iter().map(|o| o.as_str().to_owned()).collect(),
-        nodes: index
-            .nodes
-            .iter()
-            .map(|(oid, node)| (oid.as_str().to_owned(), node.clone()))
-            .collect(),
-    };
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec(&file)?)?;
+    let bytes = encode_cache(index);
+    let tmp = path.with_extension("idx.tmp");
+    std::fs::write(&tmp, &bytes)?;
     std::fs::rename(tmp, path)?;
     Ok(())
 }
@@ -295,17 +318,22 @@ fn prune_cache(dir: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
-    let mut files: Vec<(std::time::SystemTime, PathBuf)> = entries
-        .filter_map(|entry| {
-            let entry = entry.ok()?;
-            let path = entry.path();
-            if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
-                return None;
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        match path.extension().and_then(|ext| ext.to_str()) {
+            Some("idx") => {
+                if let Ok(modified) = entry.metadata().and_then(|meta| meta.modified()) {
+                    files.push((modified, path));
+                }
             }
-            let modified = entry.metadata().ok()?.modified().ok()?;
-            Some((modified, path))
-        })
-        .collect();
+            // 升级到二进制缓存后清理旧版 JSON 缓存文件。
+            Some("json") => {
+                let _ = std::fs::remove_file(path);
+            }
+            _ => {}
+        }
+    }
     if files.len() <= CACHE_KEEP_FILES {
         return;
     }

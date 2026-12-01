@@ -147,20 +147,10 @@ impl GitReadModule {
         if cached < end {
             for chunk_start in (cached..end).step_by(DEFAULT_PAGE_LIMIT) {
                 let chunk_end = (chunk_start + DEFAULT_PAGE_LIMIT).min(end);
-                let commits: Vec<LayoutCommit> = index.order[chunk_start..chunk_end]
-                    .iter()
-                    .map(|oid| LayoutCommit {
-                        oid: oid.clone(),
-                        parents: index
-                            .nodes
-                            .get(oid)
-                            .map(|node| {
-                                node.parents
-                                    .iter()
-                                    .filter_map(|p| Oid::new(p.clone()).ok())
-                                    .collect()
-                            })
-                            .unwrap_or_default(),
+                let commits: Vec<LayoutCommit> = (chunk_start..chunk_end)
+                    .map(|row_idx| LayoutCommit {
+                        oid: index.order[row_idx].clone(),
+                        parents: index.parents_at(row_idx),
                     })
                     .collect();
                 let delta = cache.layout.append(&commits);

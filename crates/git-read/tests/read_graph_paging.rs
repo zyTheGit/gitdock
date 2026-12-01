@@ -155,23 +155,25 @@ fn index_cache_is_reused_between_reads() {
     let cached: Vec<PathBuf> = std::fs::read_dir(&cache)
         .expect("读取缓存目录")
         .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|path| path.extension().and_then(|e| e.to_str()) == Some("json"))
+        .filter(|path| path.extension().and_then(|e| e.to_str()) == Some("idx"))
         .collect();
-    assert!(!cached.is_empty(), "拓扑索引应写入缓存");
+    assert!(!cached.is_empty(), "拓扑索引应写入二进制缓存");
 
     let second = read
         .read_graph_page(&GraphScope::Head, None, 3)
-        .expect("二次读取");
+        .expect("同实例二次读取");
+    let third = GitReadModule::open(&set.linear(), Some(cache))
+        .expect("重启实例打开仓库")
+        .read_graph_page(&GraphScope::Head, None, 3)
+        .expect("新实例命中磁盘缓存读取");
     assert_eq!(first.generation, second.generation);
-    let first_lanes: Vec<(Oid, usize)> = first
-        .layout
-        .iter()
-        .map(|row| (row.oid.clone(), row.lane))
-        .collect();
-    let second_lanes: Vec<(Oid, usize)> = second
-        .layout
-        .iter()
-        .map(|row| (row.oid.clone(), row.lane))
-        .collect();
-    assert_eq!(first_lanes, second_lanes);
+    assert_eq!(first.generation, third.generation);
+    let lanes = |page: &git_core::GraphPageDto| -> Vec<(Oid, usize)> {
+        page.layout
+            .iter()
+            .map(|row| (row.oid.clone(), row.lane))
+            .collect()
+    };
+    assert_eq!(lanes(&first), lanes(&second));
+    assert_eq!(lanes(&first), lanes(&third));
 }
