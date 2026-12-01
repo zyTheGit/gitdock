@@ -170,11 +170,19 @@ jobs:
           if gh release view "$TAG_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "${upload_files[@]}" --clobber -R "$GITHUB_REPOSITORY"
           else
+            # 读取附注标签（annotated tag）正文作为 Release 变更说明前置内容
+            tag_type=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG_NAME" --jq '.object.type' 2>/dev/null || true)
+            tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG_NAME" --jq '.object.sha' 2>/dev/null || true)
+            tag_notes=""
+            if [ "$tag_type" = "tag" ] && [ -n "$tag_sha" ]; then
+              tag_notes=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$tag_sha" --jq '.message' 2>/dev/null || true)
+            fi
+
             # 未签名安装包的平台说明（--generate-notes 的自动日志会追加在其后）：
             # macOS DMG 未经签名/公证，Gatekeeper 会拦截直接打开；正式签名/公证
             # 属 G4（需 Apple Developer 账号）。Linux 主格式已在 G5 裁决为 deb
             # （docs/10，2026-11-04）。
-            notes="$(printf '%s\n' \
+            platform_notes="$(printf '%s\n' \
               '## macOS' \
               '' \
               'DMG 目前未签名、未公证：首次打开请右键 →「打开」确认两次，或执行 xattr -cr /Applications/GitDock.app 后再打开。签名与公证将在后续版本提供。' \
@@ -186,6 +194,13 @@ jobs:
               '## 校验' \
               '' \
               '所有安装包均在 `SHA256SUMS.txt` 中提供 SHA-256 校验值。')"
+
+            if [ -n "${tag_notes//[[:space:]]/}" ]; then
+              notes="$(printf '%s\n\n%s\n' "$tag_notes" "$platform_notes")"
+            else
+              notes="$platform_notes"
+            fi
+
             gh release create "$TAG_NAME" "${upload_files[@]}" \
               --title "GitDock $TAG_NAME" \
               --notes "$notes" \

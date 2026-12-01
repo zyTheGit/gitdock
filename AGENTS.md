@@ -47,6 +47,17 @@ Tauri 2 + React 18 + Rust workspace 的 Git 桌面客户端。前端在 `src/`�
 - **并发与锁边界**：禁止在持有 `TerminalRegistry::sessions` 等共享互斥锁期间执行子进程 `kill` 等可能阻塞的系统调用；`AppState` 设置的“读-改-写盘-回写内存”必须在同一次持有 `self.settings` 锁内完成，避免并发保存交错覆盖。
 - **验收口径边界**：本地 `npm run check` 不等于远端三平台 CI；WebView2 CDP 实测不等于用户实机验收；禁止代用户勾选 `docs/verification/GUI-实机验收清单.md`。
 
+### 发版标准流程（「发版」指令触发）
+
+每次用户提出「发版」时，按以下顺序执行：
+
+1. **检查工作区**：执行 `git status -s` 确认是否存在未提交改动；若有，先与用户确认或完成提交后再继续发版。
+2. **确认版本号**：若用户未明确指定目标版本号（如小版本递增 `0.3.x` 或次版本 `0.x.0`），必须先询问用户确认目标版本，不擅自拍板。
+3. **同步基线与升级版本**：更新 [docs/05-交接文档.md](docs/05-交接文档.md) 的发布基线与变更摘要并提交前置变更；随后执行 `npm run bump -- <ver>` 统一修改全部版本声明。
+4. **全量门禁校验**：执行完整 `npm run check`（Windows 下加载 MSVC 环境），全部通过后方可进入提交与打 tag。
+5. **提交并打附注标签**：提交版本升级 commit（标题 `发布：v<ver>`，正文附完整结构化中文变更说明），并创建带同款中文发布说明的附注标签 `git tag -a v<ver> -F <notes-file>`。
+6. **推送并发布到 GitHub Release**：执行 `git push origin main` 与 `git push origin v<ver>` 触发 `.github/workflows/release.yml`，由工作流完成三平台校验打包并将附注标签说明自动写入 GitHub Release 描述；汇报 Actions 运行链接与 Release 地址（需补充或修订描述时使用 `gh release edit`）。
+
 ## 边界
 
 - 提交、打 tag、推送都只在用户明确要求时执行；版本号只能由 `npm run bump` 统一修改。
