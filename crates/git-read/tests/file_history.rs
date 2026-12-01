@@ -256,3 +256,49 @@ fn deleted_path_missing_path_and_empty_path_are_handled() {
     assert_eq!(page.entries[0].status, FileStatus::Deleted);
     assert_eq!(page.entries[1].status, FileStatus::Added);
 }
+
+#[test]
+fn nested_path_history_with_unrelated_subtrees_matches_exact_commits() {
+    let dir = fresh_repo("git-graph-file-history-nested");
+    std::fs::create_dir_all(dir.join("src/nested/deep")).expect("创建目标目录");
+    std::fs::create_dir_all(dir.join("docs/other")).expect("创建无关目录");
+    write(&dir.join("src/nested/deep/target.txt"), "v1\n");
+    write(&dir.join("docs/other/note.txt"), "n1\n");
+    git_ok(&dir, &["add", "-A"]);
+    git_ok(&dir, &["commit", "-q", "-m", "add nested target"]);
+    let c1 = read_oid(&dir, "HEAD");
+
+    // 多个无关提交（修改其他目录与同目录兄弟文件）不应出现在目标文件历史中。
+    let _u1 = commit(&dir, "docs/other/note.txt", "n2\n", "touch docs");
+    let _u2 = commit(&dir, "src/nested/deep/sibling.txt", "s1\n", "add sibling");
+    let c2 = commit(
+        &dir,
+        "src/nested/deep/target.txt",
+        "v1\nv2\n",
+        "modify target",
+    );
+    let _u3 = commit(&dir, "docs/other/note.txt", "n3\n", "touch docs again");
+
+    let read = open(&dir);
+    let page = read
+        .read_file_history("src/nested/deep/target.txt", Some(c2.as_str()), None, 50)
+        .expect("读取嵌套路径历史");
+    let oids: Vec<&str> = page.entries.iter().map(|e| e.commit.oid.as_str()).collect();
+    assert_eq!(oids, vec![c2.as_str(), c1.as_str()]);
+
+    // 经 HEAD 查询也应返回同样结果（验证 HEAD 索引复用路径）。
+    let head_page = read
+        .read_file_history(
+            "src/nested/deep/target.txt",
+            Some(read_oid(&dir, "HEAD").as_str()),
+            None,
+            50,
+        )
+        .expect("经 HEAD OID 读取嵌套路径历史");
+    let head_oids: Vec<&str> = head_page
+        .entries
+        .iter()
+        .map(|e| e.commit.oid.as_str())
+        .collect();
+    assert_eq!(head_oids, vec![c2.as_str(), c1.as_str()]);
+}

@@ -4,6 +4,8 @@ import type { MessageShape } from "../messages";
 const history = {
   title: "文件历史",
   closeAria: "关闭文件历史",
+  enterFullscreen: "全屏显示",
+  restoreFullscreen: "还原窗口大小",
   tabHistory: "提交历史",
   tabBlame: "Blame",
   viewFileHistory: "查看文件历史",

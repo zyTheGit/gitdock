@@ -4,6 +4,8 @@ import type { HistoryMessages } from "../zh-CN/history";
 const history = {
   title: "File history",
   closeAria: "Close file history",
+  enterFullscreen: "Fullscreen",
+  restoreFullscreen: "Restore size",
   tabHistory: "History",
   tabBlame: "Blame",
   viewFileHistory: "View file history",

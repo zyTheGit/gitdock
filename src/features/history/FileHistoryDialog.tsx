@@ -1,4 +1,5 @@
 import { Suspense, lazy, useState } from "react";
+import { Icon } from "../../assets/icons";
 import { useI18n } from "../../i18n";
 import { Modal } from "../../shared/Modal";
 import { useEscClose } from "../../shared/useEscClose";
@@ -70,9 +71,16 @@ function FileHistoryPanel({
 }: FileHistoryPanelProps) {
   const { t } = useI18n();
   const [tab, setTab] = useState<FileHistoryTab>(target.tab);
+  const [fullscreen, setFullscreen] = useState(false);
 
-  // 弹层 Esc：只关闭本层（捕获阶段消费，避免连带退出主视图）。
-  useEscClose(closeFileHistory);
+  // 弹层 Esc：全屏时先还原窗口，再关闭对话框（放大 diff 由捕获阶段更早消费）。
+  useEscClose(() => {
+    if (fullscreen) {
+      setFullscreen(false);
+    } else {
+      closeFileHistory();
+    }
+  });
 
   // 定位前先关闭弹框：图谱切换与选中在对话框消失后完成。
   const locate = (oid: string) => {
@@ -82,7 +90,10 @@ function FileHistoryPanel({
   const viewKey = `${target.oid}:${target.path}`;
 
   return (
-    <Modal className="history-dialog" onBackdropClick={closeFileHistory}>
+    <Modal
+      className={fullscreen ? "history-dialog fullscreen" : "history-dialog"}
+      onBackdropClick={closeFileHistory}
+    >
       <header>
         <div className="history-heading">
           <h2>{t("history.title")}</h2>
@@ -90,14 +101,26 @@ function FileHistoryPanel({
             {target.path}
           </span>
         </div>
-        <button
-          type="button"
-          className="detail-close"
-          onClick={closeFileHistory}
-          aria-label={t("history.closeAria")}
-        >
-          ×
-        </button>
+        <div className="history-header-actions">
+          <button
+            type="button"
+            className="history-icon-btn"
+            onClick={() => setFullscreen((current) => !current)}
+            aria-pressed={fullscreen}
+            aria-label={fullscreen ? t("history.restoreFullscreen") : t("history.enterFullscreen")}
+            title={fullscreen ? t("history.restoreFullscreen") : t("history.enterFullscreen")}
+          >
+            <Icon name={fullscreen ? "fullscreenRestore" : "fullscreen"} />
+          </button>
+          <button
+            type="button"
+            className="detail-close"
+            onClick={closeFileHistory}
+            aria-label={t("history.closeAria")}
+          >
+            ×
+          </button>
+        </div>
       </header>
 
       <div className="history-tabs" role="tablist">
