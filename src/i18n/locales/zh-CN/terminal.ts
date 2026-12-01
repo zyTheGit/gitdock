@@ -3,7 +3,6 @@ import type { MessageShape } from "../messages";
 /** terminal 域：终端面板与 LazyGit/Shell 启动指引。 */
 const terminal = {
   tabLabel: "终端",
-  title: "终端",
   subtabsAria: "终端工具切换",
   subtabLazygit: "LazyGit",
   subtabShell: "Shell",

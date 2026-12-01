@@ -495,6 +495,16 @@ const errors = {
   outcomeWaitFailed: "等待 git 命令结束失败",
   worktreeCreated: "已在 {{path}} 创建 worktree，检出分支 {{branch}}",
   worktreeRemoved: "已移除 worktree {{path}}",
+  readWorktreeBothSides: "对比两侧不能同时是当前工作区",
+  readWorktreeUnavailable: "bare 仓库没有工作区，无法对比",
+  readNotAStashCommit: "该提交没有父提交，不是 stash 提交",
+  readFilePathRequired: "文件路径不能为空",
+  fileHistoryCursorStale: "仓库状态已变化，请刷新后重新加载",
+  fileHistoryCursorViewMismatch: "分页游标与当前文件历史不匹配，请重新加载",
+  fileHistoryCursorOidInvalid: "分页游标中的 OID 无效",
+  commandRemoteUnresolved: "无法确定推送目标远程",
+  outcomeWorktreeRejected: "worktree 操作被 Git 拒绝，请根据诊断信息处理后重试",
+  repositoryNotFound: "仓库标签 {{repoId}} 不存在",
 } as const;
 
 export default errors;

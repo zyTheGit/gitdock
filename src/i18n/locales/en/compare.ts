@@ -8,15 +8,12 @@ const compare = {
   slotCompare: "Compare",
   clearSlot: "Clear {{title}}",
   barLabel: "Compare selection",
-  headTitle: "HEAD {{oid}}",
   swapSides: "Swap Base and Compare",
   slotWorktree: "Working tree",
   worktreeShort: "Working tree",
   useWorktree: "Fill this side with the working tree",
   worktreeSelected: "This side is already the working tree",
   worktreeBlocked: "The other side is already the working tree; both sides cannot use it",
-  hintActive: "Changes of Compare against the common ancestor of Base · {{modifier}}+click to replace",
-  hintIdle: '{{modifier}}+click a commit to fill Compare, or pick branches with "Compare branches…"',
   replaceWhichSide: "Replace which side?",
   newSelection: "New selection {{label}} ({{oid}})",
   replaceBase: "Replace Base",
@@ -63,13 +60,7 @@ const compare = {
     "The working tree side is not a commit; external tools are unavailable",
 
   // Result header
-  titleThreeDot: "Changes of Compare against the common ancestor of Base",
-  titleTwoDot: "Full snapshot difference between Compare and Base",
   modeGroup: "Compare mode",
-  modeThreeDot: "Three-point diff",
-  modeTwoDot: "Two-point snapshot",
-  modeTwoDotFallback: "Two-point snapshot (fallback)",
-  modeWorktree: "Working tree snapshot",
   modeThreeDotHint: "git diff base...compare: shows only the changes of Compare against the common ancestor",
   modeTwoDotHint: "git diff base compare: shows the full snapshot difference between the two commits",
   modeWorktreeHint:
@@ -129,9 +120,6 @@ const compare = {
   equivalentHint: "Patch-equivalent to {{oid}} on the other side (e.g. cherry-picked)",
   equivalentTag: "Equivalent {{oid}}",
   diffSideMergeBase: "Merge base {{oid}} (Base: {{base}})",
-  commitsIntroduced: "Commits introduced by Compare ({{n}})",
-  commitsIntroducedTruncated: "Commits introduced by Compare ({{n}}+)",
-  noNewCommits: "Compare has no new commits relative to the common ancestor.",
 
   // File list and diff pane
   changedFiles: "Changed files ({{n}})",

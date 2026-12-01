@@ -108,86 +108,75 @@ impl AppState {
             .map_err(|_| internal("读取设置锁失败", "settings mutex poisoned"))
     }
 
-    pub fn save_settings(&self, next: SettingsDto) -> Result<SettingsDto> {
-        let saved = config::save(&self.paths.config_dir, &next)?;
+    /// 在同一次持有 `self.settings` 锁期间完成“读取当前配置 → 校验与落盘 → 回写内存”，
+    /// 避免缩放防抖与语言/标签保存等并发操作交错覆盖磁盘与内存。
+    fn update_settings_with<F>(&self, f: F) -> Result<SettingsDto>
+    where
+        F: FnOnce(&SettingsDto) -> Result<SettingsDto>,
+    {
         let mut guard = self
             .settings
             .lock()
             .map_err(|_| internal("写入设置锁失败", "settings mutex poisoned"))?;
+        let saved = f(&guard)?;
         *guard = saved.clone();
         Ok(saved)
+    }
+
+    pub fn save_settings(&self, next: SettingsDto) -> Result<SettingsDto> {
+        self.update_settings_with(|_| config::save(&self.paths.config_dir, &next))
     }
 
     /// 静默写回设置：标签页打开/切换/关闭后持久化，不经过设置弹窗草稿。
     /// 写盘失败只记日志，不回滚已经生效的内存状态。
     pub(crate) fn persist_settings(&self, mutate: impl FnOnce(&mut SettingsDto)) {
-        let Ok(mut next) = self.settings() else {
-            return;
-        };
-        mutate(&mut next);
-        match config::save(&self.paths.config_dir, &next) {
-            Ok(saved) => {
-                if let Ok(mut guard) = self.settings.lock() {
-                    *guard = saved;
-                }
-            }
-            Err(err) => logging::warn(&format!("保存打开仓库列表失败：{err}")),
+        if let Err(err) = self.update_settings_with(|current| {
+            let mut next = current.clone();
+            mutate(&mut next);
+            config::save(&self.paths.config_dir, &next)
+        }) {
+            logging::warn(&format!("保存打开仓库列表失败：{err}"));
         }
     }
 
     /// 语言覆盖独立保存：语言切换即时生效，不经过设置弹窗的整体「保存」。
     pub fn set_language(&self, language: Option<String>) -> Result<SettingsDto> {
-        let mut next = self.settings()?;
-        next.language = language;
-        self.save_settings(next)
+        self.update_settings_with(|current| {
+            let mut next = current.clone();
+            next.language = language;
+            config::save(&self.paths.config_dir, &next)
+        })
     }
 
     /// Shell 启动器独立保存：面板内切换即时生效，不经过设置弹窗的整体「保存」。
     pub fn set_shell_profile(&self, profile: String) -> Result<SettingsDto> {
-        let mut next = self.settings()?;
-        next.shell_profile = profile;
-        self.save_settings(next)
+        self.update_settings_with(|current| {
+            let mut next = current.clone();
+            next.shell_profile = profile;
+            config::save(&self.paths.config_dir, &next)
+        })
     }
 
     pub fn remember_repository(&self, path: &Path) -> Result<SettingsDto> {
-        let current = self.settings()?;
-        let saved = config::remember(&self.paths.config_dir, &current, path)?;
-        let mut guard = self
-            .settings
-            .lock()
-            .map_err(|_| internal("写入设置锁失败", "settings mutex poisoned"))?;
-        *guard = saved.clone();
-        Ok(saved)
+        self.update_settings_with(|current| config::remember(&self.paths.config_dir, current, path))
     }
 
     pub fn forget_repository(&self, path: &str) -> Result<SettingsDto> {
-        let current = self.settings()?;
-        let saved = config::forget(&self.paths.config_dir, &current, path)?;
-        let mut guard = self
-            .settings
-            .lock()
-            .map_err(|_| internal("写入设置锁失败", "settings mutex poisoned"))?;
-        *guard = saved.clone();
-        Ok(saved)
+        self.update_settings_with(|current| config::forget(&self.paths.config_dir, current, path))
     }
 
     /// 记录窗口尺寸：最大化时保留上一次的普通尺寸，
     /// 否则下次启动会把“全屏尺寸的普通窗口”当成正常大小恢复。
     pub fn save_window_geometry(&self, width: u32, height: u32, maximized: bool) {
-        let Ok(current) = self.settings() else {
-            return;
-        };
-        let mut next = current;
-        if !maximized {
-            next.window_width = Some(width);
-            next.window_height = Some(height);
-        }
-        if let Err(err) = config::save(&self.paths.config_dir, &next) {
+        if let Err(err) = self.update_settings_with(|current| {
+            let mut next = current.clone();
+            if !maximized {
+                next.window_width = Some(width);
+                next.window_height = Some(height);
+            }
+            config::save(&self.paths.config_dir, &next)
+        }) {
             logging::warn(&format!("保存窗口尺寸失败：{err}"));
-            return;
-        }
-        if let Ok(mut guard) = self.settings.lock() {
-            *guard = next;
         }
     }
 

@@ -15,19 +15,21 @@ const CHINESE_LINE_ALLOWLIST = [
   /["'](?:Ctrl|Shift|Alt|Meta)["'],\s*["']点击["']/,
 ]
 
-// 恰好形如「域.key」但不是 i18n key 的标识符（如 BindableAction 枚举值）。
-const NON_I18N_KEYS = new Set(['terminal.toggle'])
+// 恰好形如「域.key」但不是 i18n key 的标识符（如 BindableAction 枚举值、文件名）。
+const NON_I18N_KEYS = new Set(['terminal.toggle', 'settings.json'])
 
 const errors = []
 const warnings = []
 
-function listFiles(dir, out) {
+function listFiles(dir, out, extPattern = /\.(ts|tsx)$/) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name).split('\\').join('/')
     if (statSync(path).isDirectory()) {
-      if (dir === SRC_DIR && name === 'i18n') continue
-      listFiles(path, out)
-    } else if (/\.(ts|tsx)$/.test(name)) {
+      if ((dir === SRC_DIR && name === 'i18n') || name === 'target' || name === 'node_modules') {
+        continue
+      }
+      listFiles(path, out, extPattern)
+    } else if (extPattern.test(name)) {
       out.push(path)
     }
   }
@@ -119,6 +121,34 @@ for (const used of usedKeys) {
   if (!zhKeys.get(ns)?.has(key)) {
     errors.push(`使用了未定义的 key：${used}（zh-CN/${ns}.ts 中不存在）`)
   }
+}
+
+// --- 4b. Rust 侧 key 存在性（crates/ 与 src-tauri/src/ 中的 .with_key / DTO key 字面量） ---
+const RUST_KEY_LITERAL = /"([a-z][a-zA-Z0-9]*)\.([a-zA-Z][a-zA-Z0-9]*)"/g
+const rustFiles = [...listFiles('crates', [], /\.rs$/), ...listFiles('src-tauri/src', [], /\.rs$/)]
+for (const file of rustFiles) {
+  const lines = readFileSync(file, 'utf8').split('\n')
+  let inBlock = false
+  lines.forEach((line, index) => {
+    const trimmed = line.trim()
+    if (inBlock) {
+      if (trimmed.includes('*/')) inBlock = false
+      return
+    }
+    if (trimmed.startsWith('/*')) {
+      if (!trimmed.includes('*/')) inBlock = true
+      return
+    }
+    if (trimmed.startsWith('//')) return
+    for (const m of line.matchAll(RUST_KEY_LITERAL)) {
+      const full = `${m[1]}.${m[2]}`
+      if (!nsSet.has(m[1]) || NON_I18N_KEYS.has(full)) continue
+      usedKeys.add(full)
+      if (!zhKeys.get(m[1])?.has(m[2])) {
+        errors.push(`${file}:${index + 1} 使用了未定义的 Rust key：${full}`)
+      }
+    }
+  })
 }
 
 // --- 5. 冗余 key 警告（定义未使用；errors 域经 byCode 动态拼接，静态不可见，豁免） ---

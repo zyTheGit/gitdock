@@ -485,6 +485,16 @@ const errors = {
   outcomeWaitFailed: "Failed while waiting for the git command to finish",
   worktreeCreated: "Created worktree at {{path}} with branch {{branch}} checked out",
   worktreeRemoved: "Removed worktree {{path}}",
+  readWorktreeBothSides: "Both compare sides cannot be the current working tree",
+  readWorktreeUnavailable: "Bare repositories have no working tree to compare",
+  readNotAStashCommit: "This commit has no parent and is not a stash commit",
+  readFilePathRequired: "File path cannot be empty",
+  fileHistoryCursorStale: "Repository state has changed; refresh and reload",
+  fileHistoryCursorViewMismatch: "Pagination cursor does not match the current file history; reload",
+  fileHistoryCursorOidInvalid: "Invalid OID in pagination cursor",
+  commandRemoteUnresolved: "Unable to determine the target remote for push",
+  outcomeWorktreeRejected: "Git rejected the worktree operation; handle it based on the diagnostics and retry",
+  repositoryNotFound: "Repository tab {{repoId}} does not exist",
 } satisfies ErrorsMessages;
 
 export default errors;
