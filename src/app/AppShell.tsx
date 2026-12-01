@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { Suspense, lazy, useCallback, useEffect, useSyncExternalStore } from "react";
 import { AppDialogs } from "./AppDialogs";
 import type { AppShellProps } from "./appShellTypes";
 import { MainWorkspace } from "./MainWorkspace";
@@ -20,13 +20,22 @@ import {
   subscribeOperationNotice,
   type OperationNoticeAction,
 } from "./operationNotice";
-import { OpenRepositoryDialog } from "../features/repository/OpenRepositoryDialog";
 import { normalizeRepositoryPath } from "../features/repository/repositoryEntries";
-import { CommandPalette } from "../features/commands/CommandPalette";
 import { useI18n } from "../i18n";
 import { PaneSplitter } from "../shared/PaneSplitter";
 import { displaySpec, useBindings } from "../shared/keybindings";
 import type { RefDto } from "../shared/types";
+
+const OpenRepositoryDialog = lazy(() =>
+  import("../features/repository/OpenRepositoryDialog").then((m) => ({
+    default: m.OpenRepositoryDialog,
+  })),
+);
+const CommandPalette = lazy(() =>
+  import("../features/commands/CommandPalette").then((m) => ({
+    default: m.CommandPalette,
+  })),
+);
 
 /** 主壳装配与布局；统一仓库弹层的开合在此持有，其余状态与回调来自 App。 */
 export function AppShell({
@@ -374,15 +383,17 @@ export function AppShell({
       />
       <StatusBar {...statusBarProps} />
       {openRepositoryOpen && (
-        <OpenRepositoryDialog
-          currentPath={repo?.path ?? null}
-          recent={settings?.recent_repositories ?? []}
-          busy={busy || tabs.busy}
-          onOpen={(path) => void session.open(path)}
-          onForget={forgetRepository}
-          onPick={() => void session.pick()}
-          onClose={() => setOpenRepositoryOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <OpenRepositoryDialog
+            currentPath={repo?.path ?? null}
+            recent={settings?.recent_repositories ?? []}
+            busy={busy || tabs.busy}
+            onOpen={(path) => void session.open(path)}
+            onForget={forgetRepository}
+            onPick={() => void session.pick()}
+            onClose={() => setOpenRepositoryOpen(false)}
+          />
+        </Suspense>
       )}
       <AppDialogs
         repo={repo}
@@ -436,11 +447,13 @@ export function AppShell({
         />
       )}
       {commandPaletteOpen && (
-        <CommandPalette
-          items={actions.items}
-          onExecute={(id) => actions.execute(id as ActionId)}
-          onClose={() => setCommandPaletteOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <CommandPalette
+            items={actions.items}
+            onExecute={(id) => actions.execute(id as ActionId)}
+            onClose={() => setCommandPaletteOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   );
