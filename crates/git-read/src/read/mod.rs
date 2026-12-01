@@ -62,6 +62,8 @@ pub struct GitReadModule {
     /// 引用快照缓存（代际 → HEAD/refs/徽章）：同一代际内所有读取共享一次解析，
     /// upstream ahead/behind 的逐分支 merge-base 只算一次。
     pub(crate) refs_cache: Mutex<Option<(u64, Arc<RefsSnapshot>)>>,
+    /// 图谱拓扑索引缓存（代际 + view_key）：首页、翻页、搜索与文件历史同代际内零 I/O 复用。
+    pub(crate) index_cache: Mutex<Option<Arc<crate::index::GraphIndex>>>,
     pub(crate) searches: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
@@ -124,6 +126,7 @@ impl GitReadModule {
             git_version_supported,
             layout: Mutex::new(LayoutCache::default()),
             refs_cache: Mutex::new(None),
+            index_cache: Mutex::new(None),
             searches: Mutex::new(HashMap::new()),
         })
     }
@@ -256,10 +259,26 @@ impl GitReadModule {
         scope: &git_core::GraphScope,
         view_key: &str,
         generation: u64,
-    ) -> Result<crate::index::GraphIndex> {
+    ) -> Result<Arc<crate::index::GraphIndex>> {
+        {
+            let cache = self.index_cache.lock();
+            if let Some(cached) = cache.as_ref() {
+                if cached.generation == generation && cached.view_key == view_key {
+                    return Ok(Arc::clone(cached));
+                }
+            }
+        }
         let snapshot = self.refs_snapshot(repo, generation)?;
         let tips = graph::scope_tips(repo, scope, &snapshot)?;
-        index::build(repo, &tips, view_key, generation, self.cache_dir.as_deref())
+        let built = Arc::new(index::build(
+            repo,
+            &tips,
+            view_key,
+            generation,
+            self.cache_dir.as_deref(),
+        )?);
+        *self.index_cache.lock() = Some(Arc::clone(&built));
+        Ok(built)
     }
 
     fn warnings(&self, repo: &gix::Repository) -> Vec<WarningDto> {

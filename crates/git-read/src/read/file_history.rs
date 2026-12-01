@@ -4,6 +4,7 @@
 //! cursor 复用 `git-core::cursor`（内部只记录最后处理过的提交 OID）。
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use git_core::{
     decode_cursor, encode_cursor, ErrorCode, FileHistoryEntryDto, FileHistoryPageDto, FileStatus,
@@ -77,7 +78,7 @@ impl GitReadModule {
         repo: &gix::Repository,
         oid_or_scope: Option<&str>,
         generation: u64,
-    ) -> Result<(String, GraphIndex)> {
+    ) -> Result<(String, Arc<GraphIndex>)> {
         match parse_scope(oid_or_scope)? {
             FileHistoryScope::Graph(scope) => {
                 let view_key = scope.view_key();
@@ -87,19 +88,19 @@ impl GitReadModule {
             FileHistoryScope::Commit(oid) => {
                 let view_key = format!("commit:{oid}");
                 let snapshot = self.refs_snapshot(repo, generation)?;
-                // 起点恰好为当前 HEAD 时复用 HEAD 索引（共享磁盘与遍历结果）；
-                // 其他旧提交不落盘写入临时 JSON，避免 I/O 卡顿并挤占图谱缓存配额。
+                // 起点恰好为当前 HEAD 时复用 HEAD 索引（共享内存/磁盘与遍历结果）；
+                // 其他旧提交不落盘写入临时文件，避免 I/O 卡顿并挤占图谱缓存配额。
                 let index = if snapshot.head.oid.as_ref() == Some(&oid) {
                     let head_key = GraphScope::Head.view_key();
                     self.build_index(repo, &GraphScope::Head, &head_key, generation)?
                 } else {
-                    index::build(
+                    Arc::new(index::build(
                         repo,
                         std::slice::from_ref(&oid),
                         &view_key,
                         generation,
                         None,
-                    )?
+                    )?)
                 };
                 Ok((view_key, index))
             }
