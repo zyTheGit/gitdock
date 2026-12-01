@@ -17,13 +17,20 @@ permissions:
   contents: write
 
 jobs:
+  # 发布前在三平台执行同一套 npm run check，防止 Windows/macOS 专属 #[cfg(...)]
+  # 分支跳过 clippy 与单元测试直接打包。
   verify:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
         uses: ./.github/actions/install-linux-deps
 
       - uses: actions/setup-node@v4

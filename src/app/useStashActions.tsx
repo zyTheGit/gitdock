@@ -1,5 +1,8 @@
-import { useCallback, useState } from "react";
-import { StashDialog } from "../features/staging/StashDialog";
+import { Suspense, lazy, useCallback, useState } from "react";
+
+const StashDialog = lazy(() =>
+  import("../features/staging/StashDialog").then((m) => ({ default: m.StashDialog })),
+);
 
 interface UseStashActionsParams {
   writeDisabled: boolean;
@@ -19,11 +22,13 @@ export function useStashActions({ writeDisabled, onMutated }: UseStashActionsPar
   const closeStash = useCallback(() => setOpen(false), []);
 
   const dialog = open ? (
-    <StashDialog
-      writeDisabled={writeDisabled}
-      onClose={closeStash}
-      onMutated={onMutated}
-    />
+    <Suspense fallback={null}>
+      <StashDialog
+        writeDisabled={writeDisabled}
+        onClose={closeStash}
+        onMutated={onMutated}
+      />
+    </Suspense>
   ) : null;
 
   return { openStash, closeStash, dialog };

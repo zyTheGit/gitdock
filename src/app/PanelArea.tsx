@@ -1,9 +1,15 @@
+import { Suspense, lazy } from "react";
 import { BottomPanel } from "../features/panel/BottomPanel";
-import { CommandLogView } from "../features/gitlog/CommandLogView";
-import { TerminalView } from "../features/terminal/TerminalView";
 import type { ShellProfile } from "../features/terminal/ShellProfileSelect";
 import type { useBottomPanel } from "./useBottomPanel";
 import type { RepoId, SettingsDto } from "../shared/types";
+
+const CommandLogView = lazy(() =>
+  import("../features/gitlog/CommandLogView").then((m) => ({ default: m.CommandLogView })),
+);
+const TerminalView = lazy(() =>
+  import("../features/terminal/TerminalView").then((m) => ({ default: m.TerminalView })),
+);
 
 /** 已挂载终端面板的标签：repoPath 在挂载时固定，切换标签不重建。 */
 export interface TerminalSlot {
@@ -69,16 +75,18 @@ export function PanelArea({
             const visible = terminalActive && slot.repoId === activeRepoId;
             return (
               <div key={slot.repoId} className="terminal-slot" hidden={!visible}>
-                <TerminalView
-                  repoPath={slot.repoPath}
-                  visible={visible}
-                  lazygitConfig={lazygitConfig}
-                  shellProfile={shellProfile}
-                  onShellProfileSaved={onShellProfileSaved}
-                  onOpenSettings={onOpenSettings}
-                  onRunningChange={(running) => onTerminalRunningChange(slot.repoId, running)}
-                  onRepoChanged={() => onTerminalRepoChanged(slot.repoId)}
-                />
+                <Suspense fallback={null}>
+                  <TerminalView
+                    repoPath={slot.repoPath}
+                    visible={visible}
+                    lazygitConfig={lazygitConfig}
+                    shellProfile={shellProfile}
+                    onShellProfileSaved={onShellProfileSaved}
+                    onOpenSettings={onOpenSettings}
+                    onRunningChange={(running) => onTerminalRunningChange(slot.repoId, running)}
+                    onRepoChanged={() => onTerminalRepoChanged(slot.repoId)}
+                  />
+                </Suspense>
               </div>
             );
           })}
@@ -86,7 +94,9 @@ export function PanelArea({
       }
       logView={
         panel.logMounted ? (
-          <CommandLogView active={panel.panelOpen && panel.activeTab === "log"} />
+          <Suspense fallback={null}>
+            <CommandLogView active={panel.panelOpen && panel.activeTab === "log"} />
+          </Suspense>
         ) : null
       }
     />

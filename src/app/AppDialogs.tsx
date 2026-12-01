@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { AppMenus } from "./AppMenus";
 import type {
   BranchMenuState,
@@ -18,13 +18,8 @@ import {
 import type { useWriteFlow } from "./useWriteFlow";
 import { OperationNotice } from "./OperationNoticeView";
 import type { OperationNotice as OperationNoticeModel, OperationNoticeAction } from "./operationNotice";
-import { BranchCompareDialog } from "../features/compare/BranchCompareDialog";
-import { SearchView } from "../features/search/SearchView";
 import type { SearchLoader } from "../features/search/useSearch";
-import { SettingsDialog } from "../features/settings/SettingsDialog";
-import { UpdateDialog } from "../features/settings/UpdateDialog";
 import { BranchDescriptionDialog } from "../features/write/BranchDescriptionDialog";
-import { ConfirmWriteDialog } from "../features/write/ConfirmWriteDialog";
 import { TagDescriptionDialog } from "../features/write/TagDescriptionDialog";
 import { toLanguagePreference } from "../i18n";
 import type { useAppLanguage } from "../i18n/useAppLanguage";
@@ -36,6 +31,26 @@ import type {
   SettingsDto,
   UpdateCheckState,
 } from "../shared/types";
+
+const BranchCompareDialog = lazy(() =>
+  import("../features/compare/BranchCompareDialog").then((m) => ({
+    default: m.BranchCompareDialog,
+  })),
+);
+const SearchView = lazy(() =>
+  import("../features/search/SearchView").then((m) => ({ default: m.SearchView })),
+);
+const SettingsDialog = lazy(() =>
+  import("../features/settings/SettingsDialog").then((m) => ({ default: m.SettingsDialog })),
+);
+const UpdateDialog = lazy(() =>
+  import("../features/settings/UpdateDialog").then((m) => ({ default: m.UpdateDialog })),
+);
+const ConfirmWriteDialog = lazy(() =>
+  import("../features/write/ConfirmWriteDialog").then((m) => ({
+    default: m.ConfirmWriteDialog,
+  })),
+);
 
 interface AppDialogsProps {
   repo: RepoStateDto | null;
@@ -146,13 +161,15 @@ export function AppDialogs({
   return (
     <>
       {searchOpen && repo && (
-        <SearchView
-          repo={repo}
-          search={search}
-          commits={searchCommits}
-          onLocateCommit={onLocateCommit}
-          onClose={onCloseSearch}
-        />
+        <Suspense fallback={null}>
+          <SearchView
+            repo={repo}
+            search={search}
+            commits={searchCommits}
+            onLocateCommit={onLocateCommit}
+            onClose={onCloseSearch}
+          />
+        </Suspense>
       )}
 
       <AppMenus
@@ -185,25 +202,27 @@ export function AppDialogs({
       )}
 
       {write.prompt && (
-        <ConfirmWriteDialog
-          kind={write.prompt.kind}
-          commit={write.prompt.commit}
-          commits={write.prompt.commits}
-          skippedMergeCount={write.prompt.skippedMergeCount}
-          branch={write.prompt.branch}
-          interruption={write.prompt.interruption}
-          gate={write.prompt.gate}
-          gateError={write.prompt.gateError}
-          validating={write.validating}
-          mainline={write.mainline}
-          onMainlineChange={write.changeMainline}
-          onUpdateBatchCommits={(commits) => void write.updateBatchCommits(commits)}
-          busy={write.busy}
-          stashing={write.stashing}
-          onStashAndRetry={() => void write.stashAndRetry()}
-          onCancel={write.cancel}
-          onConfirm={() => void write.run()}
-        />
+        <Suspense fallback={null}>
+          <ConfirmWriteDialog
+            kind={write.prompt.kind}
+            commit={write.prompt.commit}
+            commits={write.prompt.commits}
+            skippedMergeCount={write.prompt.skippedMergeCount}
+            branch={write.prompt.branch}
+            interruption={write.prompt.interruption}
+            gate={write.prompt.gate}
+            gateError={write.prompt.gateError}
+            validating={write.validating}
+            mainline={write.mainline}
+            onMainlineChange={write.changeMainline}
+            onUpdateBatchCommits={(commits) => void write.updateBatchCommits(commits)}
+            busy={write.busy}
+            stashing={write.stashing}
+            onStashAndRetry={() => void write.stashAndRetry()}
+            onCancel={write.cancel}
+            onConfirm={() => void write.run()}
+          />
+        </Suspense>
       )}
       {refDialogs}
       {stashDialog}
@@ -213,46 +232,52 @@ export function AppDialogs({
         <div className="toast" role="status">{toast}</div>
       ) : null}
       {branchCompareOpen && repo && refs.length >= 2 && (
-        <BranchCompareDialog
-          refs={refs}
-          headBranch={headBranch}
-          initialBase={initialBase}
-          initialCompare={initialCompare}
-          onCancel={onCloseBranchCompare}
-          onConfirm={onConfirmBranchCompare}
-        />
+        <Suspense fallback={null}>
+          <BranchCompareDialog
+            refs={refs}
+            headBranch={headBranch}
+            initialBase={initialBase}
+            initialCompare={initialCompare}
+            onCancel={onCloseBranchCompare}
+            onConfirm={onConfirmBranchCompare}
+          />
+        </Suspense>
       )}
 
       {updateDialogOpen && updateCheck.result && (
-        <UpdateDialog
-          update={updateCheck.result}
-          onOpenDownloadPage={openReleasePage}
-          onSkipVersion={skipAvailableUpdate}
-          onClose={onCloseUpdateDialog}
-        />
+        <Suspense fallback={null}>
+          <UpdateDialog
+            update={updateCheck.result}
+            onOpenDownloadPage={openReleasePage}
+            onSkipVersion={skipAvailableUpdate}
+            onClose={onCloseUpdateDialog}
+          />
+        </Suspense>
       )}
 
       {settingsEntry.open && settings && (
-        <SettingsDialog
-          settings={settings}
-          initialSection={settingsEntry.section}
-          language={toLanguagePreference(settings.language)}
-          onLanguageChange={language.changeLanguage}
-          info={info}
-          fontScale={zoom.fontScale}
-          updateCheck={updateCheck}
-          updateOffer={pendingUpdate(updateCheck)}
-          onCheckUpdate={() => runUpdateCheck({ manual: true })}
-          onOpenDownloadPage={openReleasePage}
-          onSkipUpdate={skipAvailableUpdate}
-          onClearSkippedUpdate={clearSkippedUpdate}
-          onZoomIn={zoom.zoomIn}
-          onZoomOut={zoom.zoomOut}
-          onResetZoom={zoom.resetZoom}
-          onClose={settingsEntry.closeSettings}
-          onSaved={onSettingsSaved}
-          onError={onSettingsError}
-        />
+        <Suspense fallback={null}>
+          <SettingsDialog
+            settings={settings}
+            initialSection={settingsEntry.section}
+            language={toLanguagePreference(settings.language)}
+            onLanguageChange={language.changeLanguage}
+            info={info}
+            fontScale={zoom.fontScale}
+            updateCheck={updateCheck}
+            updateOffer={pendingUpdate(updateCheck)}
+            onCheckUpdate={() => runUpdateCheck({ manual: true })}
+            onOpenDownloadPage={openReleasePage}
+            onSkipUpdate={skipAvailableUpdate}
+            onClearSkippedUpdate={clearSkippedUpdate}
+            onZoomIn={zoom.zoomIn}
+            onZoomOut={zoom.zoomOut}
+            onResetZoom={zoom.resetZoom}
+            onClose={settingsEntry.closeSettings}
+            onSaved={onSettingsSaved}
+            onError={onSettingsError}
+          />
+        </Suspense>
       )}
     </>
   );

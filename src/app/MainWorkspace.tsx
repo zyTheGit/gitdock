@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { Suspense, lazy, type MouseEvent } from "react";
 import { Banners } from "./Banners";
 import type { ViewMode } from "./useGlobalEsc";
 import type { useBottomPanel } from "./useBottomPanel";
@@ -14,14 +14,9 @@ import type { ScrollRestore } from "./useRepoTabState";
 import { WelcomePane } from "./WelcomePane";
 import { commitSlot, type CompareLoader, type useCompareSlots } from "../features/compare/useCompare";
 import { CompareBar } from "../features/compare/CompareBar";
-import { CompareView } from "../features/compare/CompareView";
-import { CommitDetailPane } from "../features/detail/CommitDetailPane";
 import { GraphPane } from "../features/graph/GraphPane";
 import { commitMenuWithBatch } from "../features/graph/menus";
 import { FileHistoryDialog } from "../features/history/FileHistoryDialog";
-import { ReflogDialog } from "../features/graph/ReflogDialog";
-import { ResetDialog } from "../features/write/ResetDialog";
-import { StagingView } from "../features/staging/StagingView";
 import type {
   StagingActionBridgeRef,
   StagingActionSelection,
@@ -36,6 +31,22 @@ import type {
   GraphScope,
   RepoStateDto,
 } from "../shared/types";
+
+const CompareView = lazy(() =>
+  import("../features/compare/CompareView").then((m) => ({ default: m.CompareView })),
+);
+const CommitDetailPane = lazy(() =>
+  import("../features/detail/CommitDetailPane").then((m) => ({ default: m.CommitDetailPane })),
+);
+const ReflogDialog = lazy(() =>
+  import("../features/graph/ReflogDialog").then((m) => ({ default: m.ReflogDialog })),
+);
+const ResetDialog = lazy(() =>
+  import("../features/write/ResetDialog").then((m) => ({ default: m.ResetDialog })),
+);
+const StagingView = lazy(() =>
+  import("../features/staging/StagingView").then((m) => ({ default: m.StagingView })),
+);
 
 type Setters = {
   setMode: (mode: ViewMode) => void;
@@ -180,63 +191,67 @@ export function MainWorkspace({
 
       {repo ? (
         mode === "compare" && slots.base && slots.compare ? (
-          <CompareView
-            repoGeneration={repo.generation}
-            base={slots.base}
-            compare={slots.compare}
-            loader={compare}
-            pathFilter={pathFilter}
-            onPathFilterChange={setPathFilter}
-            twoDot={twoDot}
-            onTwoDotChange={setTwoDot}
-            tools={tools}
-            defaultTool={defaultTool}
-            writeDisabled={write.disabled}
-            onCherryPick={write.menuWriteActions.onCherryPick}
-            onRevert={write.menuWriteActions.onRevert}
-            onBatchCherryPick={write.menuWriteActions.onBatchCherryPick}
-            onBatchRevert={write.menuWriteActions.onBatchRevert}
-            commitMenu={(commit, selection) =>
-              commitMenuWithBatch(
-                commit,
-                {
-                  ...commitMenus.commitActions,
-                  onBatchCherryPick: write.menuWriteActions.onBatchCherryPick,
-                  onBatchRevert: write.menuWriteActions.onBatchRevert,
-                },
-                selection,
-              )
-            }
-            onLocateCommit={jumpToCommit}
-            onSwap={slots.swap}
-            onExternalDiff={(toolIndex, path) => {
-              if (slots.base && slots.compare) {
-                void launchExternal(toolIndex, slots.base.oid, slots.compare.oid, path, !twoDot);
+          <Suspense fallback={null}>
+            <CompareView
+              repoGeneration={repo.generation}
+              base={slots.base}
+              compare={slots.compare}
+              loader={compare}
+              pathFilter={pathFilter}
+              onPathFilterChange={setPathFilter}
+              twoDot={twoDot}
+              onTwoDotChange={setTwoDot}
+              tools={tools}
+              defaultTool={defaultTool}
+              writeDisabled={write.disabled}
+              onCherryPick={write.menuWriteActions.onCherryPick}
+              onRevert={write.menuWriteActions.onRevert}
+              onBatchCherryPick={write.menuWriteActions.onBatchCherryPick}
+              onBatchRevert={write.menuWriteActions.onBatchRevert}
+              commitMenu={(commit, selection) =>
+                commitMenuWithBatch(
+                  commit,
+                  {
+                    ...commitMenus.commitActions,
+                    onBatchCherryPick: write.menuWriteActions.onBatchCherryPick,
+                    onBatchRevert: write.menuWriteActions.onBatchRevert,
+                  },
+                  selection,
+                )
               }
-            }}
-            onExternalCommitFileDiff={(toolIndex, left, right, path) => {
-              void launchExternal(toolIndex, left, right, path, false);
-            }}
-            onDirectoryDiff={launchDirectoryDiff}
-            onBack={() => setMode("graph")}
-          />
+              onLocateCommit={jumpToCommit}
+              onSwap={slots.swap}
+              onExternalDiff={(toolIndex, path) => {
+                if (slots.base && slots.compare) {
+                  void launchExternal(toolIndex, slots.base.oid, slots.compare.oid, path, !twoDot);
+                }
+              }}
+              onExternalCommitFileDiff={(toolIndex, left, right, path) => {
+                void launchExternal(toolIndex, left, right, path, false);
+              }}
+              onDirectoryDiff={launchDirectoryDiff}
+              onBack={() => setMode("graph")}
+            />
+          </Suspense>
         ) : mode === "staging" ? (
-          <StagingView
-            repo={repo}
-            changeTick={changeTick}
-            writeDisabled={write.disabled}
-            conflictWriteDisabled={write.interruptionDisabled}
-            onInterruptionAction={(action, interruption) =>
-              void write.startInterruption(action, interruption)
-            }
-            onBusyChange={setStagingBusy}
-            onMutated={stagingMutated}
-            onOpenStash={stash.openStash}
-            onOpenTerminal={panel.openTerminal}
-            onExit={() => setMode("graph")}
-            actionHandlersRef={stagingActionHandlersRef}
-            onSelectionChange={onStagingSelectionChange}
-          />
+          <Suspense fallback={null}>
+            <StagingView
+              repo={repo}
+              changeTick={changeTick}
+              writeDisabled={write.disabled}
+              conflictWriteDisabled={write.interruptionDisabled}
+              onInterruptionAction={(action, interruption) =>
+                void write.startInterruption(action, interruption)
+              }
+              onBusyChange={setStagingBusy}
+              onMutated={stagingMutated}
+              onOpenStash={stash.openStash}
+              onOpenTerminal={panel.openTerminal}
+              onExit={() => setMode("graph")}
+              actionHandlersRef={stagingActionHandlersRef}
+              onSelectionChange={onStagingSelectionChange}
+            />
+          </Suspense>
         ) : (
           <>
             <CompareBar
@@ -298,22 +313,24 @@ export function MainWorkspace({
                     invert
                     onChange={panes.setDetailWidth}
                   />
-                  <CommitDetailPane
-                    repo={repo}
-                    oid={selectedOid}
-                    tools={tools}
-                    width={panes.detailWidth}
-                    onClose={() => setSelectedOid(null)}
-                    onBranchJump={(branch) => {
-                      setScope({ kind: "branch", value: branch });
-                      setSelectedOid(null);
-                      setFocusTarget(null);
-                    }}
-                    onSelectCommit={jumpToCommit}
-                    onExternalDiff={(toolIndex, path, left) =>
-                      void launchExternal(toolIndex, left, selectedOid, path, false)
-                    }
-                  />
+                  <Suspense fallback={<aside className="detail-pane" style={{ width: panes.detailWidth }} />}>
+                    <CommitDetailPane
+                      repo={repo}
+                      oid={selectedOid}
+                      tools={tools}
+                      width={panes.detailWidth}
+                      onClose={() => setSelectedOid(null)}
+                      onBranchJump={(branch) => {
+                        setScope({ kind: "branch", value: branch });
+                        setSelectedOid(null);
+                        setFocusTarget(null);
+                      }}
+                      onSelectCommit={jumpToCommit}
+                      onExternalDiff={(toolIndex, path, left) =>
+                        void launchExternal(toolIndex, left, selectedOid, path, false)
+                      }
+                    />
+                  </Suspense>
                 </>
               )}
             </div>
@@ -341,33 +358,37 @@ export function MainWorkspace({
 
       {/* 重置确认框（ADR-0029）：目标由右键菜单经 useWriteFlow 传入，模式在框内选择。 */}
       {repo && write.resetTarget && (
-        <ResetDialog
-          commit={write.resetTarget}
-          onCancel={write.closeReset}
-          onMutated={stagingMutated}
-        />
+        <Suspense fallback={null}>
+          <ResetDialog
+            commit={write.resetTarget}
+            onCancel={write.closeReset}
+            onMutated={stagingMutated}
+          />
+        </Suspense>
       )}
 
       {/* Reflog 恢复视图（ADR-0029）：只读列表，行内动作只派发既有写流程。 */}
       {repo && reflogOpen && (
-        <ReflogDialog
-          generation={repo.generation}
-          writeDisabled={reflogWriteDisabled}
-          onClose={() => setReflogOpen(false)}
-          onLocate={(oid) => {
-            setReflogOpen(false);
-            jumpToCommit(oid);
-          }}
-          onCreateBranch={(commit) => {
-            setReflogOpen(false);
-            onCreateBranch(commit);
-          }}
-          onCherryPick={(commit) => {
-            setReflogOpen(false);
-            write.menuWriteActions.onCherryPick(commit);
-          }}
-          onToast={setToast}
-        />
+        <Suspense fallback={null}>
+          <ReflogDialog
+            generation={repo.generation}
+            writeDisabled={reflogWriteDisabled}
+            onClose={() => setReflogOpen(false)}
+            onLocate={(oid) => {
+              setReflogOpen(false);
+              jumpToCommit(oid);
+            }}
+            onCreateBranch={(commit) => {
+              setReflogOpen(false);
+              onCreateBranch(commit);
+            }}
+            onCherryPick={(commit) => {
+              setReflogOpen(false);
+              write.menuWriteActions.onCherryPick(commit);
+            }}
+            onToast={setToast}
+          />
+        </Suspense>
       )}
     </main>
   );

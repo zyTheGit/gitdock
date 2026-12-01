@@ -1,15 +1,20 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { useI18n } from "../../i18n";
 import { Modal } from "../../shared/Modal";
 import { useEscClose } from "../../shared/useEscClose";
-import { FileBlameView } from "./FileBlameView";
-import { FileHistoryView } from "./FileHistoryView";
 import {
   closeFileHistory,
   useFileHistoryTarget,
   type FileHistoryTab,
   type FileHistoryTarget,
 } from "./fileHistoryTarget";
+
+const FileBlameView = lazy(() =>
+  import("./FileBlameView").then((m) => ({ default: m.FileBlameView })),
+);
+const FileHistoryView = lazy(() =>
+  import("./FileHistoryView").then((m) => ({ default: m.FileHistoryView })),
+);
 
 interface FileHistoryDialogProps {
   /** 仓库 generation：用于丢弃刷新前发出的过期响应。 */
@@ -117,25 +122,27 @@ function FileHistoryPanel({
       </div>
 
       <div className="history-body">
-        {tab === "history" ? (
-          <FileHistoryView
-            key={viewKey}
-            path={target.path}
-            oid={target.oid}
-            generation={generation}
-            hasExternalTools={hasExternalTools}
-            onExternalDiff={onExternalDiff}
-            onLocate={locate}
-          />
-        ) : (
-          <FileBlameView
-            key={viewKey}
-            path={target.path}
-            oid={target.oid}
-            generation={generation}
-            onLocate={locate}
-          />
-        )}
+        <Suspense fallback={null}>
+          {tab === "history" ? (
+            <FileHistoryView
+              key={viewKey}
+              path={target.path}
+              oid={target.oid}
+              generation={generation}
+              hasExternalTools={hasExternalTools}
+              onExternalDiff={onExternalDiff}
+              onLocate={locate}
+            />
+          ) : (
+            <FileBlameView
+              key={viewKey}
+              path={target.path}
+              oid={target.oid}
+              generation={generation}
+              onLocate={locate}
+            />
+          )}
+        </Suspense>
       </div>
 
       <footer className="history-foot">
