@@ -363,6 +363,7 @@ export function GraphList({
               batchActive={selectedOids.length > 0}
               batchMode={batchMode}
               located={focusedOid === oid}
+              scope={view.scope}
             />
           );
         })}

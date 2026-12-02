@@ -109,12 +109,16 @@ impl GitReadModule {
                     let index = self.build_index(repo, &GraphScope::Head, &head_key, generation)?;
                     return Ok((view_key, index));
                 }
-                // 优先从当前同代际主图谱索引纯内存派生子图（< 1ms），避免再次全仓 rev_walk + 排序。
+                // 优先从当前同代际完整主图谱索引纯内存派生子图（< 1ms），避免再次全仓 rev_walk + 排序；
+                // 跳过仅主线索引（`:first_parent`），避免丢失被合并支线里的文件历史。
                 let derived = {
                     let guard = self.index_cache.lock();
                     guard
                         .as_ref()
-                        .filter(|cached| cached.generation == generation)
+                        .filter(|cached| {
+                            cached.generation == generation
+                                && !cached.view_key.ends_with(":first_parent")
+                        })
                         .and_then(|cached| cached.derive_commit_subgraph(&oid, &view_key))
                         .map(Arc::new)
                 };

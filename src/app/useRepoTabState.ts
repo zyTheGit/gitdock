@@ -6,6 +6,7 @@ import type { ViewMode } from "./useGlobalEsc";
 /** 单个标签的 UI 视图态（ADR-0032）：只存内存，不持久化。 */
 export interface TabViewSnapshot {
   scope: GraphScope;
+  firstParent: boolean;
   selectedOid: string | null;
   mode: ViewMode;
   pathFilter: string;
@@ -23,6 +24,8 @@ export interface ScrollRestore {
 export interface RepoTabViewState {
   scope: GraphScope;
   setScope: (scope: GraphScope) => void;
+  firstParent: boolean;
+  setFirstParent: (value: boolean) => void;
   selectedOid: string | null;
   setSelectedOid: (oid: string | null) => void;
   mode: ViewMode;
@@ -48,6 +51,7 @@ export interface RepoTabViewState {
 
 const DEFAULT_SNAPSHOT: TabViewSnapshot = {
   scope: { kind: "head" },
+  firstParent: false,
   selectedOid: null,
   mode: "graph",
   pathFilter: "",
@@ -62,6 +66,7 @@ const DEFAULT_SNAPSHOT: TabViewSnapshot = {
  */
 export function useRepoTabState(): RepoTabViewState {
   const [scope, setScope] = useState<GraphScope>(DEFAULT_SNAPSHOT.scope);
+  const [firstParent, setFirstParent] = useState(false);
   const [selectedOid, setSelectedOid] = useState<string | null>(null);
   const [mode, setMode] = useState<ViewMode>(DEFAULT_SNAPSHOT.mode);
   const [pathFilter, setPathFilter] = useState("");
@@ -72,11 +77,12 @@ export function useRepoTabState(): RepoTabViewState {
   const activeRef = useRef<RepoId | null>(null);
   const scrollRef = useRef(0);
   const savedRef = useRef(new Map<RepoId, TabViewSnapshot>());
-  const latestRef = useRef({ scope, selectedOid, mode, pathFilter, twoDot });
-  latestRef.current = { scope, selectedOid, mode, pathFilter, twoDot };
+  const latestRef = useRef({ scope, firstParent, selectedOid, mode, pathFilter, twoDot });
+  latestRef.current = { scope, firstParent, selectedOid, mode, pathFilter, twoDot };
 
   const apply = useCallback((next: TabViewSnapshot) => {
     setScope(next.scope);
+    setFirstParent(next.firstParent);
     setSelectedOid(next.selectedOid);
     setMode(next.mode);
     setPathFilter(next.pathFilter);
@@ -136,6 +142,8 @@ export function useRepoTabState(): RepoTabViewState {
   return {
     scope,
     setScope,
+    firstParent,
+    setFirstParent,
     selectedOid,
     setSelectedOid,
     mode,

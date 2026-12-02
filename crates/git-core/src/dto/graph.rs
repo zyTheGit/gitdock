@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use crate::oid::Oid;
 use serde::{Deserialize, Serialize};
 
@@ -10,10 +12,14 @@ use super::repo::{RefKind, WarningDto};
 pub enum GraphScope {
     /// 当前 HEAD 可达提交。
     Head,
+    /// 全部本地分支（`refs/heads/*`），过滤远程跟踪分支与标签。
+    LocalBranches,
     /// 全部 refs（`--all` 语义）。
     All,
     /// 指定分支/tag 可达提交。
     Branch(String),
+    /// 多个指定分支/tag 的并集可达提交。
+    Branches(Vec<String>),
 }
 
 impl GraphScope {
@@ -21,8 +27,23 @@ impl GraphScope {
     pub fn view_key(&self) -> String {
         match self {
             Self::Head => "head".to_owned(),
+            Self::LocalBranches => "local_branches".to_owned(),
             Self::All => "all".to_owned(),
             Self::Branch(name) => format!("branch:{name}"),
+            Self::Branches(names) => {
+                let unique: BTreeSet<&str> = names
+                    .iter()
+                    .map(|name| name.as_str())
+                    .filter(|name| !name.is_empty())
+                    .collect();
+                if unique.len() == 1 {
+                    let only = unique.into_iter().next().unwrap_or_default();
+                    format!("branch:{only}")
+                } else {
+                    let joined: Vec<&str> = unique.into_iter().collect();
+                    format!("branches:{}", joined.join("\n"))
+                }
+            }
         }
     }
 }
@@ -98,4 +119,44 @@ pub struct RowLayoutDto {
     /// 本行之后各 lane 期待的 OID。
     pub after_lanes: Vec<Option<Oid>>,
     pub lane_count: usize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::GraphScope;
+
+    #[test]
+    fn graph_scope_view_key_and_serde_roundtrip() {
+        assert_eq!(GraphScope::Head.view_key(), "head");
+        assert_eq!(GraphScope::LocalBranches.view_key(), "local_branches");
+        assert_eq!(GraphScope::All.view_key(), "all");
+        assert_eq!(
+            GraphScope::Branch("main".to_owned()).view_key(),
+            "branch:main"
+        );
+        assert_eq!(
+            GraphScope::Branches(vec!["main".to_owned(), "main".to_owned()]).view_key(),
+            "branch:main"
+        );
+        assert_eq!(
+            GraphScope::Branches(vec!["origin/dev".to_owned(), "main".to_owned()]).view_key(),
+            GraphScope::Branches(vec![
+                "main".to_owned(),
+                "".to_owned(),
+                "origin/dev".to_owned(),
+                "main".to_owned(),
+            ])
+            .view_key()
+        );
+
+        let local_json = serde_json::to_string(&GraphScope::LocalBranches).expect("序列化");
+        assert_eq!(local_json, r#"{"kind":"local_branches"}"#);
+        let decoded_local: GraphScope = serde_json::from_str(&local_json).expect("反序列化");
+        assert_eq!(decoded_local, GraphScope::LocalBranches);
+
+        let multi = GraphScope::Branches(vec!["main".to_owned(), "origin/test".to_owned()]);
+        let multi_json = serde_json::to_string(&multi).expect("序列化");
+        let decoded_multi: GraphScope = serde_json::from_str(&multi_json).expect("反序列化");
+        assert_eq!(decoded_multi, multi);
+    }
 }

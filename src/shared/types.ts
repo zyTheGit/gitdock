@@ -79,8 +79,10 @@ export interface RepoStateDto {
 
 export type GraphScope =
   | { kind: "head" }
+  | { kind: "local_branches" }
   | { kind: "all" }
-  | { kind: "branch"; value: string };
+  | { kind: "branch"; value: string }
+  | { kind: "branches"; value: string[] };
 
 export interface RefBadgeDto {
   name: string;

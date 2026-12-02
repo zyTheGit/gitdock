@@ -1,7 +1,8 @@
 import { memo } from "react";
 import { useI18n } from "../../i18n";
 import { formatDate } from "../../shared/format";
-import type { CommitSummaryDto, RefBadgeDto, RowLayoutDto } from "../../shared/types";
+import { visibleRowBadges } from "../../shared/graphScope";
+import type { CommitSummaryDto, GraphScope, RefBadgeDto, RowLayoutDto } from "../../shared/types";
 import { GraphCell } from "./GraphCell";
 
 function badgeClass(badge: RefBadgeDto): string {
@@ -27,6 +28,7 @@ export interface GraphRowProps {
   /** 用户显式开启了多选模式；未选中行也常驻显示点选勾选框。 */
   batchMode: boolean;
   located: boolean;
+  scope?: GraphScope | null;
 }
 
 /**
@@ -46,8 +48,10 @@ export const GraphRow = memo(function GraphRow({
   batchActive,
   batchMode,
   located,
+  scope = null,
 }: GraphRowProps) {
   const { t } = useI18n();
+  const badges = commit ? visibleRowBadges(commit.refs, scope) : [];
   const classes = ["graph-row"];
   if (selectionIndex >= 0) {
     classes.push("selected", "batch-selected");
@@ -89,7 +93,7 @@ export const GraphRow = memo(function GraphRow({
       <GraphCell layout={layout} laneCount={laneCount} height={height} />
       <div className="graph-row-summary">
         <span className="commit-summary">{commit?.summary || t("graph.noSummary")}</span>
-        {commit?.refs.map((badge) => (
+        {badges.map((badge) => (
           <span className="ref-group" key={`${badge.kind}:${badge.name}`}>
             <span className={badgeClass(badge)}>
               {badge.is_head ? "HEAD → " : ""}

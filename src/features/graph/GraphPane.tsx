@@ -16,7 +16,10 @@ import type { GraphLoader } from "./useGraph";
 interface GraphPaneProps {
   repo: RepoStateDto;
   scope: GraphScope;
+  firstParent: boolean;
+  compareRefs?: [string, string] | null;
   onScopeChange: (scope: GraphScope) => void;
+  onFirstParentChange: (value: boolean) => void;
   graph: GraphLoader;
   selectedOid: string | null;
   focusedOid?: string | null;
@@ -47,7 +50,10 @@ interface GraphPaneProps {
 export function GraphPane({
   repo,
   scope,
+  firstParent,
+  compareRefs = null,
   onScopeChange,
+  onFirstParentChange,
   graph,
   selectedOid,
   focusedOid,
@@ -127,6 +133,13 @@ export function GraphPane({
             {t("graph.scopeHead")}
           </button>
           <button
+            className={scope.kind === "local_branches" ? "active" : ""}
+            title={t("graph.scopeLocalBranchesTitle")}
+            onClick={() => onScopeChange({ kind: "local_branches" })}
+          >
+            {t("graph.scopeLocalBranches")}
+          </button>
+          <button
             className={scope.kind === "all" ? "active" : ""}
             onClick={() => onScopeChange({ kind: "all" })}
           >
@@ -136,11 +149,24 @@ export function GraphPane({
 
         <BranchFilterPicker
           scope={scope}
+          compareRefs={compareRefs}
           localBranches={localBranches}
           remoteBranches={remoteBranches}
           tags={tags}
           onScopeChange={onScopeChange}
         />
+
+        <button
+          type="button"
+          className={
+            firstParent ? "graph-first-parent-toggle active" : "graph-first-parent-toggle"
+          }
+          aria-pressed={firstParent}
+          title={t("graph.firstParentToggleTitle")}
+          onClick={() => onFirstParentChange(!firstParent)}
+        >
+          {t("graph.firstParentToggle")}
+        </button>
 
         <span className="graph-count muted">
           {view.hasMore

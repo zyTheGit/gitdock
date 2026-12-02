@@ -1,6 +1,8 @@
+use std::collections::HashSet;
+
 use git_core::{
-    decode_cursor, encode_cursor, ErrorCode, GraphPageDto, GraphScope, Oid, ResolvedEdgeDto,
-    Result, RowLayoutDto, UserVisibleError, WarningDto,
+    decode_cursor, encode_cursor, ErrorCode, GraphPageDto, GraphScope, Oid, RefKind,
+    ResolvedEdgeDto, Result, RowLayoutDto, UserVisibleError, WarningDto,
 };
 use graph_layout::LayoutCommit;
 
@@ -13,6 +15,15 @@ fn stale_cursor() -> UserVisibleError {
         .with_key("errors.graphCursorStale")
 }
 
+fn effective_view_key(scope: &GraphScope, first_parent: bool) -> String {
+    let base = scope.view_key();
+    if first_parent {
+        format!("{base}:first_parent")
+    } else {
+        base
+    }
+}
+
 impl GitReadModule {
     /// 读取一页图谱。`cursor` 为空表示从当前视图第一条开始。
     pub fn read_graph_page(
@@ -21,11 +32,26 @@ impl GitReadModule {
         cursor: Option<&str>,
         limit: usize,
     ) -> Result<GraphPageDto> {
+        self.read_graph_page_with_options(scope, cursor, limit, false)
+    }
+
+    /// 读取一页图谱，支持切换为「仅沿第一父链（主线）」模式。
+    pub fn read_graph_page_with_options(
+        &self,
+        scope: &GraphScope,
+        cursor: Option<&str>,
+        limit: usize,
+        first_parent: bool,
+    ) -> Result<GraphPageDto> {
         let limit = limit.clamp(1, MAX_PAGE_LIMIT);
-        let repo = self.repo()?;
+        let mut repo = self.repo()?;
+        if first_parent {
+            repo.object_cache_size_if_unset(32 * 1024 * 1024);
+        }
         let generation = self.fingerprint(&repo)?;
-        let view_key = scope.view_key();
-        let index = self.build_index(&repo, scope, &view_key, generation)?;
+        let view_key = effective_view_key(scope, first_parent);
+        let index =
+            self.build_index_with_mode(&repo, scope, &view_key, generation, first_parent)?;
         let start = match cursor {
             Some(token) => {
                 let data = decode_cursor(token)?;
@@ -51,7 +77,9 @@ impl GitReadModule {
             }
             None => 0,
         };
-        self.render_page(&repo, &index, scope, generation, start, limit, cursor)
+        self.render_page(
+            &repo, &index, scope, &view_key, generation, start, limit, cursor,
+        )
     }
 
     /// 定位到指定提交所在的页；用于搜索结果与外部定位。
@@ -61,18 +89,35 @@ impl GitReadModule {
         oid: &Oid,
         limit: usize,
     ) -> Result<GraphPageDto> {
+        self.read_graph_page_around_with_options(scope, oid, limit, false)
+    }
+
+    /// 定位到指定提交所在的页（支持仅主线模式）。
+    pub fn read_graph_page_around_with_options(
+        &self,
+        scope: &GraphScope,
+        oid: &Oid,
+        limit: usize,
+        first_parent: bool,
+    ) -> Result<GraphPageDto> {
         let limit = limit.clamp(1, MAX_PAGE_LIMIT);
-        let repo = self.repo()?;
+        let mut repo = self.repo()?;
+        if first_parent {
+            repo.object_cache_size_if_unset(32 * 1024 * 1024);
+        }
         let generation = self.fingerprint(&repo)?;
-        let view_key = scope.view_key();
-        let index = self.build_index(&repo, scope, &view_key, generation)?;
+        let view_key = effective_view_key(scope, first_parent);
+        let index =
+            self.build_index_with_mode(&repo, scope, &view_key, generation, first_parent)?;
         let position = index.position(oid).ok_or_else(|| {
             UserVisibleError::new(ErrorCode::Internal, "该提交不在当前图谱视图中")
                 .with_key("errors.graphCommitNotInView")
         })?;
         let half = limit / 2;
         let start = position.saturating_sub(half);
-        self.render_page(&repo, &index, scope, generation, start, limit, None)
+        self.render_page(
+            &repo, &index, scope, &view_key, generation, start, limit, None,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -81,12 +126,12 @@ impl GitReadModule {
         repo: &gix::Repository,
         index: &GraphIndex,
         scope: &GraphScope,
+        view_key: &str,
         generation: u64,
         start: usize,
         limit: usize,
         cursor: Option<&str>,
     ) -> Result<GraphPageDto> {
-        let view_key = scope.view_key();
         let end = (start + limit).min(index.order.len());
         let mut warnings = self.warnings(repo);
         if index.order.is_empty() {
@@ -95,7 +140,7 @@ impl GitReadModule {
                 "该视图没有可显示的提交",
             ));
         }
-        let (rows, resolved) = self.ensure_layout(index, &view_key, generation, start, end);
+        let (rows, resolved) = self.ensure_layout(index, view_key, generation, start, end);
         let snapshot = self.refs_snapshot(repo, generation)?;
         let mut commits = Vec::with_capacity(end.saturating_sub(start));
         for oid in index.order_slice(start, limit) {
@@ -106,7 +151,7 @@ impl GitReadModule {
             index
                 .order
                 .get(end.saturating_sub(1))
-                .map(|last| encode_cursor(&view_key, generation, last))
+                .map(|last| encode_cursor(view_key, generation, last))
         } else {
             None
         };
@@ -115,7 +160,7 @@ impl GitReadModule {
             .and_then(|data| Oid::new(data.after).ok());
         Ok(GraphPageDto {
             generation,
-            view_key,
+            view_key: view_key.to_owned(),
             scope: scope.clone(),
             commits,
             next_cursor,
@@ -171,6 +216,28 @@ impl GitReadModule {
     }
 }
 
+fn resolve_ref_tip(repo: &gix::Repository, name: &str) -> Result<Oid> {
+    let mut candidates = Vec::with_capacity(4);
+    if name.starts_with("refs/") {
+        candidates.push(name.to_owned());
+    }
+    candidates.push(format!("refs/heads/{name}"));
+    candidates.push(format!("refs/remotes/{name}"));
+    candidates.push(format!("refs/tags/{name}"));
+    for candidate in candidates {
+        if let Ok(mut reference) = repo.find_reference(&candidate) {
+            if let Ok(id) = reference.peel_to_id() {
+                return Ok(oid_from_id(&id));
+            }
+        }
+    }
+    Err(
+        UserVisibleError::new(ErrorCode::RefNotFound, format!("找不到引用 {name}"))
+            .with_key("errors.graphRefNotFound")
+            .with_arg("name", name),
+    )
+}
+
 pub(super) fn scope_tips(
     repo: &gix::Repository,
     scope: &GraphScope,
@@ -181,28 +248,39 @@ pub(super) fn scope_tips(
             Ok(id) => Ok(vec![oid_from_id(&id)]),
             Err(_) => Ok(Vec::new()),
         },
+        GraphScope::LocalBranches => {
+            let mut seen = HashSet::new();
+            let mut tips = Vec::new();
+            for reference in &snapshot.refs {
+                if reference.kind != RefKind::LocalBranch {
+                    continue;
+                }
+                if let Some(oid) = &reference.commit_oid {
+                    if seen.insert(oid.clone()) {
+                        tips.push(oid.clone());
+                    }
+                }
+            }
+            Ok(tips)
+        }
         GraphScope::All => {
             // 徽章索引的键就是各引用 peel 后的提交且已去重，可直接作为遍历起点。
             Ok(snapshot.badges.keys().cloned().collect())
         }
-        GraphScope::Branch(name) => {
-            let candidates = [
-                format!("refs/heads/{name}"),
-                format!("refs/remotes/{name}"),
-                format!("refs/tags/{name}"),
-            ];
-            for candidate in candidates {
-                if let Ok(mut reference) = repo.find_reference(&candidate) {
-                    if let Ok(id) = reference.peel_to_id() {
-                        return Ok(vec![oid_from_id(&id)]);
-                    }
+        GraphScope::Branch(name) => Ok(vec![resolve_ref_tip(repo, name)?]),
+        GraphScope::Branches(names) => {
+            let mut seen = HashSet::new();
+            let mut tips = Vec::new();
+            for name in names {
+                if name.is_empty() {
+                    continue;
+                }
+                let oid = resolve_ref_tip(repo, name)?;
+                if seen.insert(oid.clone()) {
+                    tips.push(oid);
                 }
             }
-            Err(
-                UserVisibleError::new(ErrorCode::RefNotFound, format!("找不到引用 {name}"))
-                    .with_key("errors.graphRefNotFound")
-                    .with_arg("name", name.as_str()),
-            )
+            Ok(tips)
         }
     }
 }
