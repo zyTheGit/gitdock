@@ -13,11 +13,9 @@ interface CompareHeaderProps {
   totalDel: number;
   filteredFileCount?: number;
   filteredActive?: boolean;
-  hasExternalTools: boolean;
-  worktreeInvolved: boolean;
   onLocateCommit: (oid: string) => void;
   onSwap: () => void;
-  onDirectoryDiff: () => void;
+  onPickBranches?: () => void;
   onShowBothFiles: () => void;
   onBack: () => void;
 }
@@ -42,11 +40,9 @@ export function CompareHeader({
   totalDel,
   filteredFileCount,
   filteredActive = false,
-  hasExternalTools,
-  worktreeInvolved,
   onLocateCommit,
   onSwap,
-  onDirectoryDiff,
+  onPickBranches,
   onShowBothFiles,
   onBack,
 }: CompareHeaderProps) {
@@ -179,18 +175,13 @@ export function CompareHeader({
           >
             ⇄
           </button>
-          {hasExternalTools && (
+          {onPickBranches && (
             <button
               type="button"
-              disabled={worktreeInvolved}
-              title={
-                worktreeInvolved
-                  ? t("compare.directoryDiffWorktreeHint")
-                  : t("compare.directoryDiffHint")
-              }
-              onClick={onDirectoryDiff}
+              onClick={onPickBranches}
+              title={t("compare.changeBranchesHint")}
             >
-              {t("compare.directoryDiff")}
+              {t("compare.changeBranches")}
             </button>
           )}
           <button onClick={onBack}>{t("compare.viewGraph")}</button>

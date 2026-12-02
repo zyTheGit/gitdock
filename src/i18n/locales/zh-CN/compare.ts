@@ -81,9 +81,8 @@ const compare = {
   sideCounts: "左侧 Base 独有 {{baseOnly}} · 右侧 Compare 独有 {{compareOnly}}",
   viewGraph: "查看图谱",
   openResults: "查看对比",
-  directoryDiff: "目录对比",
-  directoryDiffHint: "把两侧提交的完整目录树导出到临时文件夹，再交给外部工具对比",
-  directoryDiffWorktreeHint: "工作区一侧不是提交，无法导出目录树；请选择两个提交后再用目录对比",
+  changeBranches: "切换分支",
+  changeBranchesHint: "重新选择 Base 与 Compare 引用",
 
   // 提交列表
   resizeHandle: "调整提交列表高度",

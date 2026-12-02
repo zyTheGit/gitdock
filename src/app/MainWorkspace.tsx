@@ -102,7 +102,6 @@ interface MainWorkspaceProps {
     path: string,
     threeDot: boolean,
   ) => void;
-  launchDirectoryDiff: (toolIndex: number) => void;
   stagingMutated: (message: string) => Promise<void>;
   stagingActionHandlersRef: StagingActionBridgeRef;
   onStagingSelectionChange: (selection: StagingActionSelection | null) => void;
@@ -112,6 +111,7 @@ interface MainWorkspaceProps {
   reflogWriteDisabled: boolean;
   /** 以指定提交为起点打开既有创建分支对话框（Reflog 恢复视图复用，ADR-0029）。 */
   onCreateBranch: (commit: CommitSummaryDto) => void;
+  onPickCompareBranches?: () => void;
   onPick: () => void;
   setters: Setters;
 }
@@ -145,7 +145,6 @@ export function MainWorkspace({
   panel,
   stash,
   launchExternal,
-  launchDirectoryDiff,
   stagingMutated,
   stagingActionHandlersRef,
   onStagingSelectionChange,
@@ -154,6 +153,7 @@ export function MainWorkspace({
   setReflogOpen,
   reflogWriteDisabled,
   onCreateBranch,
+  onPickCompareBranches,
   onPick,
   setters,
 }: MainWorkspaceProps) {
@@ -237,6 +237,7 @@ export function MainWorkspace({
               }
               onLocateCommit={jumpToCommit}
               onSwap={slots.swap}
+              onPickBranches={onPickCompareBranches}
               onExternalDiff={(toolIndex, path) => {
                 if (slots.base && slots.compare) {
                   void launchExternal(toolIndex, slots.base.oid, slots.compare.oid, path, !twoDot);
@@ -245,7 +246,6 @@ export function MainWorkspace({
               onExternalCommitFileDiff={(toolIndex, left, right, path) => {
                 void launchExternal(toolIndex, left, right, path, false);
               }}
-              onDirectoryDiff={launchDirectoryDiff}
               onBack={() => setMode("graph")}
             />
           </Suspense>
