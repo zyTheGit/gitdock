@@ -42,7 +42,8 @@ export default function App() {
   const { t } = useI18n();
   // 每标签视图态（scope / 选中 / 模式 / 过滤 / 滚动）；切标签时先快照再恢复（ADR-0032）。
   const tabState = useRepoTabState();
-  const { scope, setScope, selectedOid, setSelectedOid, mode, setMode } = tabState;
+  const { scope, setScope, firstParent, setFirstParent, selectedOid, setSelectedOid, mode, setMode } =
+    tabState;
   const { pathFilter, twoDot } = tabState;
   // 搜索定位请求：seq 递增，保证同一提交再次定位时也会重新滚动一次。
   const focusSeq = useRef(0);
@@ -70,7 +71,9 @@ export default function App() {
   activeRepoIdRef.current = tabs.activeId;
   setActiveIpcRepoId(tabs.activeId);
   const scopeRef = useRef(scope);
+  const firstParentRef = useRef(firstParent);
   scopeRef.current = scope;
+  firstParentRef.current = firstParent;
   const pendingLocateRef = useRef<{ oid: string; repoId: number } | null>(null);
 
   const resetOverlays = useCallback(() => {
@@ -99,6 +102,7 @@ export default function App() {
 
   const session = useRepositorySession({
     scope,
+    firstParent,
     activeRepoId: tabs.activeId,
     openTab: tabs.open,
     onOpened: handleOpened,
@@ -201,13 +205,14 @@ export default function App() {
           selectLocatedOid(oid, repoId);
           return;
         }
-        if (scopeRef.current.kind !== "all") {
+        if (scopeRef.current.kind !== "all" || firstParentRef.current) {
           pendingLocateRef.current = { oid, repoId };
           setScope({ kind: "all" });
+          setFirstParent(false);
         }
       });
     },
-    [closeSearch, graph.jumpTo, selectLocatedOid, setScope, tabs.activeId],
+    [closeSearch, graph.jumpTo, selectLocatedOid, setFirstParent, setScope, tabs.activeId],
   );
 
   useEffect(() => {
@@ -216,7 +221,12 @@ export default function App() {
 
   useEffect(() => {
     const pending = pendingLocateRef.current;
-    if (!pending || scope.kind !== "all" || activeRepoIdRef.current !== pending.repoId) {
+    if (
+      !pending ||
+      scope.kind !== "all" ||
+      firstParent ||
+      activeRepoIdRef.current !== pending.repoId
+    ) {
       return;
     }
     pendingLocateRef.current = null;
@@ -225,7 +235,7 @@ export default function App() {
         selectLocatedOid(pending.oid, pending.repoId);
       }
     });
-  }, [graph.jumpTo, scope.kind, selectLocatedOid, tabs.activeId]);
+  }, [firstParent, graph.jumpTo, scope.kind, selectLocatedOid, tabs.activeId]);
   const tools = settings?.external_tools ?? [];
   // 侧栏/右键菜单的只读导航：单击定位提交、过滤图谱与复制 OID，不进入写流程。
   const refNav = useRefNavigation({

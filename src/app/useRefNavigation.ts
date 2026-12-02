@@ -48,8 +48,12 @@ export function useRefNavigation({
       }
       setMode("graph");
       setFocusTarget(null);
-      if (scope.kind === "all") {
-        // 全量视图一定包含引用 tip；跳页成功后再选中并居中，失败时不留下假选中。
+      const alreadyInView =
+        scope.kind === "all" ||
+        (scope.kind === "local_branches" && ref.kind === "local_branch") ||
+        (scope.kind === "branches" && scope.value.includes(ref.short_name));
+      if (alreadyInView) {
+        // 当前视野已包含该引用；跳页成功后再选中并居中，失败时不留下假选中，也不冲掉当前过滤集合。
         void graph.jumpTo(oid).then((ok) => {
           if (ok) {
             setSelectedOid(oid);

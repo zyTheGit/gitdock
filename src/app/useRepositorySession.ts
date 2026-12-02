@@ -55,6 +55,7 @@ export interface RepositorySession {
 
 interface RepositorySessionOptions {
   scope: GraphScope;
+  firstParent: boolean;
   /** 当前活动标签 id：事件按它路由到本会话或不活动标签的脏点。 */
   activeRepoId: RepoId | null;
   /** 打开或激活标签（useRepoTabs.open）；成功后由会话落地快照。 */
@@ -69,6 +70,7 @@ interface RepositorySessionOptions {
 /** 仓库会话：打开/激活标签、监听刷新、最新状态快照；图谱随 repo + scope 重载。 */
 export function useRepositorySession({
   scope,
+  firstParent,
   activeRepoId,
   openTab,
   onOpened,
@@ -97,7 +99,7 @@ export function useRepositorySession({
   activeIdRef.current = activeRepoId;
   backgroundRef.current = onBackgroundChange;
 
-  const graph = useGraph(repo?.path ?? null, scope);
+  const graph = useGraph(repo?.path ?? null, scope, firstParent);
   // graph 每次渲染都是新对象，但 reload 只在 repoPath 变化时重建；依赖它可避免监听器反复重订阅。
   const reload = graph.reload;
 

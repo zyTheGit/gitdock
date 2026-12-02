@@ -263,6 +263,17 @@ impl GitReadModule {
         view_key: &str,
         generation: u64,
     ) -> Result<Arc<crate::index::GraphIndex>> {
+        self.build_index_with_mode(repo, scope, view_key, generation, false)
+    }
+
+    pub(crate) fn build_index_with_mode(
+        &self,
+        repo: &gix::Repository,
+        scope: &git_core::GraphScope,
+        view_key: &str,
+        generation: u64,
+        first_parent: bool,
+    ) -> Result<Arc<crate::index::GraphIndex>> {
         {
             let cache = self.index_cache.lock();
             if let Some(cached) = cache.as_ref() {
@@ -273,13 +284,12 @@ impl GitReadModule {
         }
         let snapshot = self.refs_snapshot(repo, generation)?;
         let tips = graph::scope_tips(repo, scope, &snapshot)?;
-        let built = Arc::new(index::build(
-            repo,
-            &tips,
-            view_key,
-            generation,
-            self.cache_dir.as_deref(),
-        )?);
+        let cache_dir = self.cache_dir.as_deref();
+        let built = Arc::new(if first_parent {
+            index::build_first_parent(repo, &tips, view_key, generation, cache_dir)?
+        } else {
+            index::build(repo, &tips, view_key, generation, cache_dir)?
+        });
         *self.index_cache.lock() = Some(Arc::clone(&built));
         Ok(built)
     }

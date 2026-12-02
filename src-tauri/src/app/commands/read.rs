@@ -19,15 +19,17 @@ pub async fn read_graph_page(
     scope: GraphScope,
     cursor: Option<String>,
     limit: Option<usize>,
+    first_parent: Option<bool>,
     repo_id: Option<RepoId>,
 ) -> Result<GraphPageDto> {
     let state = Arc::clone(&state);
     blocking(move || {
         state.with_entry(repo_id, |entry| {
-            entry.session.read.read_graph_page(
+            entry.session.read.read_graph_page_with_options(
                 &scope,
                 cursor.as_deref(),
                 limit.unwrap_or(DEFAULT_PAGE_LIMIT),
+                first_parent.unwrap_or(false),
             )
         })
     })
@@ -40,16 +42,18 @@ pub async fn read_graph_page_around(
     scope: GraphScope,
     oid: String,
     limit: Option<usize>,
+    first_parent: Option<bool>,
     repo_id: Option<RepoId>,
 ) -> Result<GraphPageDto> {
     let state = Arc::clone(&state);
     blocking(move || {
         let oid = parse_oid(&oid)?;
         state.with_entry(repo_id, |entry| {
-            entry.session.read.read_graph_page_around(
+            entry.session.read.read_graph_page_around_with_options(
                 &scope,
                 &oid,
                 limit.unwrap_or(DEFAULT_PAGE_LIMIT),
+                first_parent.unwrap_or(false),
             )
         })
     })

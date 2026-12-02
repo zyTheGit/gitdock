@@ -177,3 +177,188 @@ fn index_cache_is_reused_between_reads() {
     assert_eq!(lanes(&first), lanes(&second));
     assert_eq!(lanes(&first), lanes(&third));
 }
+
+fn commit_file(repo: &std::path::Path, file: &str, content: &str, message: &str) -> Oid {
+    std::fs::write(repo.join(file), content).expect("写入测试文件");
+    git_ok(repo, &["add", file]);
+    git_ok(
+        repo,
+        &[
+            "-c",
+            "user.name=GitDock Test",
+            "-c",
+            "user.email=test@gitdock.local",
+            "commit",
+            "-m",
+            message,
+        ],
+    );
+    oid_of(&read_oid(repo, "HEAD"))
+}
+
+#[test]
+fn local_branches_and_multi_branches_scopes_filter_correctly() {
+    let set = fixtures();
+    let dir = temp_dir("git-graph-read-multi-scope");
+    let repo = dir.join("linear");
+    copy_dir(&set.linear(), &repo);
+
+    git_ok(&repo, &["checkout", "-b", "local-extra"]);
+    let local_extra_oid = commit_file(&repo, "local.txt", "local", "local extra commit");
+    git_ok(&repo, &["checkout", "-"]);
+
+    git_ok(&repo, &["checkout", "--detach", "HEAD~1"]);
+    let remote_only_oid = commit_file(&repo, "remote.txt", "remote", "remote only commit");
+    git_ok(
+        &repo,
+        &["update-ref", "refs/remotes/origin/remote-only", "HEAD"],
+    );
+    git_ok(&repo, &["checkout", "-"]);
+
+    let read = module(&repo);
+    let local_page = read
+        .read_graph_page(&GraphScope::LocalBranches, None, 200)
+        .expect("仅本地分支读取");
+    assert_eq!(local_page.view_key, "local_branches");
+    assert!(local_page.commits.iter().any(|c| c.oid == local_extra_oid));
+    assert!(!local_page.commits.iter().any(|c| c.oid == remote_only_oid));
+
+    let all_page = read
+        .read_graph_page(&GraphScope::All, None, 200)
+        .expect("全量读取");
+    assert!(all_page.commits.iter().any(|c| c.oid == remote_only_oid));
+
+    let a_first = read
+        .read_graph_page(
+            &GraphScope::Branches(vec!["local-extra".into(), "origin/remote-only".into()]),
+            None,
+            200,
+        )
+        .expect("多分支正序读取");
+    let b_first = read
+        .read_graph_page(
+            &GraphScope::Branches(vec![
+                "origin/remote-only".into(),
+                "local-extra".into(),
+                "local-extra".into(),
+            ]),
+            None,
+            200,
+        )
+        .expect("多分支逆序去重读取");
+    assert_eq!(a_first.view_key, b_first.view_key);
+    assert_eq!(
+        a_first.commits.iter().map(|c| &c.oid).collect::<Vec<_>>(),
+        b_first.commits.iter().map(|c| &c.oid).collect::<Vec<_>>()
+    );
+    assert!(a_first.commits.iter().any(|c| c.oid == local_extra_oid));
+    assert!(a_first.commits.iter().any(|c| c.oid == remote_only_oid));
+
+    let err = read
+        .read_graph_page(&GraphScope::Branches(vec!["missing-ref".into()]), None, 50)
+        .expect_err("不存在的引用必须报错");
+    assert_eq!(err.code, ErrorCode::RefNotFound);
+}
+
+#[test]
+fn first_parent_folds_merged_side_branches_and_keeps_selected_merges() {
+    let set = fixtures();
+    let dir = temp_dir("git-graph-read-first-parent");
+    let repo = dir.join("linear");
+    copy_dir(&set.linear(), &repo);
+
+    git_ok(&repo, &["checkout", "-b", "prod"]);
+    git_ok(&repo, &["checkout", "-b", "test"]);
+
+    git_ok(&repo, &["checkout", "prod"]);
+    git_ok(&repo, &["checkout", "-b", "side-prod"]);
+    let side_prod_oid = commit_file(&repo, "side_prod.txt", "p", "side prod commit");
+    git_ok(&repo, &["checkout", "prod"]);
+    commit_file(&repo, "prod_main.txt", "pm", "prod mainline commit");
+    git_ok(
+        &repo,
+        &[
+            "-c",
+            "user.name=GitDock Test",
+            "-c",
+            "user.email=test@gitdock.local",
+            "merge",
+            "--no-ff",
+            "side-prod",
+            "-m",
+            "merge side-prod",
+        ],
+    );
+    let prod_tip_oid = oid_of(&read_oid(&repo, "prod"));
+
+    git_ok(&repo, &["checkout", "test"]);
+    git_ok(&repo, &["checkout", "-b", "side-test"]);
+    let side_test_oid = commit_file(&repo, "side_test.txt", "t", "side test commit");
+    git_ok(&repo, &["checkout", "test"]);
+    commit_file(&repo, "test_main.txt", "tm", "test mainline commit");
+    git_ok(
+        &repo,
+        &[
+            "-c",
+            "user.name=GitDock Test",
+            "-c",
+            "user.email=test@gitdock.local",
+            "merge",
+            "--no-ff",
+            "side-test",
+            "-m",
+            "merge side-test",
+        ],
+    );
+    git_ok(
+        &repo,
+        &[
+            "-c",
+            "user.name=GitDock Test",
+            "-c",
+            "user.email=test@gitdock.local",
+            "merge",
+            "--no-ff",
+            "prod",
+            "-m",
+            "merge prod into test",
+        ],
+    );
+    let cross_merge_oid = oid_of(&read_oid(&repo, "test"));
+
+    let scope = GraphScope::Branches(vec!["prod".into(), "test".into()]);
+    let read = module(&repo);
+
+    let full_page = read
+        .read_graph_page_with_options(&scope, None, 200, false)
+        .expect("完整分支并集读取");
+    assert!(full_page.commits.iter().any(|c| c.oid == side_prod_oid));
+    assert!(full_page.commits.iter().any(|c| c.oid == side_test_oid));
+
+    let fp_page = read
+        .read_graph_page_with_options(&scope, None, 200, true)
+        .expect("仅主线读取");
+    assert!(fp_page.view_key.ends_with(":first_parent"));
+    assert!(!fp_page.commits.iter().any(|c| c.oid == side_prod_oid));
+    assert!(!fp_page.commits.iter().any(|c| c.oid == side_test_oid));
+    assert!(fp_page.commits.iter().any(|c| c.oid == prod_tip_oid));
+
+    let cross_row = fp_page
+        .layout
+        .iter()
+        .find(|row| row.oid == cross_merge_oid)
+        .expect("合并提交仍在仅主线视图中");
+    assert_eq!(cross_row.parents.len(), 2, "所选主线之间的合并边必须保留");
+    assert!(
+        cross_row.parents.iter().any(|p| p.parent == prod_tip_oid),
+        "跨主线合并父节点必须指向 prod"
+    );
+    assert!(
+        fp_page
+            .layout
+            .iter()
+            .flat_map(|row| row.parents.iter())
+            .all(|edge| !edge.pending),
+        "折叠支线后不得留下未解决的 pending 边"
+    );
+}

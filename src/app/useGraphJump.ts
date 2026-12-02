@@ -5,8 +5,10 @@ import type { ViewMode } from "./useGlobalEsc";
 
 interface UseGraphJumpParams {
   scope: GraphScope;
+  firstParent: boolean;
   graph: GraphLoader;
   setScope: (scope: GraphScope) => void;
+  setFirstParent: (value: boolean) => void;
   setMode: (mode: ViewMode) => void;
   setSelectedOid: (oid: string | null) => void;
   setFocusTarget: (target: { oid: string; seq: number } | null) => void;
@@ -15,14 +17,15 @@ interface UseGraphJumpParams {
 /**
  * 从详情面板（父提交等）跳转到图谱中的任意提交。
  *
- * 当前视图已含该提交时直接按当前范围载入目标页；否则先切到「全量」，等
- * scope 生效后再定位——非全量范围只保证包含 ref 可达的提交，父提交可能
- * 落在范围之外。定位成功才选中并居中，失败不留下假选中。
+ * 当前视图已含该提交时直接按当前范围载入目标页；否则先切到「全量」并关闭仅主线过滤，
+ * 等范围生效后再定位——非全量/仅主线视图只保证包含目标链提交，父提交或支线提交可能落在视野之外。
  */
 export function useGraphJump({
   scope,
+  firstParent,
   graph,
   setScope,
+  setFirstParent,
   setMode,
   setSelectedOid,
   setFocusTarget,
@@ -50,24 +53,25 @@ export function useGraphJump({
       const inView = graph.view.rows.some(
         (row) => (row.commit?.oid ?? row.layout.oid) === oid,
       );
-      if (scope.kind === "all" || inView) {
+      if ((scope.kind === "all" && !firstParent) || inView) {
         setPending(null);
         void locate(oid);
         return;
       }
       setPending(oid);
       setScope({ kind: "all" });
+      setFirstParent(false);
     },
-    [graph.view.rows, locate, scope.kind, setMode, setScope],
+    [firstParent, graph.view.rows, locate, scope.kind, setFirstParent, setMode, setScope],
   );
 
   useEffect(() => {
-    if (!pending || scope.kind !== "all") {
+    if (!pending || scope.kind !== "all" || firstParent) {
       return;
     }
     setPending(null);
     void locate(pending);
-  }, [pending, scope.kind, locate]);
+  }, [firstParent, pending, scope.kind, locate]);
 
   return jumpToOid;
 }

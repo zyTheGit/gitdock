@@ -132,10 +132,32 @@ export const ipc = {
     repoId === undefined
       ? call<RepoStateDto | null>("close_repository")
       : call<RepoStateDto | null>("close_repository", { repoId }),
-  readGraphPage: (scope: GraphScope, cursor: string | null, limit?: number) =>
-    call<GraphPageDto>("read_graph_page", { scope, cursor, limit, repoId: repoTarget() }),
-  readGraphPageAround: (scope: GraphScope, oid: string, limit?: number) =>
-    call<GraphPageDto>("read_graph_page_around", { scope, oid, limit, repoId: repoTarget() }),
+  readGraphPage: (
+    scope: GraphScope,
+    cursor: string | null,
+    limit?: number,
+    firstParent = false,
+  ) =>
+    call<GraphPageDto>("read_graph_page", {
+      scope,
+      cursor,
+      limit,
+      firstParent,
+      repoId: repoTarget(),
+    }),
+  readGraphPageAround: (
+    scope: GraphScope,
+    oid: string,
+    limit?: number,
+    firstParent = false,
+  ) =>
+    call<GraphPageDto>("read_graph_page_around", {
+      scope,
+      oid,
+      limit,
+      firstParent,
+      repoId: repoTarget(),
+    }),
   readCommit: (oid: string) => call<CommitDetailDto>("read_commit", { oid, repoId: repoTarget() }),
   branchesContaining: (oid: string) =>
     call<string[]>("branches_containing", { oid, repoId: repoTarget() }),

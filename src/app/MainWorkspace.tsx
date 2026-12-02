@@ -52,6 +52,7 @@ const StagingView = lazy(() =>
 type Setters = {
   setMode: (mode: ViewMode) => void;
   setScope: (scope: GraphScope) => void;
+  setFirstParent: (value: boolean) => void;
   setSelectedOid: (oid: string | null) => void;
   setFocusTarget: (target: { oid: string; seq: number } | null) => void;
   setPathFilter: (value: string) => void;
@@ -75,6 +76,7 @@ interface MainWorkspaceProps {
   diagnostic: string | null;
   mode: ViewMode;
   scope: GraphScope;
+  firstParent: boolean;
   selectedOid: string | null;
   focusTarget: { oid: string; seq: number } | null;
   pathFilter: string;
@@ -125,6 +127,7 @@ export function MainWorkspace({
   diagnostic,
   mode,
   scope,
+  firstParent,
   selectedOid,
   focusTarget,
   pathFilter,
@@ -158,6 +161,7 @@ export function MainWorkspace({
   const {
     setMode,
     setScope,
+    setFirstParent,
     setSelectedOid,
     setFocusTarget,
     setPathFilter,
@@ -169,15 +173,24 @@ export function MainWorkspace({
     setToast,
   } = setters;
 
-  // 详情面板里点击父提交：定位到图谱并切换详情（必要时切到全量范围）。
+  // 详情面板里点击父提交：定位到图谱并切换详情（必要时切到全量范围并关闭仅主线）。
   const jumpToCommit = useGraphJump({
     scope,
+    firstParent,
     graph,
     setScope,
+    setFirstParent,
     setMode,
     setSelectedOid,
     setFocusTarget,
   });
+
+  const compareRefs: [string, string] | null =
+    slots.base?.refFullName &&
+    slots.compare?.refFullName &&
+    slots.base.label !== slots.compare.label
+      ? [slots.base.label, slots.compare.label]
+      : null;
 
   return (
     <main className="main">
@@ -274,8 +287,15 @@ export function MainWorkspace({
               <GraphPane
                 repo={repo}
                 scope={scope}
+                firstParent={firstParent}
+                compareRefs={compareRefs}
                 onScopeChange={(next) => {
                   setScope(next);
+                  setSelectedOid(null);
+                  setFocusTarget(null);
+                }}
+                onFirstParentChange={(next) => {
+                  setFirstParent(next);
                   setSelectedOid(null);
                   setFocusTarget(null);
                 }}

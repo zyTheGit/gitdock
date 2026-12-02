@@ -1,19 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "../../assets/icons";
 import { useI18n } from "../../i18n";
+import {
+  scopeFromRefs,
+  selectedScopeRefs,
+  toggleScopeRef,
+} from "../../shared/graphScope";
 import { useEscClose } from "../../shared/useEscClose";
 import type { GraphScope, RefDto } from "../../shared/types";
 
+type RefCategory = "all" | "local" | "remote" | "tag";
+
 interface BranchFilterPickerProps {
   scope: GraphScope;
+  compareRefs?: [string, string] | null;
   localBranches: RefDto[];
   remoteBranches: RefDto[];
   tags: RefDto[];
   onScopeChange: (scope: GraphScope) => void;
 }
 
-/** 可搜索分支/标签范围选择器：替代原生 `<select>`，长分支列表下可输入过滤。 */
+/** 可搜索多选分支/标签范围选择器：支持按本地/远程/标签筛选并多选同屏对照。 */
 export function BranchFilterPicker({
   scope,
+  compareRefs = null,
   localBranches,
   remoteBranches,
   tags,
@@ -22,6 +32,7 @@ export function BranchFilterPicker({
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<RefCategory>("all");
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -32,6 +43,7 @@ export function BranchFilterPicker({
       return;
     }
     setQuery("");
+    setCategory("all");
     const timer = window.requestAnimationFrame(() => inputRef.current?.focus());
     const onPointerDown = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
@@ -45,14 +57,25 @@ export function BranchFilterPicker({
     };
   }, [open]);
 
+  const selectedRefs = useMemo(() => selectedScopeRefs(scope), [scope]);
+  const selectedSet = useMemo(() => new Set(selectedRefs), [selectedRefs]);
   const normalized = query.trim().toLowerCase();
+
+  const categoryTabs: { key: RefCategory; label: string; count?: number }[] = [
+    { key: "all", label: t("graph.branchFilterTabAll") },
+    { key: "local", label: t("graph.branchFilterTabLocal"), count: localBranches.length },
+    { key: "remote", label: t("graph.branchFilterTabRemote"), count: remoteBranches.length },
+    { key: "tag", label: t("graph.branchFilterTabTags"), count: tags.length },
+  ];
+
   const groups = useMemo(
     () =>
       [
-        { label: t("shell.localBranches"), refs: localBranches },
-        { label: t("shell.remoteBranches"), refs: remoteBranches },
-        { label: t("repository.tags"), refs: tags },
+        { key: "local" as const, label: t("shell.localBranches"), refs: localBranches },
+        { key: "remote" as const, label: t("shell.remoteBranches"), refs: remoteBranches },
+        { key: "tag" as const, label: t("repository.tags"), refs: tags },
       ]
+        .filter((group) => category === "all" || group.key === category)
         .map((group) => ({
           label: group.label,
           refs: normalized
@@ -60,24 +83,31 @@ export function BranchFilterPicker({
             : group.refs,
         }))
         .filter((group) => group.refs.length > 0),
-    [localBranches, remoteBranches, tags, normalized, t],
+    [category, localBranches, remoteBranches, tags, normalized, t],
   );
 
-  const activeBranch = scope.kind === "branch" ? scope.value : null;
+  const triggerText =
+    selectedRefs.length === 0
+      ? t("graph.branchFilterPlaceholder")
+      : selectedRefs.length === 1
+        ? selectedRefs[0]
+        : t("graph.branchFilterSelectedCount", { n: selectedRefs.length });
+  const triggerTitle =
+    selectedRefs.length > 0
+      ? selectedRefs.join(", ")
+      : t("graph.branchFilterPlaceholder");
 
   return (
     <div className="branch-filter-picker" ref={rootRef}>
       <button
         type="button"
-        className={activeBranch ? "branch-filter-trigger active" : "branch-filter-trigger"}
+        className={selectedRefs.length > 0 ? "branch-filter-trigger active" : "branch-filter-trigger"}
         aria-label={t("graph.branchFilterAria")}
         aria-expanded={open}
-        title={activeBranch ?? t("graph.branchFilterPlaceholder")}
+        title={triggerTitle}
         onClick={() => setOpen((current) => !current)}
       >
-        <span className="branch-filter-value">
-          {activeBranch ?? t("graph.branchFilterPlaceholder")}
-        </span>
+        <span className="branch-filter-value">{triggerText}</span>
         <span aria-hidden="true">▾</span>
       </button>
 
@@ -96,17 +126,64 @@ export function BranchFilterPicker({
             aria-label={t("graph.branchFilterSearchPlaceholder")}
             onChange={(event) => setQuery(event.target.value)}
           />
-          {activeBranch && (
+          <div className="branch-filter-tabs" role="tablist" aria-label={t("graph.branchFilterAria")}>
+            {categoryTabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={category === tab.key}
+                className={category === tab.key ? "branch-filter-tab active" : "branch-filter-tab"}
+                onClick={() => setCategory(tab.key)}
+              >
+                {tab.count !== undefined ? `${tab.label} ${tab.count}` : tab.label}
+              </button>
+            ))}
+          </div>
+          {compareRefs && (
             <button
               type="button"
-              className="branch-filter-clear"
+              className="branch-filter-shortcut"
+              title={`${compareRefs[0]} · ${compareRefs[1]}`}
               onClick={() => {
-                onScopeChange({ kind: "head" });
+                onScopeChange(scopeFromRefs(compareRefs));
                 setOpen(false);
               }}
             >
-              {t("graph.branchFilterClear")}
+              {t("graph.branchFilterCompareRefs", {
+                base: compareRefs[0],
+                compare: compareRefs[1],
+              })}
             </button>
+          )}
+          {selectedRefs.length > 0 && (
+            <div className="branch-filter-selected">
+              <div className="branch-filter-chips">
+                {selectedRefs.map((name) => (
+                  <span key={name} className="branch-filter-chip" title={name}>
+                    <span className="branch-filter-chip-label">{name}</span>
+                    <button
+                      type="button"
+                      className="branch-filter-chip-remove"
+                      aria-label={t("graph.branchFilterRemoveRefAria", { name })}
+                      onClick={() => onScopeChange(toggleScopeRef(scope, name))}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="branch-filter-clear"
+                onClick={() => {
+                  onScopeChange({ kind: "head" });
+                  setOpen(false);
+                }}
+              >
+                {t("graph.branchFilterClear")}
+              </button>
+            </div>
           )}
           <div className="branch-filter-list">
             {groups.length === 0 ? (
@@ -115,25 +192,32 @@ export function BranchFilterPicker({
               groups.map((group) => (
                 <div key={group.label} className="branch-filter-group">
                   <div className="branch-filter-group-label">{group.label}</div>
-                  {group.refs.map((ref) => (
-                    <button
-                      key={`${group.label}:${ref.short_name}`}
-                      type="button"
-                      className={
-                        activeBranch === ref.short_name
-                          ? "branch-filter-option active"
-                          : "branch-filter-option"
-                      }
-                      title={ref.short_name}
-                      onClick={() => {
-                        // 后端 GraphScope::Branch 依次解析 refs/heads、refs/remotes、refs/tags。
-                        onScopeChange({ kind: "branch", value: ref.short_name });
-                        setOpen(false);
-                      }}
-                    >
-                      {ref.short_name}
-                    </button>
-                  ))}
+                  {group.refs.map((ref) => {
+                    const checked = selectedSet.has(ref.short_name);
+                    return (
+                      <button
+                        key={`${group.label}:${ref.short_name}`}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={checked}
+                        className={
+                          checked ? "branch-filter-option active" : "branch-filter-option"
+                        }
+                        title={ref.short_name}
+                        onClick={() => onScopeChange(toggleScopeRef(scope, ref.short_name))}
+                      >
+                        <span
+                          className={
+                            checked ? "branch-filter-check checked" : "branch-filter-check"
+                          }
+                          aria-hidden="true"
+                        >
+                          {checked ? <Icon name="check" /> : null}
+                        </span>
+                        <span className="branch-filter-option-name">{ref.short_name}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               ))
             )}

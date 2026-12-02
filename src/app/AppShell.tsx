@@ -111,7 +111,17 @@ export function AppShell({
   const { t } = useI18n();
   const { repo, info, settings, workspace, busy, opening, error, diagnostic, toast, setToast, setError, setDiagnostic, setSettings } =
     session;
-  const { mode, scope, setScope, setSelectedOid, setMode, setPathFilter, setTwoDot } = tabState;
+  const {
+    mode,
+    scope,
+    setScope,
+    firstParent,
+    setFirstParent,
+    setSelectedOid,
+    setMode,
+    setPathFilter,
+    setTwoDot,
+  } = tabState;
   const bindings = useBindings();
   const updateVersion = pendingUpdate(updateState)?.latest_version ?? null;
   const repoPath = repo?.path ?? null;
@@ -328,6 +338,7 @@ export function AppShell({
           diagnostic={diagnostic}
           mode={mode}
           scope={scope}
+          firstParent={firstParent}
           selectedOid={selectedOid}
           focusTarget={focusTarget}
           pathFilter={pathFilter}
@@ -357,6 +368,7 @@ export function AppShell({
           setters={{
             setMode,
             setScope,
+            setFirstParent,
             setSelectedOid,
             setFocusTarget: onFocusTarget,
             setPathFilter,

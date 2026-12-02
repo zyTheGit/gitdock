@@ -20,7 +20,11 @@ export interface GraphLoader {
   jumpTo: (oid: string) => Promise<boolean>;
 }
 
-export function useGraph(repoPath: string | null, scope: GraphScope): GraphLoader {
+export function useGraph(
+  repoPath: string | null,
+  scope: GraphScope,
+  firstParent = false,
+): GraphLoader {
   const [view, setView] = useState<GraphView>(EMPTY_GRAPH_VIEW);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -29,8 +33,10 @@ export function useGraph(repoPath: string | null, scope: GraphScope): GraphLoade
   const token = useRef(0);
   const viewRef = useRef<GraphView>(view);
   const scopeRef = useRef(scope);
+  const firstParentRef = useRef(firstParent);
   const loadingMoreRef = useRef(false);
   scopeRef.current = scope;
+  firstParentRef.current = firstParent;
 
   const commitView = useCallback((next: GraphView) => {
     viewRef.current = next;
@@ -56,7 +62,12 @@ export function useGraph(repoPath: string | null, scope: GraphScope): GraphLoade
         commitView(EMPTY_GRAPH_VIEW);
       }
       try {
-        const page = await ipc.readGraphPage(scopeRef.current, null, PAGE_LIMIT);
+        const page = await ipc.readGraphPage(
+          scopeRef.current,
+          null,
+          PAGE_LIMIT,
+          firstParentRef.current,
+        );
         if (current !== token.current) {
           return;
         }
@@ -89,6 +100,7 @@ export function useGraph(repoPath: string | null, scope: GraphScope): GraphLoade
         scopeRef.current,
         currentView.nextCursor,
         PAGE_LIMIT,
+        firstParentRef.current,
       );
       if (current !== token.current) {
         return;
@@ -125,7 +137,12 @@ export function useGraph(repoPath: string | null, scope: GraphScope): GraphLoade
       setError(null);
       setLoadedRepo(null);
       try {
-        const page = await ipc.readGraphPageAround(scopeRef.current, oid, PAGE_LIMIT);
+        const page = await ipc.readGraphPageAround(
+          scopeRef.current,
+          oid,
+          PAGE_LIMIT,
+          firstParentRef.current,
+        );
         if (current !== token.current) {
           return false;
         }
@@ -153,7 +170,7 @@ export function useGraph(repoPath: string | null, scope: GraphScope): GraphLoade
       // 视图或仓库切换后，旧请求的结果不得写入新状态。
       token.current += 1;
     };
-  }, [reload, scopeKey(scope)]);
+  }, [reload, scopeKey(scope), firstParent]);
 
   return { view, loading, loadingMore, error, loadedRepo, reload, loadMore, jumpTo };
 }

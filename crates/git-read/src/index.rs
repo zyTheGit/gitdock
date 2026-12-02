@@ -187,6 +187,104 @@ pub fn build(
     generation: u64,
     cache_dir: Option<&Path>,
 ) -> Result<GraphIndex> {
+    build_with_collector(repo, tips, view_key, generation, cache_dir, |gix_tips| {
+        let walk = repo
+            .rev_walk(gix_tips.iter().copied())
+            .sorting(gix::revision::walk::Sorting::ByCommitTime(
+                gix::traverse::commit::simple::CommitTimeOrder::NewestFirst,
+            ))
+            .all()
+            .map_err(|e| internal("遍历提交失败", e).with_key("errors.readCommitWalkFailed"))?;
+
+        let mut raw = RawGraph {
+            oids: Vec::new(),
+            times: Vec::new(),
+            parents: Vec::new(),
+            id_to_raw: HashMap::new(),
+        };
+        for info in walk {
+            let info = info.map_err(|e| {
+                internal("读取提交遍历结果失败", e).with_key("errors.readWalkResultFailed")
+            })?;
+            let raw_idx = raw.oids.len();
+            raw.id_to_raw.insert(info.id, raw_idx);
+            raw.oids.push(info.id);
+            raw.times.push(info.commit_time.unwrap_or(0));
+            raw.parents.push(info.parent_ids.into_iter().collect());
+        }
+        Ok(raw)
+    })
+}
+
+/// 仅沿每个起点的第一父链遍历，折叠无关的被合并支线，但保留所选主线节点之间的真实合并连线。
+pub fn build_first_parent(
+    repo: &gix::Repository,
+    tips: &[Oid],
+    view_key: &str,
+    generation: u64,
+    cache_dir: Option<&Path>,
+) -> Result<GraphIndex> {
+    build_with_collector(repo, tips, view_key, generation, cache_dir, |gix_tips| {
+        let mut raw = RawGraph {
+            oids: Vec::new(),
+            times: Vec::new(),
+            parents: Vec::new(),
+            id_to_raw: HashMap::new(),
+        };
+        let mut full_parents: Vec<Vec<gix::ObjectId>> = Vec::new();
+        let mut stack: Vec<(gix::ObjectId, bool)> =
+            gix_tips.iter().copied().map(|id| (id, true)).collect();
+        while let Some((id, is_tip)) = stack.pop() {
+            if raw.id_to_raw.contains_key(&id) {
+                continue;
+            }
+            let commit = match repo.find_commit(id) {
+                Ok(commit) => commit,
+                Err(err) => {
+                    if is_tip {
+                        return Err(
+                            internal("读取提交失败", err).with_key("errors.readCommitWalkFailed")
+                        );
+                    }
+                    // 浅克隆边界的外部父节点不在本地对象库时保留为 external parent 即可。
+                    continue;
+                }
+            };
+            let time = commit.time().map(|t| t.seconds).unwrap_or(0);
+            let parents: Vec<gix::ObjectId> = commit.parent_ids().map(|p| p.detach()).collect();
+            if let Some(&first_parent) = parents.first() {
+                if !raw.id_to_raw.contains_key(&first_parent) {
+                    stack.push((first_parent, false));
+                }
+            }
+            let raw_idx = raw.oids.len();
+            raw.id_to_raw.insert(id, raw_idx);
+            raw.oids.push(id);
+            raw.times.push(time);
+            raw.parents.push(Vec::new());
+            full_parents.push(parents);
+        }
+        // 第一父始终保留；第 2+ 父仅当也在主线集合内时保留其合并边，折叠外部支线。
+        for (raw_idx, parents) in full_parents.into_iter().enumerate() {
+            raw.parents[raw_idx] = parents
+                .into_iter()
+                .enumerate()
+                .filter(|(slot, parent_id)| *slot == 0 || raw.id_to_raw.contains_key(parent_id))
+                .map(|(_, parent_id)| parent_id)
+                .collect();
+        }
+        Ok(raw)
+    })
+}
+
+fn build_with_collector(
+    repo: &gix::Repository,
+    tips: &[Oid],
+    view_key: &str,
+    generation: u64,
+    cache_dir: Option<&Path>,
+    collect: impl FnOnce(&[gix::hash::ObjectId]) -> Result<RawGraph>,
+) -> Result<GraphIndex> {
     let cache_path = cache_dir.map(|dir| cache_file_path(dir, repo, view_key, generation));
     if let Some(path) = &cache_path {
         if let Some(index) = load_cache(path, view_key, generation) {
@@ -199,30 +297,7 @@ pub fn build(
     if gix_tips.is_empty() {
         return Ok(build_empty(view_key, generation));
     }
-    let walk = repo
-        .rev_walk(gix_tips)
-        .sorting(gix::revision::walk::Sorting::ByCommitTime(
-            gix::traverse::commit::simple::CommitTimeOrder::NewestFirst,
-        ))
-        .all()
-        .map_err(|e| internal("遍历提交失败", e).with_key("errors.readCommitWalkFailed"))?;
-
-    let mut raw = RawGraph {
-        oids: Vec::new(),
-        times: Vec::new(),
-        parents: Vec::new(),
-        id_to_raw: HashMap::new(),
-    };
-    for info in walk {
-        let info = info.map_err(|e| {
-            internal("读取提交遍历结果失败", e).with_key("errors.readWalkResultFailed")
-        })?;
-        let raw_idx = raw.oids.len();
-        raw.id_to_raw.insert(info.id, raw_idx);
-        raw.oids.push(info.id);
-        raw.times.push(info.commit_time.unwrap_or(0));
-        raw.parents.push(info.parent_ids.into_iter().collect());
-    }
+    let raw = collect(&gix_tips)?;
 
     let sorted_raw = topo_order(&raw);
     let index = assemble_index(&raw, &sorted_raw, view_key, generation);

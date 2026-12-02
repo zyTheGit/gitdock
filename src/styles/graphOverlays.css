@@ -38,8 +38,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 240px;
-  max-height: 300px;
+  width: 296px;
+  max-height: 360px;
   padding: 8px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
@@ -55,6 +55,96 @@
   background: var(--bg-panel);
   color: var(--text);
   font: inherit;
+}
+
+.branch-filter-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-panel);
+}
+
+.branch-filter-tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 5px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.branch-filter-tab.active {
+  background: var(--accent-soft);
+  color: var(--on-accent-soft);
+}
+
+.branch-filter-shortcut {
+  text-align: left;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-filter-shortcut:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--on-accent-soft);
+}
+
+.branch-filter-selected {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.branch-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 68px;
+  overflow-y: auto;
+}
+
+.branch-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--on-accent-soft);
+  font-size: 11px;
+}
+
+.branch-filter-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-filter-chip-remove {
+  flex: none;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1;
 }
 
 .branch-filter-clear {
@@ -86,16 +176,49 @@
 }
 
 .branch-filter-option {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   width: 100%;
   padding: 4px 6px;
   border: none;
   border-radius: 4px;
   background: transparent;
   text-align: left;
+}
+
+.branch-filter-option-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.branch-filter-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg-panel);
+  color: var(--on-accent);
+}
+
+.branch-filter-check svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+
+.branch-filter-check.checked {
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .branch-filter-option:hover,
@@ -109,14 +232,16 @@
   font-size: 12px;
 }
 
-.graph-batch-toggle {
+.graph-batch-toggle,
+.graph-first-parent-toggle {
   flex: none;
   padding: 2px 8px;
   font-size: 11px;
   white-space: nowrap;
 }
 
-.graph-batch-toggle.active {
+.graph-batch-toggle.active,
+.graph-first-parent-toggle.active {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--on-accent-soft);
