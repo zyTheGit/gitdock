@@ -87,11 +87,8 @@ const compare = {
   sideCounts: "Base only on left {{baseOnly}} · Compare only on right {{compareOnly}}",
   viewGraph: "View graph",
   openResults: "View compare",
-  directoryDiff: "Compare directories",
-  directoryDiffHint:
-    "Export both commits' full directory trees to temporary folders and open them in the external tool",
-  directoryDiffWorktreeHint:
-    "The working tree side is not a commit, so a directory tree cannot be exported; compare two commits instead",
+  changeBranches: "Switch branches",
+  changeBranchesHint: "Pick different Base and Compare refs",
 
   // Commit list
   resizeHandle: "Resize commit list",

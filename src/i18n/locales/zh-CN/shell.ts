@@ -17,6 +17,7 @@ const shell = {
   searchButtonTitle: "按说明、作者、路径或 hash 搜索提交；Esc 关闭",
   compare: "对比",
   compareReadyTitle: "查看对比结果",
+  compareSwitchTitle: "重新选择要对比的分支或标签",
   compareButtonTitle: "选择两个分支对比，或用 {{modifier}}+点击提交选择 Base / Compare",
   openTerminalTitle: "打开终端（{{shortcut}}）",
   settings: "设置",

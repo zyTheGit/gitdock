@@ -36,6 +36,7 @@ interface CompareViewProps {
   commitMenu: (commit: CommitSummaryDto, selection?: CommitSummaryDto[]) => MenuItem[];
   onLocateCommit: (oid: string) => void;
   onSwap: () => void;
+  onPickBranches?: () => void;
   onExternalDiff: (toolIndex: number, path: string) => void;
   onExternalCommitFileDiff: (
     toolIndex: number,
@@ -43,7 +44,6 @@ interface CompareViewProps {
     right: string,
     path: string,
   ) => void;
-  onDirectoryDiff: (toolIndex: number) => void;
   onBack: () => void;
 }
 
@@ -66,9 +66,9 @@ export function CompareView({
   commitMenu,
   onLocateCommit,
   onSwap,
+  onPickBranches,
   onExternalDiff,
   onExternalCommitFileDiff,
-  onDirectoryDiff,
   onBack,
 }: CompareViewProps) {
   const { t } = useI18n();
@@ -207,11 +207,9 @@ export function CompareView({
         totalDel={totalDel}
         filteredFileCount={files.length}
         filteredActive={statusFilter !== "all" || bothOnly}
-        hasExternalTools={tools.length > 0}
-        worktreeInvolved={worktreeInvolved}
         onLocateCommit={onLocateCommit}
         onSwap={onSwap}
-        onDirectoryDiff={() => onDirectoryDiff(safeToolIndex)}
+        onPickBranches={onPickBranches}
         onShowBothFiles={() => {
           setViewTab("files");
           setBothOnly(true);

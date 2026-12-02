@@ -70,7 +70,6 @@ export interface AppShellProps {
     path: string,
     threeDot: boolean,
   ) => void;
-  launchDirectoryDiff: (toolIndex: number) => void;
   stagingMutated: (message: string) => Promise<void>;
   locateFromSearch: (oid: string) => void;
   searchOpen: boolean;

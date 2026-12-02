@@ -125,18 +125,20 @@ export function TopBar({
             <button
               className={mode === "compare" ? "active" : ""}
               onClick={() => {
-                if (compareReady) {
-                  setMode("compare");
-                } else {
+                if (refCount >= 2) {
                   onOpenBranchCompare();
+                } else if (compareReady) {
+                  setMode("compare");
                 }
               }}
               disabled={!compareReady && refCount < 2}
-                title={
-                  compareReady
+              title={
+                mode === "compare" && refCount >= 2
+                  ? t("shell.compareSwitchTitle")
+                  : refCount < 2 && compareReady
                     ? t("shell.compareReadyTitle")
                     : t("shell.compareButtonTitle", { modifier: primaryModifierLabel() })
-                }
+              }
             >
               <ActionIcon name="compare" /><span>{t("shell.compare")}</span>
             </button>

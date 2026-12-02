@@ -7,7 +7,6 @@ import { useNarrowRefs } from "./app/useNarrowRefs";
 import { useGlobalEsc } from "./app/useGlobalEsc";
 import { useGlobalShortcuts } from "./app/useGlobalShortcuts";
 import { useBottomPanel } from "./app/useBottomPanel";
-import { useDirectoryDiff } from "./app/useDirectoryDiff";
 import { formatHeadLabel } from "./app/headLabel";
 import { usePaneWidths } from "./app/usePaneWidths";
 import { useFontScale } from "./app/useFontScale";
@@ -303,8 +302,6 @@ export default function App() {
     [settings, setError, setToast, t],
   );
 
-  const launchDirectoryDiff = useDirectoryDiff(slots.base, slots.compare, tools, setError, setToast);
-
   const copyDescription = useCallback(
     async (oid: string) => {
       try {
@@ -473,7 +470,6 @@ export default function App() {
       descriptionBranch={descriptionBranch}
       descriptionTag={descriptionTag}
       launchExternal={launchExternal}
-      launchDirectoryDiff={launchDirectoryDiff}
       stagingMutated={stagingMutated}
       locateFromSearch={locateFromSearch}
       searchOpen={searchOpen}

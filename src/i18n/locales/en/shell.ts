@@ -17,6 +17,7 @@ const shell = {
   searchButtonTitle: "Search commits by message, author, path, or hash; Esc to close",
   compare: "Compare",
   compareReadyTitle: "View compare results",
+  compareSwitchTitle: "Choose other branches or tags to compare",
   compareButtonTitle: "Pick two branches to compare, or {{modifier}}+click commits to select Base / Compare",
   openTerminalTitle: "Open terminal ({{shortcut}})",
   settings: "Settings",

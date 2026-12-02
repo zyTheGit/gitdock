@@ -73,7 +73,6 @@ export function AppShell({
   descriptionBranch,
   descriptionTag,
   launchExternal,
-  launchDirectoryDiff,
   stagingMutated,
   locateFromSearch,
   searchOpen,
@@ -355,7 +354,6 @@ export function AppShell({
           panel={panel}
           stash={stash}
           launchExternal={launchExternal}
-          launchDirectoryDiff={launchDirectoryDiff}
           stagingMutated={stagingMutated}
           stagingActionHandlersRef={stagingActionHandlersRef}
           onStagingSelectionChange={setStagingSelection}
@@ -364,6 +362,9 @@ export function AppShell({
           setReflogOpen={setReflogOpen}
           reflogWriteDisabled={noticeBusy || write.disabled}
           onCreateBranch={refActions.openCreateBranch}
+          onPickCompareBranches={
+            refs.length >= 2 ? () => actions.execute("compare:pickBranches") : undefined
+          }
           onPick={() => actions.execute("repository:open")}
           setters={{
             setMode,
@@ -439,8 +440,8 @@ export function AppShell({
         branchCompareOpen={branchCompareOpen}
         refs={refs}
         headBranch={repo?.head.branch ?? null}
-        initialBase={slots.base?.label}
-        initialCompare={slots.compare?.label}
+        initialBase={slots.base?.refFullName ?? slots.base?.label}
+        initialCompare={slots.compare?.refFullName ?? slots.compare?.label}
         onCloseBranchCompare={onCloseBranchCompare}
         onConfirmBranchCompare={onConfirmBranchCompare}
         settingsEntry={settingsEntry}
