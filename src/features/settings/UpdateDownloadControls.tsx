@@ -31,7 +31,6 @@ export function UpdateDownloadControls({
   onError,
 }: UpdateDownloadControlsProps) {
   const { t } = useI18n();
-  const [confirmExitInstall, setConfirmExitInstall] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const platform = currentPlatform();
@@ -53,7 +52,6 @@ export function UpdateDownloadControls({
   };
 
   const runInstall = async () => {
-    setConfirmExitInstall(false);
     const outcome = await installDownloadedUpdate();
     if (!outcome) {
       return;
@@ -137,65 +135,53 @@ export function UpdateDownloadControls({
           </span>
         </div>
 
-        {platform === "windows" && confirmExitInstall ? (
-          <div className="update-confirm-row">
-            <span className="muted">{t("settings.updateInstallWindowsConfirmHint")}</span>
-            <div className="update-download-actions">
-              <button
-                type="button"
-                className="primary"
-                disabled={activeDownload.installing}
-                onClick={() => void runInstall()}
-              >
-                {t("settings.updateConfirmExitInstall")}
-              </button>
-              <button
-                type="button"
-                disabled={activeDownload.installing}
-                onClick={() => setConfirmExitInstall(false)}
-              >
-                {t("settings.cancel")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="update-download-actions">
-            {platform === "windows" && (
-              <button
-                type="button"
-                className="primary"
-                disabled={activeDownload.installing}
-                onClick={() => setConfirmExitInstall(true)}
-              >
-                {t("settings.updateInstallWindows")}
-              </button>
-            )}
-            {platform === "macos" && (
-              <button
-                type="button"
-                className="primary"
-                disabled={activeDownload.installing}
-                onClick={() => void runInstall()}
-              >
-                {t("settings.updateOpenDmg")}
-              </button>
-            )}
-            {platform === "linux" && (
-              <button
-                type="button"
-                className="primary"
-                disabled={activeDownload.installing}
-                onClick={() => void runInstall()}
-              >
-                {t("settings.updateRevealFile")}
-              </button>
-            )}
-            {platform !== "linux" && (
-              <button type="button" className="link" onClick={() => void revealFile()}>
-                {t("settings.updateRevealFile")}
-              </button>
-            )}
-          </div>
+        <div className="update-download-actions">
+          {platform === "windows" && (
+            <button
+              type="button"
+              className="primary"
+              disabled={activeDownload.installing}
+              onClick={() => void runInstall()}
+            >
+              {activeDownload.installing
+                ? t("settings.updateRestarting")
+                : t("settings.updateInstallWindows")}
+            </button>
+          )}
+          {platform === "macos" && (
+            <button
+              type="button"
+              className="primary"
+              disabled={activeDownload.installing}
+              onClick={() => void runInstall()}
+            >
+              {t("settings.updateOpenDmg")}
+            </button>
+          )}
+          {platform === "linux" && (
+            <button
+              type="button"
+              className="primary"
+              disabled={activeDownload.installing}
+              onClick={() => void runInstall()}
+            >
+              {t("settings.updateRevealFile")}
+            </button>
+          )}
+          {platform !== "linux" && (
+            <button
+              type="button"
+              className="link"
+              disabled={activeDownload.installing}
+              onClick={() => void revealFile()}
+            >
+              {t("settings.updateRevealFile")}
+            </button>
+          )}
+        </div>
+
+        {platform === "windows" && !activeDownload.installNotice && (
+          <p className="muted update-download-note">{t("settings.updateInstallWindowsHint")}</p>
         )}
 
         {platform === "macos" && (

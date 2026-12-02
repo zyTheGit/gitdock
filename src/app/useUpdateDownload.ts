@@ -123,7 +123,10 @@ export async function installDownloadedUpdate(): Promise<UpdateInstallDto | null
   setState({ ...state, installing: true, installNotice: null, error: null });
   try {
     const outcome = await ipc.installDownloadedUpdate();
-    setState({ ...state, installing: false });
+    // Windows 正在 300ms 倒计时自动退出以衔接更新，保持 installing 为 true 防止按钮闪回可点击。
+    if (outcome.mode !== "launched_exit") {
+      setState({ ...state, installing: false });
+    }
     return outcome;
   } catch (error) {
     setState({

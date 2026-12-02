@@ -64,6 +64,8 @@ pub struct GitReadModule {
     pub(crate) refs_cache: Mutex<Option<(u64, Arc<RefsSnapshot>)>>,
     /// 图谱拓扑索引缓存（代际 + view_key）：首页、翻页、搜索与文件历史同代际内零 I/O 复用。
     pub(crate) index_cache: Mutex<Option<Arc<crate::index::GraphIndex>>>,
+    /// 文件历史子图索引缓存：与主图谱 `index_cache` 隔离，避免查看非 HEAD 提交文件历史时驱逐主图谱缓存。
+    pub(crate) history_index_cache: Mutex<Option<Arc<crate::index::GraphIndex>>>,
     pub(crate) searches: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
@@ -127,6 +129,7 @@ impl GitReadModule {
             layout: Mutex::new(LayoutCache::default()),
             refs_cache: Mutex::new(None),
             index_cache: Mutex::new(None),
+            history_index_cache: Mutex::new(None),
             searches: Mutex::new(HashMap::new()),
         })
     }

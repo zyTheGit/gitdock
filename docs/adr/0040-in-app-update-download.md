@@ -29,7 +29,7 @@
 4. **缓存目录与清理**：
    - 下载落盘到 `cache_dir/updates/<version>/<safe_filename>`；启动时清理残留 `.part` 文件以及版本 `<=` 当前版本的旧更新缓存，保留高于当前版本的已下载安装包以便重启后复用（复算 SHA-256 通过即免重复下载）。
 5. **三平台安装衔接（收敛到 `platform::launch_installer`）**：
-   - Windows：启动 NSIS 安装向导后在 300ms 后优雅关闭终端并退出应用释放 exe 文件锁；
+   - Windows：向 NSIS 安装包传入 `/P /UPDATE /R`（被动无向导进度条模式 + 跳过旧版卸载的原地覆盖更新模式 + 安装完成后自动重启 GitDock）；应用在退出释放 exe 文件锁前同步结束终端子进程并保存主窗口几何状态；
    - macOS：调用 `open <xxx.dmg>` 挂载并打开镜像窗口，并保留「在访达中显示」；
    - Linux：调用 `platform::reveal` 在文件管理器中选中 `.deb`，前端展示可复制的 `sudo apt install ./<file>` 命令。
 6. **新增 IPC 契约**：

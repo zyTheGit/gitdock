@@ -45,6 +45,8 @@ Tauri 2 + React 18 + Rust workspace 的 Git 桌面客户端。前端在 `src/`�
   - 删除或精简 UI 后同步清理不再使用的 i18n key，不留孤儿文案。
   - 增删 `WriteKind` 或变更发布基线时，同步更新 `docs/03-技术架构.md` 与 `docs/05-交接文档.md` 的统计口径与基线记录。
 - **并发与锁边界**：禁止在持有 `TerminalRegistry::sessions` 等共享互斥锁期间执行子进程 `kill` 等可能阻塞的系统调用；`AppState` 设置的“读-改-写盘-回写内存”必须在同一次持有 `self.settings` 锁内完成，避免并发保存交错覆盖。
+- **只读审计与语言兼容**：`crates/git-read/src/` 除 `index.rs` 的索引缓存写入外禁止新增 `std::fs::write` / `remove` 或 `Command::new`（依赖 `git` 的测试放 `crates/git-read/tests/`，受 `v2_readonly_static_audit` 审计）；Rust 代码遵守 MSRV 1.85，`node --test` 直接导入的 `.ts` 模块只用 Node strip-types 兼容的纯类型语法（避免 `enum`、参数属性）。
+- **桌面端原生感守则**：非可编辑文本输入区域保持全局 `contextmenu` 拦截（[nativeContextMenu.ts](src/shared/nativeContextMenu.ts)），不暴露 WebView2 默认「另存为/检查」等浏览器菜单；切提交/切文件通过保留旧内容过渡避免白屏；Windows 应用内更新以 `/P /UPDATE /R` 跳过卸载并原地覆盖重启（退出前先保存窗口几何）。
 - **验收口径边界**：本地 `npm run check` 不等于远端三平台 CI；WebView2 CDP 实测不等于用户实机验收；禁止代用户勾选 `docs/verification/GUI-实机验收清单.md`。
 
 ### 发版标准流程（「发版」指令触发）
@@ -54,9 +56,9 @@ Tauri 2 + React 18 + Rust workspace 的 Git 桌面客户端。前端在 `src/`�
 1. **检查工作区**：执行 `git status -s` 确认是否存在未提交改动；若有，先与用户确认或完成提交后再继续发版。
 2. **确认版本号**：若用户未明确指定目标版本号（如小版本递增 `0.3.x` 或次版本 `0.x.0`），必须先询问用户确认目标版本，不擅自拍板。
 3. **同步基线与升级版本**：更新 [docs/05-交接文档.md](docs/05-交接文档.md) 的发布基线与变更摘要并提交前置变更；随后执行 `npm run bump -- <ver>` 统一修改全部版本声明。
-4. **全量门禁校验**：执行完整 `npm run check`（Windows 下加载 MSVC 环境），全部通过后方可进入提交与打 tag。
-5. **提交并打附注标签**：提交版本升级 commit（标题 `发布：v<ver>`，正文附完整结构化中文变更说明），并创建带同款中文发布说明的附注标签 `git tag -a v<ver> -F <notes-file>`。
-6. **推送并发布到 GitHub Release**：执行 `git push origin main` 与 `git push origin v<ver>` 触发 `.github/workflows/release.yml`，由工作流完成三平台校验打包并将附注标签说明自动写入 GitHub Release 描述；汇报 Actions 运行链接与 Release 地址（需补充或修订描述时使用 `gh release edit`）。
+4. **全量门禁校验**：执行完整 `npm run check`（按当前系统运行：Windows 加载 MSVC 环境、macOS/Linux 直接执行，详见 `gitdock-release` 技能），全部通过后方可进入提交与打 tag。
+5. **提交并打附注标签**：提交版本升级 commit（标题 `发布：v<ver>`，正文附完整结构化中文变更说明），并创建保留 Markdown 二级标题的附注标签 `git tag -a --cleanup=verbatim v<ver> -F <notes-file>`，再用 `git tag -l v<ver> -n30` 核对标题行未被剥离。
+6. **推送并发布到 GitHub Release**：执行 `git push origin main` 与 `git push origin v<ver>` 触发 `.github/workflows/release.yml`（禁止在 CI 完成前本地 `gh release create`，避免空资产污染 `releases/latest`），按 `gitdock-release` 技能核对 Actions 运行状态并汇报链接。
 
 ## 边界
 

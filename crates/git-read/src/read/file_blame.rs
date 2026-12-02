@@ -22,7 +22,9 @@ impl GitReadModule {
     /// 逐行追溯 `path` 在 `oid` 版本中的归属提交。二进制/超大文件只返回降级标记。
     pub fn read_file_blame(&self, oid: &Oid, path: &str) -> Result<FileBlameDto> {
         let path = normalize_repo_path(path)?;
-        let repo = self.repo()?;
+        let mut repo = self.repo()?;
+        // 沿第一父链回溯时会重复解压邻近提交与树对象，启用对象缓存显著减少重复解压。
+        repo.object_cache_size_if_unset(32 * 1024 * 1024);
         let mut dto = FileBlameDto {
             generation: self.fingerprint(&repo)?,
             oid: oid.clone(),

@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { i18next, useI18n } from "../i18n";
 import { useGraph, type GraphLoader } from "../features/graph/useGraph";
+import { workspaceFromStaging } from "../features/repository/workspaceStatus";
 import { errorText } from "../shared/error";
 import { ipc } from "../shared/ipc";
 import type {
@@ -12,11 +13,13 @@ import type {
   RepoStateDto,
   RepositoryChangedDto,
   SettingsDto,
+  StagingStatusDto,
   WorkspaceStatusDto,
 } from "../shared/types";
 import type { RepoOpenResult } from "./useRepoTabs";
 
 const EVENT_REPOSITORY_CHANGED = "repository-changed";
+const WORKSPACE_FOCUS_THROTTLE_MS = 1500;
 
 export interface RepositorySession {
   info: AppInfoDto | null;
@@ -42,6 +45,8 @@ export interface RepositorySession {
   refresh: () => Promise<void>;
   readSnapshot: () => Promise<[RepoStateDto, WorkspaceStatusDto]>;
   applySnapshot: (state: RepoStateDto, status: WorkspaceStatusDto) => void;
+  /** 暂存区刚读出最新状态时顺带回写顶栏工作区徽标，避免两个视图显示不一致。 */
+  syncWorkspaceFromStaging: (repoPath: string, status: StagingStatusDto) => void;
   /** 标签切换/关闭后落地后端返回的活动仓库状态；null 表示回到欢迎页。 */
   applyActiveState: (state: RepoStateDto | null) => Promise<void>;
   /** 标签操作会静默改写 open_repositories；设置弹窗保存前必须拿到最新设置。 */
@@ -86,6 +91,7 @@ export function useRepositorySession({
   const busyRef = useRef(false);
   const activeIdRef = useRef<RepoId | null>(activeRepoId);
   const backgroundRef = useRef(onBackgroundChange);
+  const lastWorkspaceRefreshRef = useRef(0);
   repoRef.current = repo;
   busyRef.current = busy;
   activeIdRef.current = activeRepoId;
@@ -101,11 +107,21 @@ export function useRepositorySession({
   }, []);
 
   const applySnapshot = useCallback((state: RepoStateDto, status: WorkspaceStatusDto) => {
+    lastWorkspaceRefreshRef.current = Date.now();
     setRepo(state);
     setWorkspace(status);
   }, []);
 
+  const syncWorkspaceFromStaging = useCallback((repoPath: string, status: StagingStatusDto) => {
+    if (repoRef.current?.path !== repoPath) {
+      return;
+    }
+    lastWorkspaceRefreshRef.current = Date.now();
+    setWorkspace(workspaceFromStaging(status));
+  }, []);
+
   const applyActiveState = useCallback(async (state: RepoStateDto | null) => {
+    lastWorkspaceRefreshRef.current = Date.now();
     setRepo(state);
     setWorkspace(state ? await ipc.workspaceStatus().catch(() => null) : null);
   }, []);
@@ -141,6 +157,7 @@ export function useRepositorySession({
             if (repoRef.current?.path !== openedPath) {
               return;
             }
+            lastWorkspaceRefreshRef.current = Date.now();
             setWorkspace(status);
             setSettings(settings);
           })
@@ -267,6 +284,48 @@ export function useRepositorySession({
     };
   }, [autoRefresh]);
 
+  // `.git/` 监听不感知工作区文件改动（如外部编辑器修改代码），窗口重获焦点时节流轻刷工作区状态。
+  const refreshWorkspaceOnFocus = useCallback(async () => {
+    const current = repoRef.current;
+    if (!current || current.is_bare || busyRef.current || writeBusyRef.current) {
+      return;
+    }
+    const now = Date.now();
+    if (now - lastWorkspaceRefreshRef.current < WORKSPACE_FOCUS_THROTTLE_MS) {
+      return;
+    }
+    lastWorkspaceRefreshRef.current = now;
+    const targetPath = current.path;
+    try {
+      const status = await ipc.workspaceStatus();
+      if (repoRef.current?.path !== targetPath) {
+        return;
+      }
+      lastWorkspaceRefreshRef.current = Date.now();
+      setWorkspace(status);
+      setChangeTick((tick) => tick + 1);
+    } catch {
+      // 后台焦点轻刷偶发错误静默忽略，避免瞬态锁文件干扰交互。
+    }
+  }, [writeBusyRef]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      void refreshWorkspaceOnFocus();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshWorkspaceOnFocus();
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [refreshWorkspaceOnFocus]);
+
   useEffect(() => {
     if (!toast) {
       return;
@@ -297,6 +356,7 @@ export function useRepositorySession({
     refresh,
     readSnapshot,
     applySnapshot,
+    syncWorkspaceFromStaging,
     applyActiveState,
     reloadSettings,
   };

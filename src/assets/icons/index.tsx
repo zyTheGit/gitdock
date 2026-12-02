@@ -16,6 +16,7 @@ import { unifiedView } from "./unified-view";
 import { wrap } from "./wrap";
 import { whitespace } from "./whitespace";
 import { expand } from "./expand";
+import { expandAll } from "./expand-all";
 import { restore } from "./restore";
 import { zoomOut } from "./zoom-out";
 import { zoomIn } from "./zoom-in";
@@ -23,6 +24,7 @@ import { shell } from "./shell";
 import { fullscreen } from "./fullscreen";
 import { fullscreenRestore } from "./fullscreen-restore";
 import { collapse } from "./collapse";
+import { collapseAll } from "./collapse-all";
 import { chevronDown } from "./chevron-down";
 import { play } from "./play";
 import { stop } from "./stop";
@@ -61,6 +63,7 @@ const ICONS = {
   wrap,
   whitespace,
   expand,
+  expandAll,
   restore,
   zoomOut,
   zoomIn,
@@ -68,6 +71,7 @@ const ICONS = {
   fullscreen,
   fullscreenRestore,
   collapse,
+  collapseAll,
   chevronDown,
   play,
   stop,

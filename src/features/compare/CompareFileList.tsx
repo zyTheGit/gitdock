@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent } from "react";
+import { useMemo, type MouseEvent } from "react";
 import { Icon } from "../../assets/icons";
 import { useI18n } from "../../i18n";
 import { FileListModeToggle } from "../../shared/FileListModeToggle";
@@ -6,6 +6,7 @@ import { buildFileTree, flattenVisibleTree, type FileTreeRow } from "../../share
 import { STATUS_LETTER } from "../../shared/fileStatus";
 import type { ChangedFileDto } from "../../shared/types";
 import { useFileListMode } from "../../shared/useFileListMode";
+import { useTreeCollapse } from "../../shared/useTreeCollapse";
 
 interface CompareFileListProps {
   files: ChangedFileDto[];
@@ -35,8 +36,8 @@ export function CompareFileList({
 }: CompareFileListProps) {
   const { t } = useI18n();
   const [mode, setMode] = useFileListMode();
-  const [collapsedDirs, setCollapsedDirs] = useState<ReadonlySet<string>>(() => new Set());
   const tree = useMemo(() => buildFileTree(files), [files]);
+  const { collapsedDirs, toggleDir, actions: treeActions } = useTreeCollapse(tree);
   const rows = useMemo<FileTreeRow<ChangedFileDto>[]>(() => {
     if (mode === "tree") {
       return flattenVisibleTree(tree, collapsedDirs);
@@ -52,22 +53,13 @@ export function CompareFileList({
     }));
   }, [mode, tree, files, collapsedDirs]);
 
-  const toggleDir = (path: string) =>
-    setCollapsedDirs((current) => {
-      const next = new Set(current);
-      if (next.has(path)) {
-        next.delete(path);
-      } else {
-        next.add(path);
-      }
-      return next;
-    });
-
   return (
     <div className="detail-files">
       <div className="detail-files-head">
         <h3>{t("compare.changedFiles", { n: files.length })}</h3>
-        {files.length > 0 && <FileListModeToggle mode={mode} onChange={setMode} />}
+        {files.length > 0 && (
+          <FileListModeToggle mode={mode} onChange={setMode} treeActions={treeActions} />
+        )}
       </div>
       {files.length === 0 ? (
         <p className="muted">{t("compare.noFileChanges")}</p>

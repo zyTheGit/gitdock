@@ -40,6 +40,8 @@ interface StagingViewProps {
   onExit: () => void;
   actionHandlersRef: StagingActionBridgeRef;
   onSelectionChange?: (selection: StagingActionSelection | null) => void;
+  /** 暂存区拉到最新状态后通知外部同步工作区徽标计数。 */
+  onStatusLoaded?: (repoPath: string, status: StagingStatusDto) => void;
 }
 
 
@@ -56,6 +58,7 @@ export function StagingView({
   onExit,
   actionHandlersRef,
   onSelectionChange,
+  onStatusLoaded,
 }: StagingViewProps) {
   const { t } = useI18n();
   const [fileListMode, setFileListMode] = useFileListMode();
@@ -73,14 +76,18 @@ export function StagingView({
 
   const busyRef = useRef(false);
   const requestIdRef = useRef(0);
+  const repoPathRef = useRef(repo.path);
   const onBusyChangeRef = useRef(onBusyChange);
   const onMutatedRef = useRef(onMutated);
   const onExitRef = useRef(onExit);
   const onSelectionChangeRef = useRef(onSelectionChange);
+  const onStatusLoadedRef = useRef(onStatusLoaded);
+  repoPathRef.current = repo.path;
   onBusyChangeRef.current = onBusyChange;
   onMutatedRef.current = onMutated;
   onExitRef.current = onExit;
   onSelectionChangeRef.current = onSelectionChange;
+  onStatusLoadedRef.current = onStatusLoaded;
 
   // ref 与父级互斥同步更新，不能等 busy state 的 effect 落地。
   const setBusy = useCallback((value: boolean) => {
@@ -92,18 +99,25 @@ export function StagingView({
   useEffect(() => () => onBusyChangeRef.current(false), []);
 
   const load = useCallback(async (quiet = false): Promise<StagingStatusDto | null> => {
+    const targetPath = repoPathRef.current;
     if (!quiet) {
       setLoading(true);
     }
     try {
       const next = await ipc.stagingStatus();
+      if (repoPathRef.current !== targetPath) {
+        return null;
+      }
       setStatus(next);
+      onStatusLoadedRef.current?.(targetPath, next);
       return next;
     } catch (err) {
-      setError(errorText(err));
+      if (repoPathRef.current === targetPath) {
+        setError(errorText(err));
+      }
       return null;
     } finally {
-      if (!quiet) {
+      if (!quiet && repoPathRef.current === targetPath) {
         setLoading(false);
       }
     }

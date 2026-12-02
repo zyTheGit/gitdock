@@ -1,7 +1,9 @@
-import type { MouseEvent as ReactMouseEvent } from "react";
+import { useMemo, type MouseEvent as ReactMouseEvent } from "react";
 import { useI18n } from "../../i18n";
 import { FileListModeToggle } from "../../shared/FileListModeToggle";
+import { buildFileTree } from "../../shared/fileTree";
 import type { FileListMode } from "../../shared/useFileListMode";
+import { useTreeCollapse } from "../../shared/useTreeCollapse";
 import type { StagingFileDto } from "../../shared/types";
 import { StagingFileList, sideKey, type Side } from "./StagingFileList";
 
@@ -42,6 +44,8 @@ export function StagingGroup({
   onContextMenu,
 }: StagingGroupProps) {
   const { t } = useI18n();
+  const tree = useMemo(() => buildFileTree(files), [files]);
+  const treeCollapse = useTreeCollapse(tree);
   const selectedPaths = files
     .filter((file) => checked[sideKey(side, file.path)])
     .map((file) => file.path);
@@ -73,7 +77,12 @@ export function StagingGroup({
           <strong>{title}</strong>
         </label>
         <span className="muted">{files.length}</span>
-        <FileListModeToggle mode={mode} onChange={onModeChange} className="staging-mode-toggle" />
+        <FileListModeToggle
+          mode={mode}
+          onChange={onModeChange}
+          treeActions={treeCollapse.actions}
+          className="staging-mode-toggle"
+        />
         <div className="staging-group-actions">
           <button
             disabled={selectedPaths.length === 0 || disabled}
@@ -106,6 +115,10 @@ export function StagingGroup({
         <StagingFileList
           side={side}
           files={files}
+          mode={mode}
+          tree={tree}
+          collapsedDirs={treeCollapse.collapsedDirs}
+          onToggleDir={treeCollapse.toggleDir}
           activePath={activePath}
           checked={checked}
           disabled={disabled}

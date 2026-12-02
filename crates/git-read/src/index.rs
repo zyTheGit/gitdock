@@ -89,6 +89,87 @@ impl GraphIndex {
         }
         out
     }
+
+    /// 返回第 `index` 行提交的第一父 OID（`file_history` 按第一父比较时避免重读 commit 的父列表）。
+    pub fn first_parent_at(&self, index: usize) -> Option<&Oid> {
+        let (&start, &end) = (
+            self.parent_offsets.get(index)?,
+            self.parent_offsets.get(index + 1)?,
+        );
+        if start >= end {
+            return None;
+        }
+        let &parent_idx = self.parent_indices.get(start as usize)?;
+        if parent_idx == EXTERNAL_PARENT {
+            self.external_parents.get(&(index as u32, 0))
+        } else {
+            self.order.get(parent_idx as usize)
+        }
+    }
+
+    /// 从已缓存的同代际父索引中纯内存派生指定提交的可达子图索引，保持既有严格拓扑序。
+    /// 若提交不在当前索引或沿途遇到外部父节点（如 shallow 边界或分叉分支超出 HEAD），
+    /// 返回 `None` 交由调用方回退到完整遍历。
+    pub fn derive_commit_subgraph(&self, root_oid: &Oid, view_key: &str) -> Option<GraphIndex> {
+        let root_idx = self.position(root_oid)?;
+        let n = self.order.len();
+        let mut reachable = vec![false; n];
+        let mut stack = vec![root_idx];
+        reachable[root_idx] = true;
+        while let Some(idx) = stack.pop() {
+            let start = *self.parent_offsets.get(idx)? as usize;
+            let end = *self.parent_offsets.get(idx + 1)? as usize;
+            for &parent_idx in &self.parent_indices[start..end] {
+                if parent_idx == EXTERNAL_PARENT {
+                    return None;
+                }
+                let parent = parent_idx as usize;
+                if !reachable[parent] {
+                    reachable[parent] = true;
+                    stack.push(parent);
+                }
+            }
+        }
+
+        let count = reachable.iter().filter(|&&keep| keep).count();
+        let mut old_to_new = vec![0u32; n];
+        let mut order = Vec::with_capacity(count);
+        let mut positions = HashMap::with_capacity(count);
+        for (old_idx, &keep) in reachable.iter().enumerate() {
+            if keep {
+                let new_idx = order.len();
+                old_to_new[old_idx] = new_idx as u32;
+                let oid = self.order[old_idx].clone();
+                positions.insert(oid.clone(), new_idx);
+                order.push(oid);
+            }
+        }
+
+        let mut parent_offsets = Vec::with_capacity(count + 1);
+        let mut parent_indices = Vec::with_capacity(count);
+        parent_offsets.push(0);
+        for (old_idx, &keep) in reachable.iter().enumerate() {
+            if !keep {
+                continue;
+            }
+            let start = self.parent_offsets[old_idx] as usize;
+            let end = self.parent_offsets[old_idx + 1] as usize;
+            for &parent_idx in &self.parent_indices[start..end] {
+                parent_indices.push(old_to_new[parent_idx as usize]);
+            }
+            parent_offsets.push(parent_indices.len() as u32);
+        }
+
+        Some(GraphIndex {
+            view_key: view_key.to_owned(),
+            generation: self.generation,
+            order,
+            parent_offsets,
+            parent_indices,
+            external_parents: HashMap::new(),
+            positions,
+        })
+    }
 }
 
 struct RawGraph {

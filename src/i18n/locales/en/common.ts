@@ -11,6 +11,9 @@ const common = {
   fileListModeLabel: "File list view",
   fileListModeFlat: "Flat list",
   fileListModeTree: "Directory tree",
+  fileTreeActionsLabel: "Directory tree expand and collapse",
+  fileTreeExpandAll: "Expand all",
+  fileTreeCollapseAll: "Collapse all",
 } satisfies CommonMessages;
 
 export default common;

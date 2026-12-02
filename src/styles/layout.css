@@ -302,6 +302,11 @@
   color: var(--text);
 }
 
+.update-status-chip.is-ready {
+  color: var(--accent);
+  font-weight: 500;
+}
+
 .update-status-dot {
   width: 5px;
   height: 5px;

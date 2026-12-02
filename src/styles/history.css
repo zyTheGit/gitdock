@@ -198,11 +198,15 @@
 
 .history-entry:hover:not(:disabled) {
   background: var(--row-hover);
-  border-color: var(--row-divider);
+  border-color: transparent;
+  border-bottom-color: var(--row-divider);
 }
 
-.history-entry.active {
-  background: var(--accent-weak);
+.history-entry.active,
+.history-entry.active:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: transparent;
+  border-bottom-color: var(--row-divider);
   box-shadow: inset 2px 0 var(--accent);
 }
 
