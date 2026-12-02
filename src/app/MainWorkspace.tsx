@@ -30,6 +30,7 @@ import type {
   ExternalToolConfig,
   GraphScope,
   RepoStateDto,
+  StagingStatusDto,
 } from "../shared/types";
 
 const CompareView = lazy(() =>
@@ -103,6 +104,7 @@ interface MainWorkspaceProps {
   stagingMutated: (message: string) => Promise<void>;
   stagingActionHandlersRef: StagingActionBridgeRef;
   onStagingSelectionChange: (selection: StagingActionSelection | null) => void;
+  onStagingStatusLoaded: (repoPath: string, status: StagingStatusDto) => void;
   reflogOpen: boolean;
   setReflogOpen: (open: boolean) => void;
   reflogWriteDisabled: boolean;
@@ -144,6 +146,7 @@ export function MainWorkspace({
   stagingMutated,
   stagingActionHandlersRef,
   onStagingSelectionChange,
+  onStagingStatusLoaded,
   reflogOpen,
   setReflogOpen,
   reflogWriteDisabled,
@@ -250,6 +253,7 @@ export function MainWorkspace({
               onExit={() => setMode("graph")}
               actionHandlersRef={stagingActionHandlersRef}
               onSelectionChange={onStagingSelectionChange}
+              onStatusLoaded={onStagingStatusLoaded}
             />
           </Suspense>
         ) : (

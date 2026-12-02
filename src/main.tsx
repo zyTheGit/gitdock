@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { initI18n } from "./i18n";
 import { ipc } from "./shared/ipc";
+import { installNativeContextMenuGuard } from "./shared/nativeContextMenu";
 import "./styles.css";
 
 const savedTheme = localStorage.getItem("gitdock.theme");
@@ -12,6 +13,8 @@ if (savedTheme === "light" || savedTheme === "dark") {
 
 // 语言在首帧前同步就绪：本地镜像保证不闪变，settings.json 的权威值由 App 启动后校正。
 initI18n();
+// 禁用 WebView2/WebKit 默认页面右键菜单（如「另存为」「打印」「检查」），保留可编辑文本输入框内菜单。
+installNativeContextMenuGuard();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

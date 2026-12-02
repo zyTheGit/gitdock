@@ -1,7 +1,6 @@
 import {
   useMemo,
   useRef,
-  useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
@@ -9,15 +8,15 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { Icon } from "../../assets/icons";
 import { useI18n } from "../../i18n";
 import {
-  buildFileTree,
   collectFiles,
   flattenVisibleTree,
+  type FileTreeDir,
   type FileTreeNode,
   type FileTreeRow,
 } from "../../shared/fileTree";
 import { STATUS_LETTER, statusLabelKey } from "../../shared/fileStatus";
 import type { StagingFileDto } from "../../shared/types";
-import { useFileListMode } from "../../shared/useFileListMode";
+import type { FileListMode } from "../../shared/useFileListMode";
 
 /** 暂存区列别：未暂存或已暂存。 */
 export type Side = "staged" | "unstaged";
@@ -39,6 +38,10 @@ function pathLabel(file: StagingFileDto): string {
 interface StagingFileListProps {
   side: Side;
   files: StagingFileDto[];
+  mode: FileListMode;
+  tree: FileTreeDir<StagingFileDto>[];
+  collapsedDirs: ReadonlySet<string>;
+  onToggleDir: (path: string) => void;
   /** 当前列选中的文件路径（与另一列的选择互不影响）。 */
   activePath: string | null;
   checked: Record<string, boolean>;
@@ -56,6 +59,10 @@ interface StagingFileListProps {
 export function StagingFileList({
   side,
   files,
+  mode,
+  tree,
+  collapsedDirs,
+  onToggleDir,
   activePath,
   checked,
   disabled,
@@ -66,9 +73,6 @@ export function StagingFileList({
   onRowContextMenu,
 }: StagingFileListProps) {
   const { t } = useI18n();
-  const [mode] = useFileListMode();
-  const [collapsedDirs, setCollapsedDirs] = useState<ReadonlySet<string>>(() => new Set());
-  const tree = useMemo(() => buildFileTree(files), [files]);
   const rows = useMemo<FileTreeRow<StagingFileDto>[]>(() => {
     if (mode === "tree") {
       return flattenVisibleTree(tree, collapsedDirs);
@@ -102,17 +106,6 @@ export function StagingFileList({
     walk(tree);
     return map;
   }, [tree]);
-
-  const toggleDir = (path: string) =>
-    setCollapsedDirs((current) => {
-      const next = new Set(current);
-      if (next.has(path)) {
-        next.delete(path);
-      } else {
-        next.add(path);
-      }
-      return next;
-    });
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -168,7 +161,7 @@ export function StagingFileList({
         <button
           className="staging-dir-toggle"
           aria-expanded={!collapsedDirs.has(row.path)}
-          onClick={() => toggleDir(row.path)}
+          onClick={() => onToggleDir(row.path)}
           title={row.path}
         >
           <Icon name="chevronDown" className="file-tree-chevron" />

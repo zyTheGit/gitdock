@@ -348,6 +348,7 @@ export function AppShell({
           stagingMutated={stagingMutated}
           stagingActionHandlersRef={stagingActionHandlersRef}
           onStagingSelectionChange={setStagingSelection}
+          onStagingStatusLoaded={session.syncWorkspaceFromStaging}
           reflogOpen={reflogOpen}
           setReflogOpen={setReflogOpen}
           reflogWriteDisabled={noticeBusy || write.disabled}

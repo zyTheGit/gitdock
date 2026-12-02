@@ -11,6 +11,9 @@ const common = {
   fileListModeLabel: "文件列表视图",
   fileListModeFlat: "扁平列表",
   fileListModeTree: "目录树",
+  fileTreeActionsLabel: "目录树展开与折叠",
+  fileTreeExpandAll: "全部展开",
+  fileTreeCollapseAll: "全部折叠",
 } as const;
 
 export default common;

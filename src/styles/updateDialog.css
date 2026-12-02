@@ -129,12 +129,6 @@
   color: var(--ok);
 }
 
-.update-confirm-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .update-linux-cmd {
   display: flex;
   align-items: center;

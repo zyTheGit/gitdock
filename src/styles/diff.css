@@ -245,7 +245,7 @@
   margin-top: 2px;
 }
 
-.expanded-files button {
+.expanded-files ul button {
   width: 100%;
   display: flex;
   align-items: center;
@@ -259,7 +259,7 @@
   white-space: nowrap;
 }
 
-.expanded-files button.active {
+.expanded-files ul button.active {
   background: var(--accent-soft);
 }
 
@@ -498,11 +498,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.expanded-files .view-toggle.file-list-toggle button {
-  width: 22px;
-  height: 18px;
 }
 
 .expanded-files .file-tree-dir .file-tree-name {

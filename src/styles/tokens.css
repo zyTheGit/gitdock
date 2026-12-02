@@ -222,6 +222,7 @@
   }
 
   .graph-row.selected,
+  .history-entry.active,
   .staging-row.active,
   .repo-menu-item.active,
   .branch-item.active,

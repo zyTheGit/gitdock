@@ -302,3 +302,71 @@ fn nested_path_history_with_unrelated_subtrees_matches_exact_commits() {
         .collect();
     assert_eq!(head_oids, vec![c2.as_str(), c1.as_str()]);
 }
+
+#[test]
+fn non_head_commit_history_derives_subgraph_after_graph_cache_warmed() {
+    let (dir, oids) = linear_repo("git-graph-file-history-subgraph");
+    let (root, change1) = (&oids[0], &oids[2]);
+    let read = open(&dir);
+    // 先加载图谱页预热 HEAD 的 GraphIndex 内存缓存，再查询非 HEAD 历史提交的文件历史。
+    let _page = read
+        .read_graph_page(&git_core::GraphScope::Head, None, 50)
+        .expect("预热图谱缓存");
+
+    let derived = read
+        .read_file_history("a.txt", Some(change1.as_str()), None, 50)
+        .expect("从缓存子图派生非 HEAD 提交的文件历史");
+    let actual: Vec<&str> = derived
+        .entries
+        .iter()
+        .map(|e| e.commit.oid.as_str())
+        .collect();
+    assert_eq!(actual, vec![change1.as_str(), root.as_str()]);
+
+    // 再次查询同一提交应命中 history_index_cache 返回一致结果。
+    let repeat = read
+        .read_file_history("a.txt", Some(change1.as_str()), None, 50)
+        .expect("重复命中文件历史子图缓存");
+    let repeat_oids: Vec<&str> = repeat
+        .entries
+        .iter()
+        .map(|e| e.commit.oid.as_str())
+        .collect();
+    assert_eq!(repeat_oids, actual);
+}
+
+#[test]
+fn path_file_replaced_by_directory_is_detected_by_sync_tree_pruning() {
+    let dir = fresh_repo("git-graph-file-history-dir-replace");
+    write(&dir.join("mod"), "plain file\n");
+    git_ok(&dir, &["add", "-A"]);
+    git_ok(&dir, &["commit", "-q", "-m", "file mod"]);
+    let _c1 = read_oid(&dir, "HEAD");
+
+    // 移除同名文件并建立同名目录及目标子文件。
+    git_ok(&dir, &["rm", "-q", "mod"]);
+    std::fs::create_dir_all(dir.join("mod")).expect("创建目录 mod");
+    write(&dir.join("mod/item.txt"), "inside dir\n");
+    git_ok(&dir, &["add", "-A"]);
+    git_ok(&dir, &["commit", "-q", "-m", "replace file with dir"]);
+    let c2 = read_oid(&dir, "HEAD");
+
+    let c3 = commit(&dir, "mod/item.txt", "updated inside dir\n", "update item");
+
+    let read = open(&dir);
+    let page = read
+        .read_file_history("mod/item.txt", None, None, 50)
+        .expect("读取目录替换场景单文件历史");
+    let actual: Vec<(&str, FileStatus)> = page
+        .entries
+        .iter()
+        .map(|e| (e.commit.oid.as_str(), e.status))
+        .collect();
+    assert_eq!(
+        actual,
+        vec![
+            (c3.as_str(), FileStatus::Modified),
+            (c2.as_str(), FileStatus::Added),
+        ]
+    );
+}

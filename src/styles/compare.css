@@ -534,6 +534,7 @@
   width: 100%;
 }
 
+.compare-side .detail-files-head .file-list-controls,
 .compare-side .detail-files-head .view-toggle.file-list-toggle {
   flex: none;
 }

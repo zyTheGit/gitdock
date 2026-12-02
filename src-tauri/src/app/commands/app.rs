@@ -5,7 +5,7 @@ use std::sync::Arc;
 use git_core::{ErrorCode, Result, UserVisibleError};
 use git_read::{detect_git_version, MINIMUM_GIT_VERSION};
 use serde::Serialize;
-use tauri::State;
+use tauri::{Manager, State};
 
 use super::{blocking, Shared};
 use crate::app::platform;
@@ -110,7 +110,7 @@ pub fn cancel_update_download(state: State<'_, Shared>) -> Result<()> {
     Ok(())
 }
 
-/// 按当前平台启动或定位已校验的更新安装包（Windows 拉起向导后优雅退出以释放 exe 锁）。
+/// 按当前平台启动或定位已校验的更新安装包（Windows 以被动更新并自动重启模式拉起安装程序后优雅退出释放 exe 锁）。
 #[tauri::command]
 pub async fn install_downloaded_update(
     state: State<'_, Shared>,
@@ -129,6 +129,14 @@ pub async fn install_downloaded_update(
     .await?;
     if result.mode == platform::InstallerLaunchMode::LaunchedExit {
         state.terminals.close_all();
+        // `app.exit(0)` 会跳过 `CloseRequested`，退出前先落盘当前窗口尺寸与最大化状态以便更新重启后恢复。
+        if let Some(window) = app.get_webview_window("main") {
+            if let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) {
+                let logical = size.to_logical::<u32>(scale);
+                let maximized = window.is_maximized().unwrap_or(false);
+                state.save_window_geometry(logical.width, logical.height, maximized);
+            }
+        }
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(300));
             app.exit(0);

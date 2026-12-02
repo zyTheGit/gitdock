@@ -16,6 +16,7 @@ import type {
   RepoStateDto,
 } from "../../shared/types";
 import { useFileListMode } from "../../shared/useFileListMode";
+import { useTreeCollapse } from "../../shared/useTreeCollapse";
 import { FileDiffView } from "../diff/FileDiffView";
 import { fileHistoryMenuItems } from "../history/menuItems";
 import { useBranchesContaining, useCommitDetail, useFileDiff } from "./useCommitDetail";
@@ -123,8 +124,8 @@ export function CommitDetailPane({
   const baseOid = detail.data?.parents[0] ?? null;
 
   const [listMode, setListMode] = useFileListMode();
-  const [collapsedDirs, setCollapsedDirs] = useState<ReadonlySet<string>>(() => new Set());
   const fileTree = useMemo(() => buildFileTree(files), [files]);
+  const { collapsedDirs, toggleDir, actions: treeActions } = useTreeCollapse(fileTree);
   // 扁平 / 目录树统一成扁平行：虚拟滚动只按行索引取数据，不递归挂载 DOM。
   const rows = useMemo<FileTreeRow<ChangedFileDto>[]>(() => {
     if (listMode === "tree") {
@@ -140,17 +141,6 @@ export function CommitDetailPane({
       dirPath: "",
     }));
   }, [listMode, fileTree, files, collapsedDirs]);
-
-  const toggleDir = (path: string) =>
-    setCollapsedDirs((current) => {
-      const next = new Set(current);
-      if (next.has(path)) {
-        next.delete(path);
-      } else {
-        next.add(path);
-      }
-      return next;
-    });
 
   const fileScrollRef = useRef<HTMLDivElement>(null);
   // 变更文件列表虚拟化：大合并提交数千文件时只渲染可视行。
@@ -296,7 +286,11 @@ export function CommitDetailPane({
                 <div className="detail-files-head">
                   <h3>{t("detail.changedFiles", { n: files.length })}</h3>
                   {files.length > 0 && (
-                    <FileListModeToggle mode={listMode} onChange={setListMode} />
+                    <FileListModeToggle
+                      mode={listMode}
+                      onChange={setListMode}
+                      treeActions={treeActions}
+                    />
                   )}
                 </div>
                 {files.length === 0 ? (

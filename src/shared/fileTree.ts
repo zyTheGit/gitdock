@@ -138,6 +138,21 @@ export function countFiles<T extends FileTreeItem>(node: FileTreeDir<T>): number
   return total;
 }
 
+/** 收集目录树中全部目录节点的路径（包含压缩链与嵌套子目录），供「全部折叠」使用。 */
+export function collectDirPaths<T extends FileTreeItem>(nodes: readonly FileTreeNode<T>[]): string[] {
+  const dirs: string[] = [];
+  const walk = (children: readonly FileTreeNode<T>[]) => {
+    for (const node of children) {
+      if (node.kind === "dir") {
+        dirs.push(node.path);
+        walk(node.children);
+      }
+    }
+  };
+  walk(nodes);
+  return dirs;
+}
+
 /** 收集目录下全部条目（保持树内顺序），供目录级批量操作使用。 */
 export function collectFiles<T extends FileTreeItem>(node: FileTreeDir<T>): T[] {
   const out: T[] = [];

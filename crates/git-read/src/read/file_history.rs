@@ -10,6 +10,7 @@ use git_core::{
     decode_cursor, encode_cursor, ErrorCode, FileHistoryEntryDto, FileHistoryPageDto, FileStatus,
     GraphScope, Oid, Result, UserVisibleError,
 };
+use gix::prelude::FindExt;
 
 use super::{commit_summary, gix_error, GitReadModule, MAX_PAGE_LIMIT};
 use crate::index::{self, GraphIndex};
@@ -17,6 +18,9 @@ use crate::util::{gix_oid, normalize_repo_path};
 
 /// 单次请求最多扫描的提交数：文件长期未改时避免一次扫穿全库。
 const MAX_SCAN: usize = 20_000;
+/// 首次打开且已命中至少一条提交时的扫描软预算：先行返回首屏结果并让前端按游标续页，
+/// 防止冷门历史把弹窗首帧卡死在全页 20,000 次提交扫描上。
+const FIRST_PAGE_HIT_SCAN_BUDGET: usize = 2_000;
 
 impl GitReadModule {
     /// 读取一页单文件历史。`oid_or_scope` 解析规则见 ADR-0031 §2.4。
@@ -29,22 +33,28 @@ impl GitReadModule {
     ) -> Result<FileHistoryPageDto> {
         let limit = limit.clamp(1, MAX_PAGE_LIMIT);
         let path = normalize_repo_path(path)?;
-        let repo = self.repo()?;
+        let mut repo = self.repo()?;
+        // 历史扫描会反复读取提交头与高层公共目录树；开启对象缓存避免重复 zlib 解压与 delta 重建。
+        repo.object_cache_size_if_unset(32 * 1024 * 1024);
         let generation = self.fingerprint(&repo)?;
         let (view_key, index) = self.history_index(&repo, oid_or_scope, generation)?;
         let start = start_from_cursor(&index, &view_key, generation, cursor)?;
 
+        let first_page = cursor.is_none();
         let mut entries: Vec<FileHistoryEntryDto> = Vec::new();
         let mut processed: Option<Oid> = None;
         let end_of_scan = (start + MAX_SCAN).min(index.order.len());
         let snapshot = self.refs_snapshot(&repo, generation)?;
         let mut lookup = PathLookupCache::new(&path);
-        for oid in &index.order[start..end_of_scan] {
-            if entries.len() >= limit {
+        for (offset, oid) in index.order[start..end_of_scan].iter().enumerate() {
+            if entries.len() >= limit
+                || (first_page && !entries.is_empty() && offset >= FIRST_PAGE_HIT_SCAN_BUDGET)
+            {
                 break;
             }
             processed = Some(oid.clone());
-            if let Some(status) = lookup.path_status(&repo, oid)? {
+            let first_parent = index.first_parent_at(start + offset);
+            if let Some(status) = lookup.path_status(&repo, oid, first_parent)? {
                 entries.push(FileHistoryEntryDto {
                     commit: commit_summary(&repo, oid, &snapshot.badges)?,
                     status,
@@ -87,21 +97,38 @@ impl GitReadModule {
             }
             FileHistoryScope::Commit(oid) => {
                 let view_key = format!("commit:{oid}");
+                if let Some(cached) = self.history_index_cache.lock().as_ref() {
+                    if cached.generation == generation && cached.view_key == view_key {
+                        return Ok((view_key, Arc::clone(cached)));
+                    }
+                }
                 let snapshot = self.refs_snapshot(repo, generation)?;
-                // 起点恰好为当前 HEAD 时复用 HEAD 索引（共享内存/磁盘与遍历结果）；
-                // 其他旧提交不落盘写入临时文件，避免 I/O 卡顿并挤占图谱缓存配额。
-                let index = if snapshot.head.oid.as_ref() == Some(&oid) {
+                // 起点恰好为当前 HEAD 时直接复用 HEAD 图谱索引。
+                if snapshot.head.oid.as_ref() == Some(&oid) {
                     let head_key = GraphScope::Head.view_key();
-                    self.build_index(repo, &GraphScope::Head, &head_key, generation)?
-                } else {
-                    Arc::new(index::build(
+                    let index = self.build_index(repo, &GraphScope::Head, &head_key, generation)?;
+                    return Ok((view_key, index));
+                }
+                // 优先从当前同代际主图谱索引纯内存派生子图（< 1ms），避免再次全仓 rev_walk + 排序。
+                let derived = {
+                    let guard = self.index_cache.lock();
+                    guard
+                        .as_ref()
+                        .filter(|cached| cached.generation == generation)
+                        .and_then(|cached| cached.derive_commit_subgraph(&oid, &view_key))
+                        .map(Arc::new)
+                };
+                let index = match derived {
+                    Some(subgraph) => subgraph,
+                    None => Arc::new(index::build(
                         repo,
                         std::slice::from_ref(&oid),
                         &view_key,
                         generation,
                         None,
-                    )?)
+                    )?),
                 };
+                *self.history_index_cache.lock() = Some(Arc::clone(&index));
                 Ok((view_key, index))
             }
         }
@@ -110,14 +137,16 @@ impl GitReadModule {
 
 type TreeLookupHit = Option<(gix::object::tree::EntryMode, gix::ObjectId)>;
 
-/// 单次文件历史扫描期间的记忆化路径查找器：
-/// 1. 路径段预先切为 `&[u8]`，遍历树条目时按原始字节比对（零 `String` 分配）；
-/// 2. 缓存 `(tree_id, depth)` 查找到达末端的条目，未改动的子树与目录前缀直接 O(1) 命中；
-/// 3. 缓存 `commit_id -> root_tree_id`，相邻提交与父提交不重复读取 commit 对象。
+/// 单次文件历史扫描期间的记忆化同步树剪枝查找器：
+/// 1. 使用 `find_commit_iter` + `commit_trees` 仅解析 root tree OID（跳过正文/作者），避免重复读取；
+/// 2. 使用 `find_tree_iter` 复用单缓冲区按原始字节比对树条目（零每树堆分配）；
+/// 3. 逐层同步比对父子树在同一路径段下的直接子项，未改动的祖先目录在顶层即 O(1) 短路返回。
 struct PathLookupCache<'a> {
     parts: Vec<&'a [u8]>,
-    tree_entries: HashMap<(gix::ObjectId, usize), TreeLookupHit>,
+    child_entries: HashMap<(gix::ObjectId, usize), TreeLookupHit>,
     commit_trees: HashMap<gix::ObjectId, gix::ObjectId>,
+    commit_buf: Vec<u8>,
+    tree_buf: Vec<u8>,
 }
 
 impl<'a> PathLookupCache<'a> {
@@ -129,8 +158,10 @@ impl<'a> PathLookupCache<'a> {
             .collect();
         Self {
             parts,
-            tree_entries: HashMap::new(),
+            child_entries: HashMap::new(),
             commit_trees: HashMap::new(),
+            commit_buf: Vec::new(),
+            tree_buf: Vec::new(),
         }
     }
 
@@ -142,13 +173,17 @@ impl<'a> PathLookupCache<'a> {
         if let Some(&tree_id) = self.commit_trees.get(&commit_id) {
             return Ok(tree_id);
         }
-        let commit = repo.find_commit(commit_id).map_err(gix_error)?;
-        let tree_id = commit.tree_id().map_err(gix_error)?.detach();
+        let tree_id = repo
+            .objects
+            .find_commit_iter(&commit_id, &mut self.commit_buf)
+            .map_err(gix_error)?
+            .tree_id()
+            .map_err(gix_error)?;
         self.commit_trees.insert(commit_id, tree_id);
         Ok(tree_id)
     }
 
-    fn lookup_at(
+    fn child_entry(
         &mut self,
         repo: &gix::Repository,
         tree_id: gix::ObjectId,
@@ -157,64 +192,113 @@ impl<'a> PathLookupCache<'a> {
         let Some(&target_part) = self.parts.get(depth) else {
             return Ok(None);
         };
-        if let Some(&cached) = self.tree_entries.get(&(tree_id, depth)) {
+        if let Some(&cached) = self.child_entries.get(&(tree_id, depth)) {
             return Ok(cached);
         }
-        let tree = repo.find_tree(tree_id).map_err(gix_error)?;
-        let mut matched: Option<(gix::object::tree::EntryMode, gix::ObjectId)> = None;
-        for entry in tree.iter() {
+        let mut iter = repo
+            .objects
+            .find_tree_iter(&tree_id, &mut self.tree_buf)
+            .map_err(gix_error)?;
+        let mut matched: TreeLookupHit = None;
+        for entry in &mut iter {
             let entry = entry.map_err(gix_error)?;
-            let name: &[u8] = entry.filename().as_ref();
+            let name: &[u8] = entry.filename.as_ref();
             if name == target_part {
-                matched = Some((entry.mode(), entry.oid().to_owned()));
+                matched = Some((entry.mode, entry.oid.to_owned()));
                 break;
             }
         }
-        let result = match matched {
-            Some((mode, oid)) if depth + 1 == self.parts.len() => Some((mode, oid)),
-            Some((mode, child_tree)) if mode.is_tree() => {
-                self.lookup_at(repo, child_tree, depth + 1)?
+        self.child_entries.insert((tree_id, depth), matched);
+        Ok(matched)
+    }
+
+    fn lookup_leaf(
+        &mut self,
+        repo: &gix::Repository,
+        mut tree_id: gix::ObjectId,
+        mut depth: usize,
+    ) -> Result<TreeLookupHit> {
+        loop {
+            let Some((mode, oid)) = self.child_entry(repo, tree_id, depth)? else {
+                return Ok(None);
+            };
+            if depth + 1 == self.parts.len() {
+                return Ok(Some((mode, oid)));
             }
-            _ => None,
-        };
-        self.tree_entries.insert((tree_id, depth), result);
-        Ok(result)
+            if !mode.is_tree() {
+                return Ok(None);
+            }
+            tree_id = oid;
+            depth += 1;
+        }
+    }
+
+    /// 沿路径段同步比对父子树：同深度下目录/条目 OID 相同立刻返回 None，不穿透无关子树。
+    fn path_status_between(
+        &mut self,
+        repo: &gix::Repository,
+        old_tree: Option<gix::ObjectId>,
+        new_tree: Option<gix::ObjectId>,
+        depth: usize,
+    ) -> Result<Option<FileStatus>> {
+        if old_tree == new_tree {
+            return Ok(None);
+        }
+        match (old_tree, new_tree) {
+            (None, Some(new_id)) => Ok(self
+                .lookup_leaf(repo, new_id, depth)?
+                .map(|_| FileStatus::Added)),
+            (Some(old_id), None) => Ok(self
+                .lookup_leaf(repo, old_id, depth)?
+                .map(|_| FileStatus::Deleted)),
+            (None, None) => Ok(None),
+            (Some(old_id), Some(new_id)) => {
+                let old_child = self.child_entry(repo, old_id, depth)?;
+                let new_child = self.child_entry(repo, new_id, depth)?;
+                if old_child == new_child {
+                    return Ok(None);
+                }
+                if depth + 1 == self.parts.len() {
+                    return Ok(classify_leaf(old_child, new_child));
+                }
+                let next_old = old_child.and_then(|(mode, oid)| mode.is_tree().then_some(oid));
+                let next_new = new_child.and_then(|(mode, oid)| mode.is_tree().then_some(oid));
+                self.path_status_between(repo, next_old, next_new, depth + 1)
+            }
+        }
     }
 
     /// 该提交相对第一父对目标路径的改动类型；未改动返回 None。
-    fn path_status(&mut self, repo: &gix::Repository, oid: &Oid) -> Result<Option<FileStatus>> {
+    fn path_status(
+        &mut self,
+        repo: &gix::Repository,
+        oid: &Oid,
+        first_parent: Option<&Oid>,
+    ) -> Result<Option<FileStatus>> {
         let commit_id = gix_oid(oid)?;
-        let commit = repo.find_commit(commit_id).map_err(gix_error)?;
-        let new_tree = commit.tree_id().map_err(gix_error)?.detach();
-        self.commit_trees.entry(commit_id).or_insert(new_tree);
-
-        let parent_tree = match commit.parent_ids().next() {
-            Some(parent) => Some(self.commit_tree(repo, parent.detach())?),
+        let new_tree = self.commit_tree(repo, commit_id)?;
+        let parent_tree = match first_parent {
+            Some(parent_oid) => Some(self.commit_tree(repo, gix_oid(parent_oid)?)?),
             None => None,
         };
-        if parent_tree == Some(new_tree) {
-            return Ok(None);
-        }
+        self.path_status_between(repo, parent_tree, Some(new_tree), 0)
+    }
+}
 
-        let new_entry = self.lookup_at(repo, new_tree, 0)?;
-        let old_entry = match parent_tree {
-            Some(tree_id) => self.lookup_at(repo, tree_id, 0)?,
-            None => None,
-        };
-        Ok(match (old_entry, new_entry) {
-            (None, None) => None,
-            (None, Some(_)) => Some(FileStatus::Added),
-            (Some(_), None) => Some(FileStatus::Deleted),
-            (Some((old_mode, old_oid)), Some((new_mode, new_oid))) => {
-                if old_oid != new_oid {
-                    Some(FileStatus::Modified)
-                } else if old_mode != new_mode {
-                    Some(FileStatus::TypeChanged)
-                } else {
-                    None
-                }
+fn classify_leaf(old_entry: TreeLookupHit, new_entry: TreeLookupHit) -> Option<FileStatus> {
+    match (old_entry, new_entry) {
+        (None, None) => None,
+        (None, Some(_)) => Some(FileStatus::Added),
+        (Some(_), None) => Some(FileStatus::Deleted),
+        (Some((old_mode, old_oid)), Some((new_mode, new_oid))) => {
+            if old_oid != new_oid {
+                Some(FileStatus::Modified)
+            } else if old_mode != new_mode {
+                Some(FileStatus::TypeChanged)
+            } else {
+                None
             }
-        })
+        }
     }
 }
 

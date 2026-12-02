@@ -74,8 +74,10 @@ export function useFileHistory(path: string, oid: string, generation: number): F
         if (current !== token.current || page.generation !== generation) {
           return;
         }
-        // 续页按追加合并：同一提交不会被后端重复发出，这里不再逐条去重。
-        setEntries((previous) => [...previous, ...page.entries]);
+        // 续页扫完末尾未再命中新提交时不新建数组，避免无谓重渲染。
+        if (page.entries.length > 0) {
+          setEntries((previous) => [...previous, ...page.entries]);
+        }
         setCursor(page.next_cursor ?? null);
         setHasMore(page.has_more);
       })

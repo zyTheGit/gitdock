@@ -234,10 +234,10 @@ const settings = {
   updateCancelDownload: "Cancel download",
   updateReadyTitle: "Downloaded & verified: {{file}}",
   updateVerifiedHash: "SHA-256 {{hash}}…",
-  updateInstallWindowsConfirmHint:
-    "GitDock will launch the installer wizard and exit to release the executable lock (running terminal sessions will close).",
-  updateConfirmExitInstall: "Exit and install",
-  updateInstallWindows: "Exit and install",
+  updateInstallWindowsHint:
+    "GitDock will overwrite in place and restart automatically without uninstalling (running terminal sessions will close).",
+  updateRestarting: "Restarting to update…",
+  updateInstallWindows: "Restart to update",
   updateOpenDmg: "Open installer (DMG)",
   updateRevealFile: "Show in file manager",
   updateMacUnsignedHint:
@@ -246,7 +246,7 @@ const settings = {
   updateDownloadWithSize: "Download update ({{size}})",
   updateDownloadNow: "Download update",
   updateDownloadCancelledNote: "Update download was cancelled.",
-  updateInstallLaunching: "Launching installer wizard and exiting…",
+  updateInstallLaunching: "Exiting to apply the update automatically; GitDock will reopen once finished…",
   updateInstallMacOpened: "Opened the DMG image; drag GitDock into Applications to update.",
   updateInstallLinuxRevealed: "Revealed the package in your file manager; install with the command below.",
   aboutSubmitIssue: "Submit an issue…",

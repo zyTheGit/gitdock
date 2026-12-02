@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type MouseEvent } from "react";
+import { useMemo, useRef, type MouseEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Icon } from "../../assets/icons";
 import { useI18n } from "../../i18n";
@@ -6,6 +6,7 @@ import { statusLabelKey } from "../../shared/fileStatus";
 import { FileListModeToggle } from "../../shared/FileListModeToggle";
 import { buildFileTree, flattenVisibleTree, type FileTreeRow } from "../../shared/fileTree";
 import { useFileListMode } from "../../shared/useFileListMode";
+import { useTreeCollapse } from "../../shared/useTreeCollapse";
 import type { DiffFileEntry } from "./FileDiffView";
 
 // 侧栏文件行高度初值（12px 文本 + 上下 padding + 2px 行间距）；文本行高随字体
@@ -29,8 +30,8 @@ export function DiffFileSidebar({
 }: DiffFileSidebarProps) {
   const { t } = useI18n();
   const [listMode, setListMode] = useFileListMode();
-  const [collapsedDirs, setCollapsedDirs] = useState<ReadonlySet<string>>(() => new Set());
   const sidebarTree = useMemo(() => buildFileTree(files), [files]);
+  const { collapsedDirs, toggleDir, actions: treeActions } = useTreeCollapse(sidebarTree);
 
   const sidebarRows = useMemo<FileTreeRow<DiffFileEntry>[]>(() => {
     if (listMode === "tree") {
@@ -47,17 +48,6 @@ export function DiffFileSidebar({
     }));
   }, [listMode, sidebarTree, files, collapsedDirs]);
 
-  const toggleDir = (path: string) =>
-    setCollapsedDirs((current) => {
-      const next = new Set(current);
-      if (next.has(path)) {
-        next.delete(path);
-      } else {
-        next.add(path);
-      }
-      return next;
-    });
-
   const sidebarScrollRef = useRef<HTMLDivElement>(null);
   const sidebarVirtualizer = useVirtualizer({
     count: sidebarRows.length,
@@ -73,7 +63,11 @@ export function DiffFileSidebar({
         <span>{t("diff.changedFiles")}</span>
         <span className="expanded-files-head-actions">
           <span className="muted">{files.length}</span>
-          <FileListModeToggle mode={listMode} onChange={setListMode} />
+          <FileListModeToggle
+            mode={listMode}
+            onChange={setListMode}
+            treeActions={treeActions}
+          />
         </span>
       </div>
       <div className="expanded-files-scroll" ref={sidebarScrollRef}>

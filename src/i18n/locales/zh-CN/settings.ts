@@ -207,10 +207,10 @@ const settings = {
   updateCancelDownload: "取消下载",
   updateReadyTitle: "已下载并校验：{{file}}",
   updateVerifiedHash: "SHA-256 {{hash}}…",
-  updateInstallWindowsConfirmHint:
-    "将启动安装向导并退出 GitDock 以释放可执行文件锁（运行中的终端会话将关闭）。",
-  updateConfirmExitInstall: "确认退出并安装",
-  updateInstallWindows: "退出并安装",
+  updateInstallWindowsHint:
+    "将自动覆盖更新并重新打开 GitDock，无需手动卸载（运行中的终端会话将关闭）。",
+  updateRestarting: "正在重启并更新…",
+  updateInstallWindows: "立即重启并更新",
   updateOpenDmg: "打开安装包（DMG）",
   updateRevealFile: "在文件管理器中显示",
   updateMacUnsignedHint:
@@ -219,7 +219,7 @@ const settings = {
   updateDownloadWithSize: "下载更新（{{size}}）",
   updateDownloadNow: "下载更新",
   updateDownloadCancelledNote: "已取消本次更新下载。",
-  updateInstallLaunching: "正在启动安装向导并退出应用…",
+  updateInstallLaunching: "正在退出并自动应用更新，完成后将重新打开 GitDock…",
   updateInstallMacOpened: "已打开 DMG 镜像，请将 GitDock 拖入 Applications 覆盖更新。",
   updateInstallLinuxRevealed: "已在文件管理器中定位安装包，请使用下方命令安装。",
   aboutSubmitIssue: "提交 Issue…",

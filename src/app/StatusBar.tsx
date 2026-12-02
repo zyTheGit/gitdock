@@ -1,6 +1,12 @@
 import { Icon } from "../assets/icons";
 import { useI18n } from "../i18n";
-import type { AppInfoDto, RepoStateDto, SettingsDto } from "../shared/types";
+import { useUpdateDownload } from "./useUpdateDownload";
+import type {
+  AppInfoDto,
+  RepoStateDto,
+  SettingsDto,
+  UpdateDownloadState,
+} from "../shared/types";
 
 export interface StatusBarProps {
   busy: boolean;
@@ -19,6 +25,38 @@ export interface StatusBarProps {
   onOpenUpdate: () => void;
 }
 
+type UpdateChipMeta =
+  | { kind: "ready" }
+  | { kind: "verifying" }
+  | { kind: "downloading"; pct: number | null }
+  | { kind: "available" };
+
+function resolveUpdateChip(
+  updateVersion: string | null,
+  download: UpdateDownloadState,
+): UpdateChipMeta | null {
+  if (!updateVersion) {
+    return null;
+  }
+  const active =
+    download.version === null || download.version === updateVersion ? download : null;
+  if (active?.status === "ready" && active.result) {
+    return { kind: "ready" };
+  }
+  if (active?.status === "verifying") {
+    return { kind: "verifying" };
+  }
+  if (active?.status === "downloading") {
+    const total = active.totalBytes;
+    const pct =
+      total && total > 0
+        ? Math.min(100, Math.round((active.downloadedBytes / total) * 100))
+        : null;
+    return { kind: "downloading", pct };
+  }
+  return { kind: "available" };
+}
+
 export function StatusBar({
   busy,
   repo,
@@ -35,6 +73,24 @@ export function StatusBar({
   onOpenUpdate,
 }: StatusBarProps) {
   const { t } = useI18n();
+  const download = useUpdateDownload();
+  const updateChip = resolveUpdateChip(updateVersion, download);
+  const updateLabel =
+    updateChip?.kind === "ready"
+      ? t("shell.updateReadyToRestart")
+      : updateChip?.kind === "verifying"
+        ? t("shell.updateVerifying")
+        : updateChip?.kind === "downloading"
+          ? updateChip.pct !== null
+            ? t("shell.updateDownloadingPct", { pct: updateChip.pct })
+            : t("shell.updateDownloading")
+          : t("shell.updateAvailable");
+  const updateTitle =
+    updateChip?.kind === "ready" && updateVersion
+      ? t("shell.updateReadyToRestartTitle", { version: updateVersion })
+      : updateVersion
+        ? t("shell.updateAvailableTitle", { version: updateVersion })
+        : "";
   return (
     <footer className="statusbar">
       <span>{busy ? t("shell.busy") : repo ? t("shell.ready") : t("shell.noRepository")}</span>
@@ -44,15 +100,15 @@ export function StatusBar({
           {repo && settings ? ` · ${settings.watch_enabled ? t("shell.watchEnabled") : t("shell.watchDisabled")}` : ""}
           {` · ${t("shell.zoomLevel", { n: Math.round(fontScale * 100) })}`}
         </span>
-        {updateVersion && (
+        {updateChip && (
           <button
-            className="update-status-chip"
+            className={updateChip.kind === "ready" ? "update-status-chip is-ready" : "update-status-chip"}
             onClick={onOpenUpdate}
-            aria-label={t("shell.updateAvailableTitle", { version: updateVersion })}
-            title={t("shell.updateAvailableTitle", { version: updateVersion })}
+            aria-label={updateTitle}
+            title={updateTitle}
           >
             <span className="update-status-dot" aria-hidden="true" />
-            {t("shell.updateAvailable")}
+            {updateLabel}
           </button>
         )}
         <button
