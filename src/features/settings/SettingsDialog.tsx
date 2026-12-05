@@ -76,6 +76,11 @@ export function SettingsDialog({
   const [gitConfigOpened, setGitConfigOpened] = useState(false);
   const draft = useSettingsDraft(settings, fontScale, onError);
   const showDraftActions = DRAFT_SECTIONS.has(activeSection) || draft.dirty;
+  // Git 配置有自己的「保存到用户级/仓库级」，底部提示不能套用「无需点击保存」。
+  const footerHint =
+    activeSection === "git-config"
+      ? t("settings.gitConfigFooterHint")
+      : t("settings.footerImmediateHint");
 
   useEscClose(onClose, draft.saving);
 
@@ -185,7 +190,7 @@ export function SettingsDialog({
             </>
           ) : (
             <>
-              <span className="settings-footer-note muted">{t("settings.footerImmediateHint")}</span>
+              <span className="settings-footer-note muted">{footerHint}</span>
               <button className="primary" onClick={onClose}>
                 {t("common.close")}
               </button>
