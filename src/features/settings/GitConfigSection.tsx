@@ -156,7 +156,10 @@ export function GitConfigSection({ onError }: { onError: (message: string) => vo
   };
 
   const values = toIndex(config?.entries ?? []);
-  const baseOf = (key: string) => values[key]?.effective ?? "";
+  // 输入框编辑的是当前选中层自己的值（user / repo 各自独立），不再回显可能来自另一层的
+  // 生效值——否则在项目级保存后，用户级标签看起来也被改掉了。
+  const baseOf = (key: string) =>
+    (scope === "user" ? values[key]?.user : values[key]?.repo) ?? "";
   const currentOf = (key: string) => draft[key] ?? baseOf(key);
   const changed = ITEMS.filter((item) => currentOf(item.key) !== baseOf(item.key)).map((item) => ({
     key: item.key,
@@ -342,49 +345,58 @@ export function GitConfigSection({ onError }: { onError: (message: string) => vo
                     own: own ?? undefined,
                   })}
                 </p>
+              ) : own == null && source ? (
+                <p className="muted git-config-note">
+                  {t("settings.gitConfigInherited", {
+                    value: entry.effective,
+                    source: t(SOURCE_LABEL_KEYS[source]),
+                  })}
+                </p>
               ) : null}
             </li>
           );
         })}
       </ul>
-      {pendingAction && (
-        <div className="banner warning compact git-config-dirty-confirm" role="alert">
-          <span className="banner-text">{t("settings.gitConfigUnsavedConfirm")}</span>
-          <div className="banner-actions">
-            <button type="button" className="link" onClick={() => applyPendingAction(pendingAction)}>
-              {t("settings.gitConfigUnsavedDiscard")}
-            </button>
-            <button type="button" className="link" onClick={() => setPendingAction(null)}>
-              {t("settings.gitConfigUnsavedKeep")}
-            </button>
+      <div className="git-config-footer">
+        {pendingAction && (
+          <div className="banner warning compact git-config-dirty-confirm" role="alert">
+            <span className="banner-text">{t("settings.gitConfigUnsavedConfirm")}</span>
+            <div className="banner-actions">
+              <button type="button" className="link" onClick={() => applyPendingAction(pendingAction)}>
+                {t("settings.gitConfigUnsavedDiscard")}
+              </button>
+              <button type="button" className="link" onClick={() => setPendingAction(null)}>
+                {t("settings.gitConfigUnsavedKeep")}
+              </button>
+            </div>
           </div>
+        )}
+        <div className="git-config-actions">
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setPendingAction(null);
+              void save();
+            }}
+            disabled={saving || changed.length === 0 || (scope === "repo" && !repoAvailable)}
+          >
+            {saving
+              ? t("settings.saving")
+              : scope === "user"
+                ? t("settings.gitConfigSaveToUser")
+                : t("settings.gitConfigSaveToRepo")}
+          </button>
+          <button
+            type="button"
+            className="link"
+            onClick={requestReload}
+            disabled={saving || reloading}
+          >
+            {reloading ? t("settings.gitConfigReloading") : t("settings.gitConfigReload")}
+          </button>
+          {notice && <span className="muted git-config-notice">{notice}</span>}
         </div>
-      )}
-      <div className="git-config-actions">
-        <button
-          type="button"
-          className="primary"
-          onClick={() => {
-            setPendingAction(null);
-            void save();
-          }}
-          disabled={saving || changed.length === 0 || (scope === "repo" && !repoAvailable)}
-        >
-          {saving
-            ? t("settings.saving")
-            : scope === "user"
-              ? t("settings.gitConfigSaveToUser")
-              : t("settings.gitConfigSaveToRepo")}
-        </button>
-        <button
-          type="button"
-          className="link"
-          onClick={requestReload}
-          disabled={saving || reloading}
-        >
-          {reloading ? t("settings.gitConfigReloading") : t("settings.gitConfigReload")}
-        </button>
-        {notice && <span className="muted git-config-notice">{notice}</span>}
       </div>
     </>
   );

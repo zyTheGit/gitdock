@@ -11,6 +11,8 @@ const settings = {
   saving: "Saving…",
   browse: "Browse…",
   footerImmediateHint: "Changes in this section apply immediately without saving.",
+  gitConfigFooterHint:
+    "Git configuration is written only when you click Save to user level or Save to repository level; closing the dialog does not save.",
 
   // Section navigation
   navAria: "Settings sections",
@@ -145,7 +147,7 @@ const settings = {
   gitConfigGitDefaultNote: "Git default: {{text}}",
   gitConfigRawValue: "{{value}} — raw value from the config file",
   gitConfigEffectiveHintHead:
-    "The badge on each row shows which layer the effective value comes from; precedence: repository > user > system. Saving writes only to the selected layer",
+    "The input shows this layer's own value; the badge on each row shows which layer the effective value comes from; precedence: repository > user > system. Saving writes only to the selected layer",
   gitConfigScopeUserNote: " (applies to all repositories of this user)",
   gitConfigScopeRepoNote: " (applies only to this repository)",
   gitConfigEffectiveHintTail:
@@ -158,6 +160,8 @@ const settings = {
     "The user level also sets this item ({{value}}); the {{source}} value takes effect; this layer has no value yet.",
   gitConfigShadowedUserOwn:
     "The user level also sets this item ({{value}}); the {{source}} value takes effect; this layer is set to {{own}}.",
+  gitConfigInherited:
+    "This layer has no value; the effective value comes from {{source}}: {{value}}.",
   gitConfigSavedUser: "Written to the user-level configuration.",
   gitConfigSavedRepo: "Written to this repository's configuration.",
   gitConfigSaveToUser: "Save to user level",

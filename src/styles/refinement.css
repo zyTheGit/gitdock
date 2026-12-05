@@ -256,6 +256,8 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
+/* Git 配置的保存动作条吸底：去掉内容区底部留白，避免条下露出滚动中的配置卡片。 */
+.settings-body:has(#settings-git-config:not([hidden])) { padding-bottom: 0; }
 .settings-body section[hidden] { display: none; }
 .settings-body section { padding-top: 0; }
 .settings-body section h3 {
@@ -282,7 +284,7 @@
 .settings-dialog footer .primary { min-width: 82px; }
 .settings-footer-note { margin-right: auto; font-size: 12px; }
 .settings-dialog .about-auto-check { margin: 8px 0 10px; font-size: 12.5px; color: var(--text); }
-.settings-dialog .git-config-dirty-confirm { margin-bottom: 8px; }
+.settings-dialog .git-config-dirty-confirm { margin-bottom: 0; }
 
 .settings-dialog label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
 .settings-dialog label.settings-check,

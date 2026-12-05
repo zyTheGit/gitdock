@@ -11,6 +11,8 @@ const settings = {
   saving: "保存中…",
   browse: "浏览…",
   footerImmediateHint: "本分区设置修改后立即生效，无需点击保存。",
+  gitConfigFooterHint:
+    "Git 配置需点击「保存到用户级」或「保存到仓库级」写入，保存后立即生效；关闭弹窗不会保存。",
 
   // 分区导航
   navAria: "设置分区",
@@ -133,7 +135,7 @@ const settings = {
   gitConfigDirtyAria: "有未保存的修改",
   gitConfigGitDefaultNote: "Git 默认：{{text}}",
   gitConfigRawValue: "{{value}} — 配置文件原值",
-  gitConfigEffectiveHintHead: "每行的徽标标出实际生效值来自哪一层，生效顺序：仓库级 > 用户级 > 系统级。保存只写当前选中的这一层",
+  gitConfigEffectiveHintHead: "输入框显示当前选中这一层自己的值；右侧徽标标出实际生效值来自哪一层，生效顺序：仓库级 > 用户级 > 系统级。保存只写当前选中的这一层",
   gitConfigScopeUserNote: "（对该用户的所有仓库生效）",
   gitConfigScopeRepoNote: "（只对本仓库生效）",
   gitConfigEffectiveHintTail: "；清空某一项并保存，只删除这一层里的该键，若另一层还设过值，生效值会回落到那一层。",
@@ -141,6 +143,7 @@ const settings = {
   gitConfigShadowedRepoOwn: "本仓库另设了该项（{{value}}），生效的是{{source}}的值；当前这一层已设为 {{own}}。",
   gitConfigShadowedUser: "用户级另设了该项（{{value}}），生效的是{{source}}的值；当前这一层还没有设过值。",
   gitConfigShadowedUserOwn: "用户级另设了该项（{{value}}），生效的是{{source}}的值；当前这一层已设为 {{own}}。",
+  gitConfigInherited: "当前这一层未设置，生效的是{{source}}的值：{{value}}。",
   gitConfigSavedUser: "已写入用户级配置。",
   gitConfigSavedRepo: "已写入当前仓库的配置。",
   gitConfigSaveToUser: "保存到用户级",
