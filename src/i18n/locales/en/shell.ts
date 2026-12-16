@@ -24,7 +24,6 @@ const shell = {
   settingsButtonTitle: "Open settings (Ctrl+, / Cmd+,)",
   refresh: "Refresh",
   refreshing: "Refreshing…",
-  sync: "Sync",
   syncPush: "Push ↑{{ahead}}",
   syncPull: "Pull ↓{{behind}}",
   syncBoth: "Sync ↑{{ahead}} ↓{{behind}}",

@@ -24,7 +24,6 @@ const shell = {
   settingsButtonTitle: "打开设置（Ctrl+, / Cmd+,）",
   refresh: "刷新",
   refreshing: "刷新中…",
-  sync: "同步",
   syncPush: "推送 ↑{{ahead}}",
   syncPull: "拉取 ↓{{behind}}",
   syncBoth: "同步 ↑{{ahead}} ↓{{behind}}",
