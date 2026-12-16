@@ -212,6 +212,7 @@ export function StashDialog({ writeDisabled, onClose, onMutated }: StashDialogPr
                 {pendingDrop.message}
               </span>
             </p>
+            <p className="muted confirm-hint mono">{pendingDrop.oid}</p>
             <p className="danger-text confirm-hint">{t("staging.stashDropConfirmHint")}</p>
           </section>
           <footer>
