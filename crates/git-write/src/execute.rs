@@ -63,6 +63,17 @@ impl GitWriteModule {
             return crate::worktree::execute::execute(self, request, &gate);
         }
 
+        // 远程配置管理（ADR-0041）：add + 可选 set-url 可能产生两条命令，由 manage 模块统一执行。
+        if matches!(
+            request.kind,
+            WriteKind::AddRemote
+                | WriteKind::RemoveRemote
+                | WriteKind::RenameRemote
+                | WriteKind::SetRemoteUrl
+        ) {
+            return crate::remote::manage::execute(self, request, &gate);
+        }
+
         let spec = self.command_for(request)?;
         let args = spec.args.iter().map(String::as_str).collect::<Vec<_>>();
         // 环境注入：禁用交互式编辑器与终端提示（交互都在 GUI 内完成）；

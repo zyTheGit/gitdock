@@ -180,6 +180,10 @@ const LABEL_KEYS: Partial<Record<WriteKind, string>> = {
   fetch_prune: "write.labelFetchPrune",
   push_tag: "write.labelPushTag",
   push_force_with_lease: "write.labelPushForceWithLease",
+  add_remote: "write.labelAddRemote",
+  remove_remote: "write.labelRemoveRemote",
+  rename_remote: "write.labelRenameRemote",
+  set_remote_url: "write.labelSetRemoteUrl",
 };
 
 function writeLabel(kind: WriteKind): string {

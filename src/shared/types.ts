@@ -309,6 +309,9 @@ export type { StashDetailDto, StashEntryDto } from "./stashTypes";
 /** worktree 列表与提交模板（ADR-0034）；实体在 worktreeTypes.ts，此处 re-export 保持单一导入入口。 */
 export type { CommitTemplateDto, WorktreeDto } from "./worktreeTypes";
 
+/** 远程配置 DTO（ADR-0041）；实体在 remoteTypes.ts，此处 re-export 保持单一导入入口。 */
+export type { RemoteDto } from "./remoteTypes";
+
 export interface BranchDescriptionDto {
   branch: string;
   description: string;

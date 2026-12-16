@@ -329,7 +329,11 @@ export function GraphPane({
       )}
 
       {pruneOpen && (
-        <FetchPruneDialog onCancel={() => setPruneOpen(false)} onMutated={onMutated} />
+        <FetchPruneDialog
+          remote={remote.selectedRemote ?? undefined}
+          onCancel={() => setPruneOpen(false)}
+          onMutated={onMutated}
+        />
       )}
       {remote.upstream && (
         <PushUpstreamDialog

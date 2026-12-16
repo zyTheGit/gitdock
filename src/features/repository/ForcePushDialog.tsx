@@ -31,9 +31,13 @@ export function ForcePushDialog({
   onMutated,
 }: ForcePushDialogProps) {
   const { t } = useI18n();
-  const [selected, setSelected] = useState<string | null>(() =>
-    initialRemote && remotes.includes(initialRemote) ? initialRemote : defaultRemote(remotes),
-  );
+  // 已有上游时优先用上游远程；否则仅有一个远程自动选中，多 remote 要求显式选择（ADR-0041）。
+  const [selected, setSelected] = useState<string | null>(() => {
+    if (initialRemote && remotes.includes(initialRemote)) {
+      return initialRemote;
+    }
+    return remotes.length === 1 ? defaultRemote(remotes) : null;
+  });
   const expected = selected ? trackingOids[selected] ?? null : null;
   const request: WriteRequest | null =
     selected && expected
@@ -75,7 +79,11 @@ export function ForcePushDialog({
       onCancel={onCancel}
       onMutated={onMutated}
     >
-      {remotes.length > 1 || !selected ? (
+      {remotes.length > 1 && selected === initialRemote ? (
+        <p className="muted confirm-hint">
+          {t("repository.pushRemoteResolved", { remote: selected })}
+        </p>
+      ) : remotes.length > 1 || !selected ? (
         <RemotePicker
           id="force-push-remote"
           remotes={remotes}

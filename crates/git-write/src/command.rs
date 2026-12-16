@@ -224,10 +224,19 @@ impl GitWriteModule {
             WriteKind::StashApply => stash::apply_args(require_stash(request)?),
             WriteKind::StashPop => stash::pop_args(require_stash(request)?),
             WriteKind::StashDrop => stash::drop_args(require_stash(request)?),
-            WriteKind::Fetch => remote::fetch_args(),
-            WriteKind::FetchPrune => remote::fetch_prune_args(),
+            WriteKind::Fetch => {
+                let remote = optional_remote(self, request.remote.as_deref())?;
+                remote::fetch_args(remote.as_deref())
+            }
+            WriteKind::FetchPrune => {
+                let remote = optional_remote(self, request.remote.as_deref())?;
+                remote::fetch_prune_args(remote.as_deref())
+            }
             WriteKind::Pull => remote::pull_args(request.pull_mode.unwrap_or(PullMode::FfOnly)),
-            WriteKind::Push => remote::push_args(),
+            WriteKind::Push => {
+                let remote = optional_remote(self, request.remote.as_deref())?;
+                remote::push_args(remote.as_deref())
+            }
             WriteKind::CheckoutRemoteBranch => {
                 let remote_branch = request.branch.as_deref().ok_or_else(|| {
                     UserVisibleError::new(ErrorCode::InvalidArgument, "缺少远程分支名")
@@ -315,7 +324,11 @@ impl GitWriteModule {
             | WriteKind::UnstageHunk
             | WriteKind::DiscardHunk
             | WriteKind::CreateWorktree
-            | WriteKind::RemoveWorktree => {
+            | WriteKind::RemoveWorktree
+            | WriteKind::AddRemote
+            | WriteKind::RemoveRemote
+            | WriteKind::RenameRemote
+            | WriteKind::SetRemoteUrl => {
                 // 这些写类型已在 execute 入口由对应专职模块直接处理，不经过通用 command_for。
                 return Err(UserVisibleError::new(
                     ErrorCode::GitCommandFailed,
@@ -392,6 +405,14 @@ fn require_remote(module: &GitWriteModule, requested: Option<&str>) -> Result<St
             UserVisibleError::new(ErrorCode::InvalidArgument, "无法确定推送目标远程")
                 .with_key("errors.commandRemoteUnresolved"),
         ),
+    }
+}
+
+/// 可选显式 remote（ADR-0041）：未提供时返回 None；提供时经 select_remote 兜底解析。
+fn optional_remote(module: &GitWriteModule, requested: Option<&str>) -> Result<Option<String>> {
+    match requested {
+        None => Ok(None),
+        Some(_) => Ok(Some(require_remote(module, requested)?)),
     }
 }
 

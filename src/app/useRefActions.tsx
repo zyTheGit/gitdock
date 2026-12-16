@@ -5,8 +5,9 @@ import { CreateTagDialog } from "../features/repository/CreateTagDialog";
 import { DeleteRefDialog, type DeleteKind } from "../features/repository/DeleteRefDialog";
 import { ForcePushDialog } from "../features/repository/ForcePushDialog";
 import { PushTagDialog } from "../features/repository/PushTagDialog";
+import { RemoteManagerDialog } from "../features/repository/RemoteManagerDialog";
 import { RenameBranchDialog } from "../features/repository/RenameBranchDialog";
-import { remoteNamesFromRefs } from "../features/repository/remotes";
+import { useConfiguredRemotes } from "../features/repository/useConfiguredRemotes";
 import type { CommitSummaryDto, RefDto, RepoStateDto } from "../shared/types";
 
 interface UseRefActionsParams {
@@ -36,6 +37,7 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
   const [checkoutRemote, setCheckoutRemote] = useState<string | null>(null);
   const [pushTag, setPushTag] = useState<string | null>(null);
   const [forcePushBranch, setForcePushBranch] = useState<RefDto | null>(null);
+  const [manageRemotesOpen, setManageRemotesOpen] = useState(false);
 
   const repoPath = repo?.path ?? null;
   useEffect(() => {
@@ -48,6 +50,7 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     setCheckoutRemote(null);
     setPushTag(null);
     setForcePushBranch(null);
+    setManageRemotesOpen(false);
   }, [repoPath]);
 
   const available = Boolean(repo) && !writeDisabled;
@@ -58,7 +61,9 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
         .map((ref) => ref.short_name),
     [repo?.refs],
   );
-  const remoteNames = useMemo(() => remoteNamesFromRefs(repo?.refs ?? []), [repo?.refs]);
+  // 已配置 remote（ADR-0041）：优先 read_remotes，失败时回落远程跟踪引用推断。
+  const configured = useConfiguredRemotes(repo);
+  const remoteNames = configured.names;
   // 安全强推的期望值来源：本地远程跟踪引用（ADR-0043）。
   const forceTrackingOids = useMemo(() => {
     const map: Record<string, string> = {};
@@ -193,6 +198,12 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     [available],
   );
 
+  const openManageRemotes = useCallback(() => {
+    if (repo) {
+      setManageRemotesOpen(true);
+    }
+  }, [repo]);
+
   const dialogs = (
     <>
       {repo && createBranchOpen && (
@@ -253,6 +264,12 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
           onMutated={onMutated}
         />
       )}
+      {repo && manageRemotesOpen && (
+        <RemoteManagerDialog
+          onClose={() => setManageRemotesOpen(false)}
+          onMutated={onMutated}
+        />
+      )}
     </>
   );
 
@@ -266,6 +283,8 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     openDeleteTagRemote,
     openCheckoutRemote,
     openPushTag,
+    openManageRemotes,
+    openForcePush,
     menuActions: {
       onNewBranch: openCreateBranch,
       onCreateBranchFromRef: openCreateBranchFromRef,

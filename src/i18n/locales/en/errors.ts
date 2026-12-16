@@ -282,6 +282,13 @@ const errors = {
     "There is no local tracking ref for {{remote}}/{{branch}}; fetch before force pushing safely",
   gateForceExpectedMismatch:
     "The expected commit does not match the local tracking ref (expected {{expected}}, current {{actual}}); refresh and retry",
+  gateRemoteNameInvalid: "Invalid remote name",
+  gateRemoteUrlInvalid: "Invalid remote URL",
+  gateRemoteUrlRequired: "Provide at least a fetch or push URL to update a remote URL",
+  gateRemoteRenameSame: "The new remote name is the same as the old one",
+  gateRemoteExists: "Remote {{remote}} already exists",
+  gateRemotePullMismatch:
+    "Pull uses the remote of the current branch upstream {{upstream}}, which does not match the selected remote {{remote}}",
   gateInvalidRemoteBranch:
     "Invalid remote branch name: {{branch}} (expected form origin/<branch>)",
   gateRemoteDirtyPull: "The working tree is dirty; commit or stash before pull --ff-only",
@@ -389,6 +396,14 @@ const errors = {
   gateSummaryPush: "Will push the current branch ({{upstream}})",
   gateSummaryPushForceWithLease:
     "Will safely force-push (force-with-lease) {{branch}} to {{remote}}/{{branch}}; it only succeeds if the remote still points to {{short_oid}}",
+  gateSummaryFetchRemote: "Will fetch updates from remote {{remote}}",
+  gateSummaryRemoteAdd:
+    "Will add remote {{remote}} (fetch: {{fetch}}; push: {{push}})",
+  gateSummaryRemoteRemove: "Will remove remote {{remote}} and its remote-tracking refs",
+  gateSummaryRemoteRename:
+    "Will rename remote {{remote}} to {{new_name}} (related tracking refs are renamed too)",
+  gateSummaryRemoteSetUrl:
+    "Will update remote {{remote}} URLs (fetch: {{fetch}}; push: {{push}})",
   gateSummaryFetchPrune:
     "Will fetch remote updates and prune local remote-tracking refs of branches deleted remotely",
   gateSummaryCheckoutRemote:
@@ -469,6 +484,14 @@ const errors = {
     "Checked out remote branch {{branch}} as local branch {{local}} (tracking {{branch}}); graph refreshed",
   outcomePushUpstreamSet: "Pushed {{branch}} and set upstream {{upstream}}",
   outcomeTagPushed: "Pushed tag {{tag}} to remote {{remote}}",
+  outcomeRemoteAdded: "Added remote {{remote}}; graph refreshed",
+  outcomeRemoteRemoved: "Removed remote {{remote}}; graph refreshed",
+  outcomeRemoteRenamed: "Renamed remote {{remote}} to {{new_name}}; graph refreshed",
+  outcomeRemoteUrlUpdated: "Updated URLs for remote {{remote}}",
+  outcomeRemoteManagePartial:
+    "The remote configuration was only partially updated: fetch / push URLs may be inconsistent; check the remote configuration and retry",
+  outcomeRemoteManageRejected:
+    "Git rejected the remote configuration change; check the diagnostics and retry",
   outcomeCheckoutRemoteRejected:
     "Git rejected checking out the remote branch (the local branch may exist but was not switched to); no stash / reset / clean was run. Handle it based on the diagnostics",
   outcomeTagPushRejected:

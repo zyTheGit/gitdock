@@ -85,6 +85,14 @@ function writeLabel(kind: WriteKind): string {
       return i18next.t("write.labelPushTag");
     case "push_force_with_lease":
       return i18next.t("write.labelPushForceWithLease");
+    case "add_remote":
+      return i18next.t("write.labelAddRemote");
+    case "remove_remote":
+      return i18next.t("write.labelRemoveRemote");
+    case "rename_remote":
+      return i18next.t("write.labelRenameRemote");
+    case "set_remote_url":
+      return i18next.t("write.labelSetRemoteUrl");
     case "merge":
       return i18next.t("write.labelMerge");
     case "rebase":

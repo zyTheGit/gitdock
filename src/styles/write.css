@@ -511,3 +511,49 @@
 .reflog-dialog footer {
   align-items: center;
 }
+
+/* 多 remote 管理弹窗（ADR-0041） */
+.remote-manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.remote-manager-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.remote-manager-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.remote-manager-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.remote-manager-actions button {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.remote-select {
+  flex: 0 1 110px;
+  min-width: 80px;
+}

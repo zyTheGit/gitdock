@@ -25,6 +25,8 @@ fn request(kind: WriteKind, path: Option<&str>, hunk_index: Option<u32>) -> Writ
         path: path.map(str::to_owned),
         hunk_index,
         remote: None,
+        url: None,
+        push_url: None,
         reset_mode: None,
         expected_oid: None,
     }
