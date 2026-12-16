@@ -20,6 +20,8 @@ pub(crate) struct RemoteGateResult {
 }
 
 /// fetch / pull / push 的 Gate 校验；bare 与中断态由通用前置拒绝。
+/// 多 remote（ADR-0041）：请求可显式携带 remote；fetch / push 直接使用它，
+/// pull 仍跟随当前分支上游，显式 remote 必须与上游的远程前缀一致。
 pub(crate) fn validate_remote(
     module: &GitWriteModule,
     request: &WriteRequest,
@@ -27,6 +29,7 @@ pub(crate) fn validate_remote(
     status: &StatusSummary,
 ) -> Result<RemoteGateResult> {
     let mut issues = Vec::new();
+    let available = module.remote_names()?;
     let branch_ready = !head.detached && head.branch.is_some() && !head.unborn;
     let upstream = if branch_ready {
         module.upstream()?
@@ -36,8 +39,40 @@ pub(crate) fn validate_remote(
 
     // fetch / fetch_prune 只要求存在 remote，不要求当前分支有上游。
     let fetch_like = matches!(request.kind, WriteKind::Fetch | WriteKind::FetchPrune);
-    if fetch_like && module.remote_count()? == 0 {
+    if fetch_like && available.is_empty() {
         issues.push(issue("gate_remote_missing", "仓库没有配置远程"));
+    }
+
+    // 显式 remote 校验：fetch / fetch_prune / push 直接使用它；pull 只校验与上游一致。
+    let mut explicit_remote: Option<String> = None;
+    if !available.is_empty()
+        && matches!(
+            request.kind,
+            WriteKind::Fetch | WriteKind::FetchPrune | WriteKind::Push | WriteKind::Pull
+        )
+    {
+        if let Some(requested) = request
+            .remote
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+        {
+            match select_remote(Some(requested), &available) {
+                RemoteChoice::Selected(remote) => explicit_remote = Some(remote),
+                RemoteChoice::Unknown(_) => issues.push(
+                    issue(
+                        "gate_remote_unknown",
+                        format!(
+                            "远程 {requested} 未配置；已配置的远程：{}",
+                            available.join("、")
+                        ),
+                    )
+                    .with_arg("remote", requested)
+                    .with_arg("options", available.join("、")),
+                ),
+                _ => {}
+            }
+        }
     }
 
     if !fetch_like {
@@ -54,15 +89,35 @@ pub(crate) fn validate_remote(
                 "当前分支没有上游分支，请先在终端设置 upstream",
             );
             if request.kind == WriteKind::Push {
-                let available = module.remote_names().unwrap_or_default();
-                let choice = select_remote(None, &available);
-                if let RemoteChoice::Selected(remote) = choice {
-                    no_upstream = no_upstream.with_arg("remote", remote);
-                } else if let RemoteChoice::Ambiguous(remotes) = choice {
-                    no_upstream = no_upstream.with_arg("options", remotes.join("、"));
+                if available.len() > 1 {
+                    no_upstream = no_upstream.with_arg("options", available.join("、"));
+                } else {
+                    let choice = select_remote(None, &available);
+                    if let RemoteChoice::Selected(remote) = choice {
+                        no_upstream = no_upstream.with_arg("remote", remote);
+                    }
                 }
             }
             issues.push(no_upstream);
+        }
+    }
+
+    // pull 不接收显式 remote 重定向：命令行始终使用当前分支上游，这里拒绝不一致的提示。
+    if request.kind == WriteKind::Pull {
+        if let (Some(remote), Some(upstream)) = (explicit_remote.as_deref(), upstream.as_deref()) {
+            let prefix = format!("{remote}/");
+            if !upstream.starts_with(&prefix) {
+                issues.push(
+                    issue(
+                        "gate_remote_pull_mismatch",
+                        format!(
+                            "pull 使用当前分支上游 {upstream} 的远程，与所选远程 {remote} 不一致"
+                        ),
+                    )
+                    .with_arg("remote", remote)
+                    .with_arg("upstream", upstream),
+                );
+            }
         }
     }
 
@@ -80,11 +135,33 @@ pub(crate) fn validate_remote(
         ));
     }
 
-    let (summary, summary_key) = match request.kind {
-        WriteKind::Fetch => ("将 fetch 远程更新".to_owned(), "errors.gateSummaryFetch"),
+    let push_target = explicit_remote
+        .as_deref()
+        .and_then(|remote| {
+            head.branch
+                .as_deref()
+                .map(|branch| format!("{remote}/{branch}"))
+        })
+        .or_else(|| upstream.clone());
+
+    let (summary, summary_key, summary_args) = match request.kind {
+        WriteKind::Fetch if explicit_remote.is_some() => (
+            format!(
+                "将 fetch 远程 {} 的更新",
+                explicit_remote.as_deref().unwrap_or_default()
+            ),
+            "errors.gateSummaryFetchRemote",
+            args_map(&[("remote", explicit_remote.as_deref().unwrap_or_default())]),
+        ),
+        WriteKind::Fetch => (
+            "将 fetch 远程更新".to_owned(),
+            "errors.gateSummaryFetch",
+            None,
+        ),
         WriteKind::FetchPrune => (
             "将 fetch 远程更新，并清理远端已删除分支的本地远程跟踪引用（--prune）".to_owned(),
             "errors.gateSummaryFetchPrune",
+            None,
         ),
         WriteKind::Pull => (
             format!(
@@ -105,16 +182,22 @@ pub(crate) fn validate_remote(
                 }
             ),
             "errors.gateSummaryPull",
+            upstream
+                .as_deref()
+                .and_then(|upstream| args_map(&[("upstream", upstream)])),
         ),
         WriteKind::Push => (
             format!(
                 "将 push 当前分支{}",
-                upstream
+                push_target
                     .as_deref()
                     .map(|u| format!("（{u}）"))
                     .unwrap_or_default()
             ),
             "errors.gateSummaryPush",
+            push_target
+                .as_deref()
+                .and_then(|upstream| args_map(&[("upstream", upstream)])),
         ),
         other => unreachable!("非远程操作进入 remote::gate: {other:?}"),
     };
@@ -123,9 +206,7 @@ pub(crate) fn validate_remote(
         issues,
         summary,
         summary_key,
-        summary_args: upstream
-            .as_deref()
-            .and_then(|upstream| args_map(&[("upstream", upstream)])),
+        summary_args,
     })
 }
 

@@ -22,6 +22,7 @@ import type {
   RepoRestoreDto,
   RepoStateDto,
   ReflogEntryDto,
+  RemoteDto,
   SearchPageDto,
   SearchRequest,
   SettingsDto,
@@ -254,6 +255,8 @@ export const ipc = {
   readHeadMessage: () => call<string | null>("read_head_message", { repoId: repoTarget() }),
   /** worktree 列表（ADR-0034）：首条为主 worktree；只读，不经过 Gate。 */
   readWorktrees: () => call<WorktreeDto[]>("read_worktrees", { repoId: repoTarget() }),
+  /** 已配置的 remote 列表（ADR-0041）：只读，按名称排序。 */
+  readRemotes: () => call<RemoteDto[]>("read_remotes", { repoId: repoTarget() }),
   /** 仓库配置的 `commit.template`；未配置、文件缺失或超限时返回 null。 */
   readCommitTemplate: () =>
     call<CommitTemplateDto | null>("read_commit_template", { repoId: repoTarget() }),

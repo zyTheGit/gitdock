@@ -28,6 +28,8 @@ pub fn base_request(kind: WriteKind) -> WriteRequest {
         path: None,
         hunk_index: None,
         remote: None,
+        url: None,
+        push_url: None,
         reset_mode: None,
         expected_oid: None,
     }

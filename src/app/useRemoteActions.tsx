@@ -4,6 +4,7 @@ import {
   writeErrorNotice,
   writeOutcomeNotice,
 } from "./operationNotice";
+import { useConfiguredRemotes } from "../features/repository/useConfiguredRemotes";
 import { errorText, issueText, outcomeText } from "../shared/error";
 import { ipc } from "../shared/ipc";
 import type {
@@ -36,6 +37,10 @@ export interface RemoteActions {
   /** push 因「没有上游」被拒时的替代流程；非 null 时展示设置上游确认框。 */
   upstream: UpstreamPrompt | null;
   closeUpstream: () => void;
+  /** 已配置 remote 列表（ADR-0041）；多于一个时要求显式选择后才允许同步。 */
+  remotes: string[];
+  selectedRemote: string | null;
+  setSelectedRemote: (remote: string | null) => void;
 }
 
 /** fetch / pull / push 的直执入口（ADR 0010）；唯一例外是 push 缺上游时转入确认框（ADR-0028）。 */
@@ -43,7 +48,10 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
   const [busy, setBusy] = useState<RemoteSyncKind | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [upstream, setUpstream] = useState<UpstreamPrompt | null>(null);
+  const [selectedRemote, setSelectedRemote] = useState<string | null>(null);
   const busyRef = useRef(false);
+  const configured = useConfiguredRemotes(repo);
+  const remotes = configured.names;
 
   const repoPath = repo?.path ?? null;
   const repoPathRef = useRef(repoPath);
@@ -57,7 +65,15 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
   useEffect(() => {
     setError(null);
     setUpstream(null);
+    setSelectedRemote(null);
   }, [repoPath]);
+
+  // 选中的远程被删除后清空选择，保证多远程再次要求显式选择。
+  useEffect(() => {
+    if (selectedRemote && !remotes.includes(selectedRemote)) {
+      setSelectedRemote(null);
+    }
+  }, [remotes, selectedRemote]);
 
   /**
    * 只有「唯一阻塞原因是没有上游」且当前在本地分支、仓库有远程时才转入设置上游流程；
@@ -80,9 +96,11 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
     [repo, branch],
   );
 
+  const needsRemoteSelection = remotes.length > 1 && selectedRemote === null;
+
   const run = useCallback(
     async (kind: RemoteSyncKind, selectedPullMode?: PullMode) => {
-      if (busyRef.current || writeDisabled || !repoPath) {
+      if (busyRef.current || writeDisabled || !repoPath || needsRemoteSelection) {
         return;
       }
       const requestedRepoPath = repoPath;
@@ -94,6 +112,7 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
         const request: WriteRequest = {
           kind,
           pull_mode: kind === "pull" ? selectedPullMode ?? "ff_only" : undefined,
+          remote: selectedRemote ?? undefined,
         };
         const gate = await ipc.validateWrite(request);
         if (repoPathRef.current !== requestedRepoPath) {
@@ -137,16 +156,19 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
         setBusy(null);
       }
     },
-    [onMutated, repoPath, upstreamPrompt, writeDisabled],
+    [needsRemoteSelection, onMutated, repoPath, selectedRemote, upstreamPrompt, writeDisabled],
   );
 
   return {
-    disabled: writeDisabled,
+    disabled: writeDisabled || needsRemoteSelection,
     busy,
     error,
     clearError,
     run,
     upstream,
     closeUpstream,
+    remotes,
+    selectedRemote,
+    setSelectedRemote,
   };
 }

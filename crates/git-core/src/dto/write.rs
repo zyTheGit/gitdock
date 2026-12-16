@@ -71,6 +71,16 @@ pub enum WriteKind {
     CreateWorktree,
     /// `git worktree remove <path>`：移除绝对路径 `path` 的 linked worktree，绝不 `--force`（ADR-0034）。
     RemoveWorktree,
+    /// `git remote add <name> <url>`：新增远程；`remote` = 新名、`url` = fetch URL，
+    /// 可选 `push_url` 会再执行 `git remote set-url --push`（ADR-0041）。
+    AddRemote,
+    /// `git remote remove <name>`：删除远程配置及其远程跟踪引用（ADR-0041）。
+    RemoveRemote,
+    /// `git remote rename <old> <new>`：`remote` = 旧名、`new_name` = 新名（ADR-0041）。
+    RenameRemote,
+    /// `git remote set-url [--push] <name> <url>`：`remote` = 目标名、`url` / `push_url`
+    /// 至少提供一项（ADR-0041）。
+    SetRemoteUrl,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -157,8 +167,16 @@ pub struct WriteRequest {
     pub hunk_index: Option<u32>,
     /// push_set_upstream / push_tag 的目标 remote；缺省按「origin → 唯一配置的 remote」选择，
     /// 多 remote 且无 origin 时 Gate 要求显式提供（ADR-0028）。其他操作忽略。
+    /// 远程管理（ADR-0041）：add 的新名、rename/remove/set_url 的目标名。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote: Option<String>,
+    /// add_remote / set_remote_url 的 fetch URL；add 必填，set_url 至少与
+    /// `push_url` 提供一项（ADR-0041）。其他操作忽略。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// add_remote / set_remote_url 的 push URL；缺省表示与 fetch URL 相同（ADR-0041）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub push_url: Option<String>,
     /// reset 的模式；`reset` 必须显式提供（Gate 拒绝缺省），其他操作忽略（ADR-0029）。
     /// 旧请求体里没有该字段，反序列化为 None 不影响其它 kind。
     #[serde(default, skip_serializing_if = "Option::is_none")]

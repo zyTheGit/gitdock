@@ -20,8 +20,11 @@ interface PushTagDialogProps {
  */
 export function PushTagDialog({ tag, remotes, onCancel, onMutated }: PushTagDialogProps) {
   const { t } = useI18n();
-  const [selected, setSelected] = useState<string | null>(() => defaultRemote(remotes));
-  const ambiguous = defaultRemote(remotes) === null;
+  // 多 remote 时要求显式选择（ADR-0041）；仅一个远程时自动选中。
+  const [selected, setSelected] = useState<string | null>(() =>
+    remotes.length === 1 ? defaultRemote(remotes) : null,
+  );
+  const needsPick = remotes.length > 1 || selected === null;
 
   const request: WriteRequest | null = selected
     ? { kind: "push_tag", branch: tag, remote: selected }
@@ -38,13 +41,13 @@ export function PushTagDialog({ tag, remotes, onCancel, onMutated }: PushTagDial
           : t("repository.pushTagHintPick", { tag })
       }
       warning={t("repository.pushTagWarning")}
-      missingHint={ambiguous ? t("repository.pushTagAmbiguous") : undefined}
+      missingHint={!selected ? t("repository.pushTagAmbiguous") : undefined}
       confirmLabel={t("repository.pushTagConfirm")}
       busyLabel={t("repository.pushTagBusy")}
       onCancel={onCancel}
       onMutated={onMutated}
     >
-      {ambiguous ? (
+      {needsPick ? (
         <RemotePicker id="push-tag-remote" remotes={remotes} value={selected} onChange={setSelected} />
       ) : (
         <p className="muted confirm-hint">

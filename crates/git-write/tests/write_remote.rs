@@ -269,6 +269,8 @@ fn push_set_upstream_gate_rejections() {
     let request = WriteRequest {
         branch: Some("main".to_owned()),
         remote: Some("nope".to_owned()),
+        url: None,
+        push_url: None,
         ..base_request(WriteKind::PushSetUpstream)
     };
     let report = module.validate(&request).expect("Gate");
@@ -332,6 +334,8 @@ fn push_set_upstream_requires_explicit_remote_when_ambiguous() {
     let request = WriteRequest {
         branch: Some("main".to_owned()),
         remote: Some("beta".to_owned()),
+        url: None,
+        push_url: None,
         ..base_request(WriteKind::PushSetUpstream)
     };
     let outcome = module.execute(&request).expect("执行");

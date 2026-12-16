@@ -56,6 +56,14 @@ export type WriteKind =
    * 只接受与本地远程跟踪引用一致的 expected_oid，绝不生成裸 --force。
    */
   | "push_force_with_lease"
+  /** 新增远程：remote = 新名、url = fetch URL，可选 push_url（ADR-0041）。 */
+  | "add_remote"
+  /** 删除远程配置及其远程跟踪引用：remote = 目标名（ADR-0041）。 */
+  | "remove_remote"
+  /** 重命名远程：remote = 旧名、new_name = 新名（ADR-0041）。 */
+  | "rename_remote"
+  /** 修改远程地址：remote = 目标名、url / push_url 至少提供一项（ADR-0041）。 */
+  | "set_remote_url"
   /** 把当前分支回退到指定提交（ADR-0029）；模式由 reset_mode 指定，缺失时 Gate 拒绝。 */
   | "reset"
   /** 冲突解决（ADR-0033）：取一侧覆盖工作区 / 把工作区当前内容标记为已解决；请求用单 path。 */
@@ -103,12 +111,16 @@ export interface WriteRequest {
    */
   hunk_index?: number;
   /**
-   * push_set_upstream / push_tag 的目标 remote；缺省按「origin → 唯一配置的 remote」
-   * 选择，多 remote 且无 origin 时 Gate 要求显式提供（ADR-0028）。其他操作忽略。
+   * push_set_upstream / push_tag / fetch / pull / push 的目标 remote；缺省按
+   * 「origin → 唯一配置的 remote」选择（ADR-0028 / ADR-0041）。远程管理时表示目标名。
    */
   remote?: string;
   /** push_force_with_lease 的期望远端 OID（必须等于本地远程跟踪引用当前值，ADR-0043）。 */
   expected_oid?: string;
+  /** add_remote / set_remote_url 的 fetch URL（ADR-0041）。 */
+  url?: string;
+  /** add_remote / set_remote_url 的 push URL；缺省表示与 fetch URL 相同（ADR-0041）。 */
+  push_url?: string;
   /** reset 的模式（ADR-0029）；其他操作忽略。缺失时 Gate 返回 gate_reset_mode_required。 */
   reset_mode?: ResetMode;
 }
