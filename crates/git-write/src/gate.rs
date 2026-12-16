@@ -441,6 +441,15 @@ impl GitWriteModule {
                 issues.extend(change.issues);
                 (change.summary, change.summary_key, change.summary_args)
             }
+            WriteKind::AddRemote
+            | WriteKind::RemoveRemote
+            | WriteKind::RenameRemote
+            | WriteKind::SetRemoteUrl => {
+                // 远程配置管理（ADR-0041）；bare 与中断态已由上方前置拒绝。
+                let change = crate::remote::manage_gate::validate_remote_config(self, request)?;
+                issues.extend(change.issues);
+                (change.summary, change.summary_key, change.summary_args)
+            }
             WriteKind::StashSave
             | WriteKind::StashApply
             | WriteKind::StashPop

@@ -140,6 +140,8 @@ fn args_are_arrays_with_path_last_or_second_last() {
         path: Some("/repo/wt/feat".to_owned()),
         hunk_index: None,
         remote: None,
+        url: None,
+        push_url: None,
         reset_mode: None,
     };
     assert_eq!(

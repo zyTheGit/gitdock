@@ -229,6 +229,7 @@ export function AppShell({
       refsUi.closeRefs();
       void session.open(path);
     },
+    onManageRemotes: refActions.openManageRemotes,
   };
 
   const applyMode: typeof setMode = (next) => {

@@ -1,6 +1,6 @@
 import { rowMenuItems, type CommitMenuActions } from "../features/graph/menus";
 import { branchMenuItems, tagMenuItems } from "../features/repository/branchMenus";
-import { remoteNamesFromRefs } from "../features/repository/remotes";
+import { useConfiguredRemotes } from "../features/repository/useConfiguredRemotes";
 import type { CommitSummaryDto, RefDto, RepoStateDto } from "../shared/types";
 import type { ActionExecutor } from "./useActionCatalog";
 
@@ -87,8 +87,8 @@ export function useCommitMenus({
     onRevert: (commit) =>
       execute("graph:revertCommit", { kind: "commit", oid: commit.oid, commit }),
   };
-  // 远程名取自远程跟踪引用（前端没有独立的 remote 列表契约，ADR-0028）。
-  const remoteNames = remoteNamesFromRefs(repo?.refs ?? []);
+  // 已配置 remote（ADR-0041）：优先 read_remotes，失败时回落远程跟踪引用推断。
+  const remoteNames = useConfiguredRemotes(repo).names;
 
   const activeRowMenuItems = rowMenu
     ? rowMenuItems(
@@ -150,12 +150,8 @@ export function useCommitMenus({
     ? tagMenuItems(tagMenu.tag, {
         writeDisabled,
         descriptionDisabled,
-        // 前端没有 remote 列表契约，用本地缓存的 origin/* 引用近似「存在 origin 远程」；
-        // 无缓存时菜单项禁用，避免把配置缺失留给执行阶段。
-        hasOriginRemote:
-          repo?.refs.some(
-            (ref) => ref.kind === "remote_branch" && ref.short_name.startsWith("origin/"),
-          ) ?? false,
+        // 已配置 remote 列表来自 read_remotes；没有 origin 时禁用远程删除项。
+        hasOriginRemote: remoteNames.includes("origin"),
         hasRemote: remoteNames.length > 0,
         onEditDescription: onEditTagDescription,
         onSetBase: (tag) => execute("compare:setBase", { kind: "ref", ref: tag }),

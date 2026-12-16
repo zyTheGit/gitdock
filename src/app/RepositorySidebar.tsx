@@ -28,6 +28,8 @@ export interface RepositorySidebarProps {
   onTagMenu: (event: MouseEvent, tag: RefDto) => void;
   /** 在标签页中打开 worktree 路径（复用多仓库标签机制，ADR-0034）。 */
   onOpenWorktree: (path: string) => void;
+  /** 打开多 remote 管理弹窗（ADR-0041）。 */
+  onManageRemotes: () => void;
 }
 
 function filterKind(refs: RefDto[], kind: RefDto["kind"]): RefDto[] {
@@ -51,6 +53,7 @@ export function RepositorySidebar({
   onCreateBranch,
   onTagMenu,
   onOpenWorktree,
+  onManageRemotes,
 }: RepositorySidebarProps) {
   const { t } = useI18n();
   const [keyword, setKeyword] = useState("");
@@ -179,6 +182,11 @@ export function RepositorySidebar({
             icon="remote"
             refs={filtered.remote}
             emptyText={emptyText || t("shell.noRemoteBranches")}
+            actions={
+              <button className="link" disabled={writeDisabled} onClick={onManageRemotes}>
+                {t("repository.manageRemotes")}
+              </button>
+            }
             isCollapsed={collapse.isCollapsed}
             onToggleCollapse={collapse.toggle}
             onActivate={navigateRef}

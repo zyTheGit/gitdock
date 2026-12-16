@@ -31,6 +31,8 @@ fn write_request_round_trips_interruption_and_mainline() {
         path: None,
         hunk_index: None,
         remote: None,
+        url: None,
+        push_url: None,
         reset_mode: None,
     };
     let json = serde_json::to_string(&request).expect("序列化");
@@ -59,6 +61,8 @@ fn write_request_round_trips_interruption_and_mainline() {
         path: None,
         hunk_index: None,
         remote: None,
+        url: None,
+        push_url: None,
         reset_mode: None,
     };
     let json = serde_json::to_string(&minimal).expect("序列化");
@@ -129,6 +133,8 @@ fn hunk_request_round_trips_path_and_index() {
             path: Some("a.txt".to_owned()),
             hunk_index: Some(0),
             remote: None,
+            url: None,
+            push_url: None,
             reset_mode: None,
         };
         let json = serde_json::to_string(&request).expect("序列化");

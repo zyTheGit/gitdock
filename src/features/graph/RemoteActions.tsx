@@ -9,6 +9,7 @@ import {
 import { Icon, type IconName } from "../../assets/icons";
 import { useI18n } from "../../i18n";
 import { consumeEsc } from "../../shared/esc";
+import { Select } from "../../shared/Select";
 import type { RemoteActions as RemoteActionsState } from "../../app/useRemoteActions";
 import {
   FETCH_MENU_ITEMS,
@@ -222,7 +223,8 @@ function RemoteActionMenu({
 export function RemoteActions({ remote, disabled = false, onFetchPrune }: RemoteActionsProps) {
   const { t } = useI18n();
   const [openMenu, setOpenMenu] = useState<RemoteMenuName | null>(null);
-  const blocked = disabled || remote.disabled || remote.busy !== null;
+  const needsRemote = remote.remotes.length > 1 && remote.selectedRemote === null;
+  const blocked = disabled || remote.disabled || remote.busy !== null || needsRemote;
 
   useEffect(() => {
     if (blocked) {
@@ -257,7 +259,23 @@ export function RemoteActions({ remote, disabled = false, onFetchPrune }: Remote
       role="group"
       aria-label={t("graph.remoteActionsAria")}
       aria-busy={remote.busy !== null || disabled}
+      title={needsRemote ? t("graph.remoteSelectRequired") : undefined}
     >
+      {remote.remotes.length > 1 && (
+        <Select
+          compact
+          className="remote-select"
+          aria-label={t("graph.remoteSelectAria")}
+          title={t("graph.remoteSelectRequired")}
+          disabled={disabled || remote.busy !== null}
+          value={remote.selectedRemote ?? ""}
+          options={[
+            { value: "", label: t("graph.remoteSelectPlaceholder") },
+            ...remote.remotes.map((name) => ({ value: name, label: name })),
+          ]}
+          onChange={(event) => remote.setSelectedRemote(event.target.value || null)}
+        />
+      )}
       <RemoteActionMenu
         icon="cloudDownload"
         label={t("graph.fetch")}

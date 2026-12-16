@@ -26,8 +26,11 @@ export function PushUpstreamDialog({
   onMutated,
 }: PushUpstreamDialogProps) {
   const { t } = useI18n();
-  const [selected, setSelected] = useState<string | null>(() => defaultRemote(remotes));
-  const ambiguous = defaultRemote(remotes) === null;
+  // 多 remote 时要求显式选择（ADR-0041）；仅一个远程时自动选中。
+  const [selected, setSelected] = useState<string | null>(() =>
+    remotes.length === 1 ? defaultRemote(remotes) : null,
+  );
+  const needsPick = remotes.length > 1 || selected === null;
 
   const request: WriteRequest | null = selected
     ? { kind: "push_set_upstream", branch, remote: selected }
@@ -44,13 +47,13 @@ export function PushUpstreamDialog({
           : t("repository.pushUpstreamHintPick", { branch })
       }
       warning={t("repository.pushUpstreamWarning")}
-      missingHint={ambiguous ? t("repository.pushUpstreamAmbiguous") : undefined}
+      missingHint={!selected ? t("repository.pushUpstreamAmbiguous") : undefined}
       confirmLabel={t("repository.pushUpstreamConfirm")}
       busyLabel={t("repository.pushUpstreamBusy")}
       onCancel={onCancel}
       onMutated={onMutated}
     >
-      {ambiguous ? (
+      {needsPick ? (
         <RemotePicker
           id="push-upstream-remote"
           remotes={remotes}

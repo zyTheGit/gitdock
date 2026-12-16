@@ -78,6 +78,9 @@ const graph = {
   pullMergeOption: "Pull (merge)",
   pullMergeTitle: "git pull --no-edit: merge remote changes, creating a merge commit when needed",
   pushTitle: "git push: push the current branch to its upstream",
+  remoteSelectAria: "Select remote",
+  remoteSelectPlaceholder: "Select remote…",
+  remoteSelectRequired: "This repository has multiple remotes; select one on the right before syncing",
   menuCreateTagHere: "Create tag here…",
   menuResetHere: "Reset current branch to this commit…",
   // Reflog recovery view (ADR-0029): read-only list plus entries into existing write flows.
