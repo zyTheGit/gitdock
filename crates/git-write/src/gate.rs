@@ -441,6 +441,13 @@ impl GitWriteModule {
                 issues.extend(change.issues);
                 (change.summary, change.summary_key, change.summary_args)
             }
+            WriteKind::PushForceWithLease => {
+                // 显式 lease 安全强推（ADR-0043）：跟踪引用与期望 OID 必须实时一致。
+                let change =
+                    crate::remote::gate::validate_push_force_with_lease(self, request, &head)?;
+                issues.extend(change.issues);
+                (change.summary, change.summary_key, change.summary_args)
+            }
             WriteKind::StashSave
             | WriteKind::StashApply
             | WriteKind::StashPop

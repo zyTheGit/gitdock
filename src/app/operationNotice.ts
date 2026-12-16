@@ -179,6 +179,7 @@ const LABEL_KEYS: Partial<Record<WriteKind, string>> = {
   push_set_upstream: "write.labelPushSetUpstream",
   fetch_prune: "write.labelFetchPrune",
   push_tag: "write.labelPushTag",
+  push_force_with_lease: "write.labelPushForceWithLease",
 };
 
 function writeLabel(kind: WriteKind): string {

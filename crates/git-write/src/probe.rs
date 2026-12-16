@@ -199,6 +199,21 @@ impl GitWriteModule {
         Ok(output.status.success())
     }
 
+    /// 本地远程跟踪引用当前指向的提交 OID（如 `refs/remotes/origin/main`）；
+    /// 引用缺失或无输出时返回 None（ADR-0043：安全强推的唯一期望值来源）。
+    pub(crate) fn remote_tracking_oid(&self, remote: &str, branch: &str) -> Result<Option<String>> {
+        if !crate::remote::is_safe_name(remote) || !crate::remote::is_safe_name(branch) {
+            return Ok(None);
+        }
+        let reference = format!("refs/remotes/{remote}/{branch}");
+        let output = self.run_readonly(&["rev-parse", "--verify", "--quiet", &reference])?;
+        if !output.status.success() {
+            return Ok(None);
+        }
+        let oid = text(&output.stdout).trim().to_owned();
+        Ok((!oid.is_empty()).then_some(oid))
+    }
+
     /// 当前分支上游引用（如 `origin/main`）；无 upstream 时返回 None。
     pub(crate) fn upstream(&self) -> Result<Option<String>> {
         let output =
