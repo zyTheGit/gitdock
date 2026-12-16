@@ -6,7 +6,9 @@ import type { CommitSummaryDto, FileStatus } from "./types";
 export interface FileHistoryEntryDto {
   commit: CommitSummaryDto;
   status: FileStatus;
-  /** 首版不追踪重命名，后端不返回；保留字段供后续 follow 启发式使用。 */
+  /** 该条目对应的文件路径（相对仓库根、`/` 分隔）；跟随重命名后更早的条目可能不同于请求路径。 */
+  path: string;
+  /** 发生同一内容重命名时（`status === "renamed"`）的旧路径。 */
   old_path?: string;
 }
 

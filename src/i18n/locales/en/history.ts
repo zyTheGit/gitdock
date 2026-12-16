@@ -24,12 +24,13 @@ const history = {
   compareSingle: "Show single change",
   openExternalDiff: "External diff",
   adjacentPair: "Adjacent versions {{from}} → {{to}}",
+  renamedFrom: "Renamed from {{path}}",
   blameBinary: "Binary files cannot be attributed line by line.",
   blameTooLarge: "File is too large; line attribution was skipped.",
   blameEmpty: "There are no lines to attribute.",
   blameEncoding: "File is not UTF-8; content is shown with lossy decoding.",
   limitations:
-    "This version follows only the current path (no rename tracking); cross-merge attribution uses the first-parent chain.",
+    "Renames are followed only when content is unchanged (exact blob match); cross-merge attribution uses the first-parent chain.",
   stagingNote:
     "The staging entry shows content from HEAD and does not include uncommitted changes.",
   blameJumpTitle: "Locate commit {{oid}} in the graph",

@@ -15,16 +15,31 @@ pub struct CursorData {
     pub view_key: String,
     pub generation: u64,
     pub after: String,
+    /// 单文件历史专用：翻页后继续跟踪的路径（跟随重命名后可能已不是请求路径）。
+    /// 其它分页视图不写该字段；旧游标缺省为 None，按请求路径继续。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
 }
 
 const CURSOR_VERSION: u8 = 1;
 
 pub fn encode_cursor(view_key: &str, generation: u64, after: &Oid) -> String {
+    encode_cursor_with_path(view_key, generation, after, None)
+}
+
+/// 带「当前跟踪路径」的游标编码：供单文件历史在跟随重命名后翻页使用。
+pub fn encode_cursor_with_path(
+    view_key: &str,
+    generation: u64,
+    after: &Oid,
+    path: Option<&str>,
+) -> String {
     let payload = CursorData {
         v: CURSOR_VERSION,
         view_key: view_key.to_owned(),
         generation,
         after: after.as_str().to_owned(),
+        path: path.map(str::to_owned),
     };
     URL_SAFE_NO_PAD.encode(serde_json::to_vec(&payload).expect("cursor 序列化不会失败"))
 }
@@ -69,6 +84,16 @@ mod tests {
         let token = encode_cursor("head", 1, &oid());
         assert!(!token.contains("offset"));
         assert!(!token.contains("index"));
+    }
+
+    #[test]
+    fn path_roundtrip_is_optional() {
+        let plain = decode_cursor(&encode_cursor("head", 7, &oid())).unwrap();
+        assert!(plain.path.is_none());
+
+        let token = encode_cursor_with_path("head", 7, &oid(), Some("old/path.txt"));
+        let decoded = decode_cursor(&token).unwrap();
+        assert_eq!(decoded.path.as_deref(), Some("old/path.txt"));
     }
 
     #[test]

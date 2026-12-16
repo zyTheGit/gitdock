@@ -14,7 +14,7 @@ pub mod language;
 pub mod oid;
 pub mod process;
 
-pub use cursor::{decode_cursor, encode_cursor, CursorData};
+pub use cursor::{decode_cursor, encode_cursor, encode_cursor_with_path, CursorData};
 pub use diff_limit::{
     apply_patch_limit, binary_note, encoding_fallback_note, too_large_note, truncated_note,
     MAX_DIFF_BYTES, MAX_PATCH_LINES,

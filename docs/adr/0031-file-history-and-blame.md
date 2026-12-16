@@ -27,7 +27,7 @@
 
 | DTO | 字段 | 说明 |
 |---|---|---|
-| `FileHistoryEntryDto` | `commit: CommitSummaryDto`、`status: FileStatus`、`old_path: Option<String>` | 首版不追踪重命名，`old_path` 恒为 `None` |
+| `FileHistoryEntryDto` | `commit: CommitSummaryDto`、`status: FileStatus`、`path`、`old_path: Option<String>` | 首版不追踪重命名，`old_path` 恒为 `None`；后续由 ADR-0042 补精确重命名跟随与条目级 `path` |
 | `FileHistoryPageDto` | `generation: u64`、`path`、`entries`、`next_cursor`、`has_more` | cursor 复用 `git-core::cursor` |
 | `BlameLineDto` | `line_no: u32`（1 起）、`oid`、`short_oid`、`author_name`、`authored_at`（Unix 秒）、`summary`、`content` | `content` 不含行尾换行符 |
 | `FileBlameDto` | `generation`、`oid`、`path`、`lines`、`binary`、`too_large`、`encoding_fallback`、`language` | 降级时 `lines` 为空数组，不用错误码打断 UI |
@@ -45,7 +45,7 @@
 
 **merge 规则**：只与第一父比较。合并本身若未改动该文件（blob 与第一父相同）不产出条目；若合并解决冲突时改动过该文件，条目归属该 merge commit —— 与 `CommitDetailDto` 的 `DiffBaselineDto::MergeFirstParent` 语义一致。侧支上各自的改动会由侧支提交自身产出，因此不会丢失，但同一改动可能在大仓历史上出现两次（侧支一次、合并再次以第一父视角呈现）——首版接受该重复。
 
-**重命名**：首版只追踪当前路径，重命名后历史在新路径处重新开始（旧路径一侧显示为 `Deleted`）。`old_path` 保留字段以便后续做 follow 启发式而不改契约。
+**重命名**：首版只追踪当前路径，重命名后历史在新路径处重新开始（旧路径一侧显示为 `Deleted`）。`old_path` 保留字段以便后续做 follow 启发式而不改契约。后续 ADR-0042 已在此契约上补「同一 blob 精确跟随」：重命名条目填 `old_path` 并切换跟踪路径，Blame 同样跨精确重命名延续。
 
 ### 2.3 分页与游标
 
@@ -83,7 +83,7 @@ gix 0.90 **提供** `Repository::blame_file`，但：
 4. 走到根提交、父提交中没有该路径、父 blob 超限/二进制，或达到 `MAX_BLAME_COMMITS = 4096` 时，剩余待定行归属当前处理到的提交并结束；
 5. 每个归属提交通过 `commit_summary` 取 `author_name` / `authored_at` / `summary` / `short_oid`；`line_no` 从 1 起，`content` 用 `str::lines()`（去掉行尾 `\n`/`\r\n`）。
 
-限制（首版接受并写进验收说明）：不做跨重命名跟随；不跨 merge 侧支（与 `git blame` 的默认首父行为一致）；重复行可能被 diff 对齐到较早的出现位置，属启发式差异；超过上限的历史段归到边界提交。
+限制（首版接受并写进验收说明）：不跨 merge 侧支（与 `git blame` 的默认首父行为一致）；重复行可能被 diff 对齐到较早的出现位置，属启发式差异；超过上限的历史段归到边界提交。重命名跟随已由 ADR-0042 扩展为「同一 blob 精确匹配」；重命名同时改内容仍不跟随。
 
 ### 2.6 跨进程 seam
 
@@ -102,13 +102,13 @@ read_file_blame(state, oid, path) -> FileBlameDto
 | 启用 gix `blame` feature + `gix-blame` | 新增实验性依赖，改变依赖图与构建成本，先自研等效算法 |
 | 逐提交全树 diff 求历史 | 每提交解析整棵树与 blob，成本高一个量级；按路径条目 OID 剪枝即可 |
 | offset 分页 | cursor 必须不透明，refs 变化后旧游标要立即失效 |
-| 历史跟随重命名（`--follow` 启发式） | 相似度判定成本与误判都高，首版限定当前路径 |
+| 历史跟随重命名（`--follow` 启发式） | 相似度判定成本与误判都高，首版限定当前路径；后续 ADR-0042 只补低成本的同 blob 精确跟随 |
 
 ## 4. 后果
 
 - `git-core` 增加 `history` DTO 模块；`git-read` 增加两个只读模块并纳入只读静态审计清单（源码不得出现子进程/写盘）。
 - 单文件历史首次请求需要建/读拓扑索引；后续分页命中索引缓存。Blame 成本与「历史长度 × 文件行数」相关，受 4096 提交与 2MB 上限保护。
-- 重命名、跨侧支归属的已知差异需要在 UI 提示（前端任务负责文案）。
+- 重命名、跨侧支归属的已知差异需要在 UI 提示（前端任务负责文案）。ADR-0042 已补精确重命名跟随，UI 在重命名条目显示旧路径。
 - 契约新增两个 `Option` 字段语义（`old_path`、`language`），前端按 DTO 原样使用即可。
 
 ## 5. 验收
