@@ -51,6 +51,11 @@ export type WriteKind =
   | "fetch_prune"
   /** 推送本地标签：请求用 branch = 标签名，`git push <remote> refs/tags/<tag>`（ADR-0028）。 */
   | "push_tag"
+  /**
+   * 显式 lease 安全强推（ADR-0043）：`git push --force-with-lease=<ref>:<expected_oid>`；
+   * 只接受与本地远程跟踪引用一致的 expected_oid，绝不生成裸 --force。
+   */
+  | "push_force_with_lease"
   /** 把当前分支回退到指定提交（ADR-0029）；模式由 reset_mode 指定，缺失时 Gate 拒绝。 */
   | "reset"
   /** 冲突解决（ADR-0033）：取一侧覆盖工作区 / 把工作区当前内容标记为已解决；请求用单 path。 */
@@ -102,6 +107,8 @@ export interface WriteRequest {
    * 选择，多 remote 且无 origin 时 Gate 要求显式提供（ADR-0028）。其他操作忽略。
    */
   remote?: string;
+  /** push_force_with_lease 的期望远端 OID（必须等于本地远程跟踪引用当前值，ADR-0043）。 */
+  expected_oid?: string;
   /** reset 的模式（ADR-0029）；其他操作忽略。缺失时 Gate 返回 gate_reset_mode_required。 */
   reset_mode?: ResetMode;
 }

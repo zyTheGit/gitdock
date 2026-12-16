@@ -141,6 +141,7 @@ fn args_are_arrays_with_path_last_or_second_last() {
         hunk_index: None,
         remote: None,
         reset_mode: None,
+        expected_oid: None,
     };
     assert_eq!(
         args_for(&request).expect("create 参数"),

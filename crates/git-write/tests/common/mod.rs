@@ -29,6 +29,7 @@ pub fn base_request(kind: WriteKind) -> WriteRequest {
         hunk_index: None,
         remote: None,
         reset_mode: None,
+        expected_oid: None,
     }
 }
 

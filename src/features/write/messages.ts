@@ -83,6 +83,8 @@ function writeLabel(kind: WriteKind): string {
       return i18next.t("write.labelFetchPrune");
     case "push_tag":
       return i18next.t("write.labelPushTag");
+    case "push_force_with_lease":
+      return i18next.t("write.labelPushForceWithLease");
     case "merge":
       return i18next.t("write.labelMerge");
     case "rebase":

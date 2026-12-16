@@ -27,6 +27,7 @@ fn base_request(kind: WriteKind) -> WriteRequest {
         hunk_index: None,
         remote: None,
         reset_mode: None,
+        expected_oid: None,
     }
 }
 
@@ -307,6 +308,26 @@ fn tag_remote_delete_succeeds_when_remote_tag_already_gone() {
     assert!(outcome.stderr.is_none());
 }
 
+/// 安全强推（ADR-0043）：只生成带显式期望值的 `--force-with-lease=<ref>:<oid>`，
+/// 绝不出现裸 `--force`、裸 `--force-with-lease` 或 `+refspec`。
+#[test]
+fn force_with_lease_args_use_explicit_expectation_only() {
+    let oid = "0123456789abcdef0123456789abcdef01234567";
+    let args = crate::remote::push_force_with_lease_args("origin", "main", oid);
+    assert_eq!(
+        args,
+        vec![
+            "push".to_owned(),
+            format!("--force-with-lease=refs/heads/main:{oid}"),
+            "origin".to_owned(),
+            "refs/heads/main".to_owned(),
+        ]
+    );
+    assert!(!args.iter().any(|arg| arg == "--force"));
+    assert!(!args.iter().any(|arg| arg == "--force-with-lease"));
+    assert!(!args.iter().any(|arg| arg.starts_with('+')));
+}
+
 #[test]
 fn classifies_auth_and_direction_failures() {
     assert_eq!(
@@ -340,5 +361,14 @@ fn classifies_auth_and_direction_failures() {
         )
         .map(|(_, key)| key),
         Some("errors.outcomeRemoteTagRefMissing")
+    );
+    // 安全强推的 lease 拒绝必须与普通 non-fast-forward 区分（ADR-0043）。
+    assert_eq!(
+        remote_failure(
+            WriteKind::PushForceWithLease,
+            "! [rejected] main -> main (stale info)"
+        )
+        .map(|(_, key)| key),
+        Some("errors.outcomePushForceWithLeaseRejected")
     );
 }

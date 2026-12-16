@@ -278,6 +278,24 @@ pub(crate) fn success_message(
             "errors.outcomePushSucceeded",
             None,
         ),
+        // 安全强推（ADR-0043）：明确告知改写了远端历史，并回传分支/远程/期望提交。
+        WriteKind::PushForceWithLease => {
+            let branch = request.branch.as_deref().unwrap_or_default();
+            let remote = gate_arg(gate, "remote");
+            let short_oid = gate_arg(gate, "short_oid");
+            (
+                format!(
+                    "已安全强推（force-with-lease）{branch} 到 {remote}/{branch}，远端历史已改写"
+                ),
+                "errors.outcomePushForceWithLeaseSucceeded",
+                args_map(&[
+                    ("branch", branch),
+                    ("remote", &remote),
+                    ("upstream", &format!("{remote}/{branch}")),
+                    ("oid", &short_oid),
+                ]),
+            )
+        }
         WriteKind::Merge => {
             let branch = request.branch.as_deref().unwrap_or_default();
             (
