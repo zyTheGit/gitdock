@@ -53,8 +53,20 @@ pub(crate) fn remote_failure(
                 || lower.contains("rejected") =>
         {
             Some((
-                "远端拒绝了推送（可能非快进或 hook 拒绝）；本应用不提供 force push，请在终端处理",
+                "远端拒绝了推送（可能非快进或 hook 拒绝）；可在推送结果中使用「安全强推（force-with-lease）」，或先 fetch 查看差异",
                 "errors.outcomePushRejected",
+            ))
+        }
+        // 安全强推（ADR-0043）：lease 过期说明远端在本地 fetch 之后又前进了；
+        // 必须引导先 fetch 查看，绝不自动重试或升级为裸 --force。
+        WriteKind::PushForceWithLease
+            if lower.contains("stale info")
+                || lower.contains("failed to push some refs")
+                || lower.contains("rejected") =>
+        {
+            Some((
+                "远端在本地 fetch 之后已有新提交，lease 校验拒绝了本次强推，远端未被覆盖；请先 fetch 查看差异后再决定",
+                "errors.outcomePushForceWithLeaseRejected",
             ))
         }
         _ => None,

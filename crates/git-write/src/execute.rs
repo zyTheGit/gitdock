@@ -234,6 +234,7 @@ impl GitWriteModule {
                 | WriteKind::Push
                 | WriteKind::PushSetUpstream
                 | WriteKind::PushTag
+                | WriteKind::PushForceWithLease
                 | WriteKind::DeleteBranchRemote
                 | WriteKind::DeleteTagRemote
         ) {

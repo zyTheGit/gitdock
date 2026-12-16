@@ -1,6 +1,7 @@
-//! 远程操作（ADR 0010、ADR 0022、ADR 0028）：fetch / pull / push、远程删除与同步增强。
+//! 远程操作（ADR 0010、ADR 0022、ADR 0028、ADR 0043）：fetch / pull / push、
+//! 远程删除、同步增强与显式 force-with-lease 安全强推。
 //!
-//! 不提供 force push、多 remote 管理或凭据输入；凭据完全交给系统凭据管理器与
+//! 不提供裸 force push、多 remote 管理或凭据输入；凭据完全交给系统凭据管理器与
 //! SSH agent。远程选择统一走 [`select_remote`]：显式 `remote` → `origin` →
 //! 唯一配置的 remote → 其余情况由 Gate 拒绝并列出可选项。
 
@@ -94,6 +95,23 @@ pub(crate) fn push_tag_args(remote: &str, tag: &str) -> Vec<String> {
         "push".to_owned(),
         remote.to_owned(),
         format!("refs/tags/{tag}"),
+    ]
+}
+
+/// 显式 lease 安全强推（ADR-0043）：`git push --force-with-lease=<ref>:<expected_oid> <remote> <branch>`。
+///
+/// 只生成带期望 OID 的形态：不产生裸 `--force`、裸 `--force-with-lease` 或 `+refspec`。
+/// 期望值由 Gate / 执行层按本地远程跟踪引用实时校验，调用方无法传入任意 OID 覆盖未知提交。
+pub(crate) fn push_force_with_lease_args(
+    remote: &str,
+    branch: &str,
+    expected_oid: &str,
+) -> Vec<String> {
+    vec![
+        "push".to_owned(),
+        format!("--force-with-lease=refs/heads/{branch}:{expected_oid}"),
+        remote.to_owned(),
+        format!("refs/heads/{branch}"),
     ]
 }
 

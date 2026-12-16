@@ -197,6 +197,106 @@ pub(crate) fn validate_delete_tag_remote(
     })
 }
 
+/// 显式 lease 安全强推（ADR-0043）：分支存在 + remote 可解析 + 本地远程跟踪引用存在
+/// + 请求的期望 OID 与实时跟踪引用一致；缺失或过期一律拒绝，绝不盲推。
+pub(crate) fn validate_push_force_with_lease(
+    module: &GitWriteModule,
+    request: &WriteRequest,
+    head: &HeadInfo,
+) -> Result<RemoteGateResult> {
+    let mut issues = Vec::new();
+    let branch = request
+        .branch
+        .clone()
+        .or_else(|| head.branch.clone())
+        .unwrap_or_default();
+
+    if head.unborn {
+        issues.push(issue("gate_remote_unborn", "当前分支尚无提交"));
+    } else if head.detached || head.branch.is_none() {
+        issues.push(issue(
+            "gate_remote_detached",
+            "detached HEAD 不支持安全强推，请先切换本地分支",
+        ));
+    }
+    if !crate::remote::is_safe_name(&branch) {
+        issues.push(
+            issue("gate_invalid_branch_name", "分支名不合法").with_arg("branch", branch.as_str()),
+        );
+    } else if !module.local_branch_exists(&branch)? {
+        issues.push(
+            issue("gate_branch_missing", format!("本地分支 {branch} 不存在"))
+                .with_arg("branch", branch.as_str()),
+        );
+    }
+
+    let remote = resolve_remote_issue(module, request.remote.as_deref(), &mut issues);
+    let mut expected_oid = String::new();
+    let mut short_oid = String::new();
+    if let (Some(remote), true) = (remote.as_deref(), crate::remote::is_safe_name(&branch)) {
+        match module.remote_tracking_oid(remote, &branch)? {
+            None => issues.push(
+                issue(
+                    "gate_force_tracking_missing",
+                    format!("本地没有 {remote}/{branch} 的远程跟踪引用；请先 fetch 再安全强推"),
+                )
+                .with_arg("remote", remote)
+                .with_arg("branch", branch.as_str()),
+            ),
+            Some(live) => {
+                short_oid = live.get(..8).unwrap_or(&live).to_owned();
+                match request.expected_oid.as_ref() {
+                    None => issues.push(
+                        issue(
+                            "gate_force_expected_required",
+                            "安全强推必须携带期望 OID；请刷新仓库状态后重试",
+                        )
+                        .with_arg("remote", remote)
+                        .with_arg("branch", branch.as_str())
+                        .with_arg("expected_oid", live.as_str())
+                        .with_arg("short_oid", short_oid.as_str()),
+                    ),
+                    Some(expected) if expected.as_str() != live => issues.push(
+                        issue(
+                            "gate_force_expected_mismatch",
+                            format!(
+                                "期望提交与本地远程跟踪引用不一致（期望 {}，当前 {}）；请刷新后重试",
+                                expected.short(8),
+                                short_oid
+                            ),
+                        )
+                        .with_arg("expected", expected.short(8))
+                        .with_arg("actual", short_oid.as_str()),
+                    ),
+                    Some(expected) => expected_oid = expected.to_string(),
+                }
+            }
+        }
+    }
+
+    let upstream = remote
+        .as_deref()
+        .map(|remote| format!("{remote}/{branch}"))
+        .unwrap_or_default();
+    Ok(RemoteGateResult {
+        issues,
+        summary: match remote.as_deref() {
+            Some(remote) => format!(
+                "将安全强推（force-with-lease）{branch} 到 {remote}/{branch}；仅当远端仍指向 {short_oid} 时才会成功"
+            ),
+            None => format!("将安全强推 {branch}（未确定远程）"),
+        },
+        summary_key: "errors.gateSummaryPushForceWithLease",
+        summary_args: args_map(&[
+            ("branch", branch.as_str()),
+            ("remote", remote.as_deref().unwrap_or_default()),
+            ("upstream", upstream.as_str()),
+            ("expected_oid", expected_oid.as_str()),
+            ("short_oid", short_oid.as_str()),
+        ]),
+    })
+}
+
 /// 首次推送并建立上游（ADR-0028）：当前分支检查 + 尚无上游 + remote 可解析。
 pub(crate) fn validate_push_set_upstream(
     module: &GitWriteModule,
