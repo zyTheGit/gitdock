@@ -14,6 +14,7 @@ mod message;
 mod probe;
 mod reflog;
 mod refs;
+mod rename;
 mod signature;
 mod stash;
 mod upstream;

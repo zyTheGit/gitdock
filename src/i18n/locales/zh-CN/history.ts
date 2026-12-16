@@ -24,11 +24,12 @@ const history = {
   compareSingle: "只看单次改动",
   openExternalDiff: "外部工具对比",
   adjacentPair: "相邻版本 {{from}} → {{to}}",
+  renamedFrom: "由 {{path}} 重命名",
   blameBinary: "二进制文件不支持逐行追溯。",
   blameTooLarge: "文件过大，已跳过逐行追溯。",
   blameEmpty: "没有可追溯的行。",
   blameEncoding: "文件不是 UTF-8，内容按有损解码展示。",
-  limitations: "首版只追踪当前路径，不跟随重命名；跨合并的归属按第一父链计算。",
+  limitations: "重命名只按内容完全相同的精确匹配跟随；跨合并的归属按第一父链计算。",
   stagingNote: "暂存区入口显示 HEAD 提交中的内容，不含尚未提交的改动。",
   blameJumpTitle: "在图谱中定位提交 {{oid}}",
 } as const;

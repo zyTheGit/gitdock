@@ -14,7 +14,10 @@ pub struct FileHistoryEntryDto {
     pub commit: CommitSummaryDto,
     /// 该提交相对第一父对该路径的改动类型。
     pub status: FileStatus,
-    /// 首版不追踪重命名，恒为 None；保留字段供后续 follow 启发式使用。
+    /// 该条目对应的文件路径（相对仓库根、`/` 分隔）。
+    /// 跟随重命名后会从新路径切到旧路径，因此更早的条目可能不同于请求路径。
+    pub path: String,
+    /// 发生同一内容重命名时（`status == Renamed`）的旧路径；其余情况为 None。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub old_path: Option<String>,
 }

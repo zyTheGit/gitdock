@@ -68,13 +68,15 @@ export function FileHistoryView({
   const isRoot = entry !== null && entry.commit.parents.length === 0;
   const twoDot = adjacent && previous !== null && !isRoot;
   const baseOid = twoDot ? previous.commit.oid : entry?.commit.parents[0] ?? null;
+  // 跟随重命名后，不同历史条目属于不同路径；diff 必须用条目自身路径。
+  const entryPath = entry?.path ?? path;
 
   const diff = useIpcResource(
-    [entry?.commit.oid, baseOid, twoDot, path, ignoreWhitespace],
+    [entry?.commit.oid, baseOid, twoDot, entryPath, ignoreWhitespace],
     () =>
       twoDot
-        ? ipc.compareFileDiff(baseOid!, entry!.commit.oid, path, true, ignoreWhitespace)
-        : ipc.readFileDiff(entry!.commit.oid, path, ignoreWhitespace),
+        ? ipc.compareFileDiff(baseOid!, entry!.commit.oid, entryPath, true, ignoreWhitespace)
+        : ipc.readFileDiff(entry!.commit.oid, entryPath, ignoreWhitespace),
     {
       enabled: entry !== null && (!twoDot || baseOid !== null),
       expectedGeneration: generation,
@@ -146,7 +148,14 @@ export function FileHistoryView({
                           <span className="mono">{row.commit.short_oid}</span>
                           <span className="history-entry-author">{row.commit.author_name}</span>
                         </span>
-                        <span className="history-entry-summary">{row.commit.summary}</span>
+                        <span className="history-entry-summary">
+                          {row.old_path && (
+                            <span className="history-entry-rename" title={row.old_path}>
+                              {t("history.renamedFrom", { path: row.old_path })}
+                            </span>
+                          )}
+                          <span className="history-entry-summary-text">{row.commit.summary}</span>
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -190,7 +199,7 @@ export function FileHistoryView({
               <button
                 type="button"
                 disabled={!entry || (!isRoot && !baseOid)}
-                onClick={() => entry && onExternalDiff(baseOid, entry.commit.oid, path, twoDot)}
+                onClick={() => entry && onExternalDiff(baseOid, entry.commit.oid, entryPath, twoDot)}
               >
                 {t("history.openExternalDiff")}
               </button>

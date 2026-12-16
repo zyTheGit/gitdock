@@ -11,12 +11,15 @@ use git_core::{
 };
 use similar::{DiffOp, TextDiff};
 
+use super::rename::{detect_rename_source, RenameBudget};
 use super::{commit_summary, gix_error, tree_oid_of_commit, GitReadModule, RefBadges};
 use crate::diff::lookup_path;
 use crate::util::{decode_text, find_commit, normalize_repo_path, oid_from_id, try_object_bytes};
 
 /// 回溯的提交上限：超过后剩余行归到边界提交，避免超深历史拖死交互。
 const MAX_BLAME_COMMITS: usize = 4096;
+/// 单次 blame 用于跨重命名识别的父树条目预算；耗尽后按当前提交归属安全降级。
+const MAX_RENAME_SCAN_ENTRIES: usize = 50_000;
 
 impl GitReadModule {
     /// 逐行追溯 `path` 在 `oid` 版本中的归属提交。二进制/超大文件只返回降级标记。
@@ -116,6 +119,8 @@ fn attribute_lines(
     let mut current_oid = start.clone();
     let mut current_blob = start_blob.clone();
     let mut current_text = text.to_owned();
+    let mut current_path = path.to_owned();
+    let mut rename_budget = RenameBudget::new(MAX_RENAME_SCAN_ENTRIES);
     let mut steps = 0usize;
 
     while !pending.is_empty() {
@@ -131,8 +136,23 @@ fn attribute_lines(
         };
         let parent_oid = oid_from_id(&parent_id);
         let parent_tree = tree_oid_of_commit(repo, &parent_oid)?;
-        let Some((mode, parent_blob)) = lookup_path(repo, &parent_tree, path)? else {
-            // 父提交没有该路径：剩余行由当前提交引入。
+        let Some((mode, parent_blob)) = lookup_path(repo, &parent_tree, &current_path)? else {
+            // 父提交没有该路径：尝试精确重命名（同一 blob），把追踪路径切到旧路径继续回溯。
+            let current_tree = tree_oid_of_commit(repo, &current_oid)?;
+            let renamed = detect_rename_source(
+                repo,
+                &parent_tree,
+                &current_tree,
+                &current_blob,
+                &mut rename_budget,
+            )?;
+            if let Some(old_path) = renamed {
+                steps += 1;
+                current_path = old_path;
+                current_oid = parent_oid;
+                continue;
+            }
+            // 非精确重命名或预算耗尽：剩余行由当前提交引入（安全降级）。
             assign(&mut attribution, &pending, &current_oid);
             break;
         };
