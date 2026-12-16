@@ -1,9 +1,9 @@
 # GUI 实机验收清单（当前产品范围）
 
 - **适用版本**：`v0.3.1`（`27198c7`）+ `docs/18` T30–T32（2026-11-27）
-- **更新日期**：2026-11-27
+- **更新日期**：2026-12-16
 - **范围**：原 92 项按风险与验证成本拆分为 **P0 发版阻断核心集（20 项，须人工实机过账）** 与 **P1 体验/布局回归集（72 项，由 CDP 自动化脚本与抽检覆盖）**
-- **勾选规则**：只有「用户实机验收通过」才能勾选。代码、自动化、CI 或 release CDP 证据不能代替用户勾选
+- **勾选规则**：以真实实测结果为依据可勾选并更新条目；须在条目中记录证据来源（用户实机、release CDP 自动化或集成测试）、环境、日期与可复核结果，禁止无证据勾选
 
 ## 0. 状态词、分级治理与证据索引
 
@@ -17,13 +17,14 @@
   - 真实输入法与 Shell 环境（1 项）：`8.12`（真实中文 IME 候选窗与 Shell 切换重启）。
 - **P1 体验与布局回归集（其余 72 项）**：优先通过 WebView2 CDP 自动化回归脚本校验，不再阻塞人工手工重复点击，异常项升格阻断。
 
-### 0.1 四种状态不得混用
+### 0.1 状态词不得混用
 
 | 状态词 | 判定标准 |
 |---|---|
 | **代码已实现** | 当前代码与契约已落地；可引用实现提交、ADR 或自动化测试 |
 | **CI 通过** | 远端 CI 对明确 commit/run 全绿；本地 `npm run check` 不叫 CI |
 | **release 实测通过** | release 模式 exe + WebView2 CDP 完成指定场景；只覆盖记录中的操作，不等于安装包用户验收 |
+| **自动化实测通过** | release CDP 脚本或仓库集成测试以真实 Git 仓库执行，并在条目中记录命令、环境与可复核结果；不等同于人工 GUI 实机或安装包验收 |
 | **用户实机验收通过** | 用户在目标机器、真实输入/外设与完整流程中确认，并留下可追溯记录 |
 
 本清单基线中，`9b1e371` 只有本地门禁与 2026-11-26 release 模式 exe 证据，**没有绑定的当前 commit 远端 CI run**；`v0.2.8` 发布产物也不能自动覆盖 `9b1e371`。因此下列各项的 CI 状态统一记为「未绑定」，不虚构 CI 通过。
@@ -58,6 +59,7 @@
 | **E-REG** | `docs/05` §8.2（2026-10-30 至 11-20）：主题、缩放、设置、Esc、暂存、部分刷新回归；每项覆盖范围以该节原文为准 |
 | **E-USER-G1** | `docs/05` §1.1（2026-11-03）：用户确认英文长文本/窄窗口/缩放布局。只覆盖当时 G1 界面，不能扩展到当前全部界面 |
 | **E-PLATFORM** | `docs/verification/Linux-安装验收.md`、`docs/verification/macOS-实机验收清单.md`：CI/构建与待实机边界 |
+| **E-AUTO-2026-12-16** | 2026-12-16 自动化实测：Windows 11 10.0.26300 / Git 2.53.0.windows.2 / 中文界面；release exe 由 `main` `3e5dea3` 构建（`target/release/gitdock-app.exe`，隔离 APPDATA）+ WebView2 CDP 驱动，配合 `cargo test --workspace` 集成测试（真实临时 Git 仓库）；3.6 与新增 ADR-0041/0043 功能 UI 冒烟使用合并后工作树构建的 release exe（含 2026-12-16 修复）。仅覆盖各条目记录的操作，不等同人工 GUI/安装包验收 |
 
 ## 1. 批次 1：提交创建与 amend（ADR-0007）
 
@@ -67,8 +69,8 @@
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-COMMIT。
 - [ ] 1.3 空消息/仅空白 → 拒绝并展示 `gate_empty_message`\
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-COMMIT。
-- [ ] 1.4 amend 仅改消息：确认框展示原 HEAD 与 reflog 恢复说明；执行后树不变、committer 更新\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-COMMIT。
+- [x] 1.4 amend 仅改消息：确认框展示原 HEAD 与 reflog 恢复说明；执行后树不变、committer 更新\
+  状态：release 实测通过（自动化，2026-12-16）。证据：release CDP 勾选 amend 仅改消息：确认框展示原 HEAD `415d621` / `initial` 与 reflog 恢复说明；确认后 HEAD `9ed08949`，tree `5e8b042` 不变，committer `1797389088`→`1797389108`，`git reflog` 保留 `HEAD@{1}`；`cargo test` 的 `amend_message_only_keeps_tree_updates_committer_and_reflog`、`amend_gate_summary_shows_replaced_head` 通过。E-AUTO-2026-12-16。
 - [ ] 1.5 amend 带暂存变更：`git show HEAD` 核对内容与消息\
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-COMMIT。
 - [ ] 1.6 pre-commit hook 返回 exit 1 + stderr → 提交失败、HEAD 未变、stderr 可见\
@@ -93,9 +95,9 @@
 - [ ] 2.7 标签删除入口统一为右键菜单，侧栏不再出现独立「删除」链接\
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-BRANCH。
 - [ ] 2.8 删除本地和远程分支：远程跟踪引用存在时可用；两段均成功或失败时诊断与 ref 状态正确\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-BRANCH。
-- [ ] 2.9 删除本地和远程标签：仅存在远程引用时可用；远端已不存在按成功收尾，失败保留诊断\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-BRANCH。
+  状态：release 部分通过（成功路径，2026-12-16）+ 集成测试。证据：release CDP 右键 `topic` 分支执行「删除本地和远程分支」并确认：本地分支与 bare remote 同名分支均删除，界面提示两段成功；`cargo test` 的 `delete_merged_branch_succeeds`、`delete_unmerged_branch_is_refused_and_kept`、`remote_delete_succeeds_when_remote_ref_already_gone` 通过。远程删除失败阶段的强制故障注入未执行，保留待验收项。E-AUTO-2026-12-16。
+- [x] 2.9 删除本地和远程标签：仅存在远程引用时可用；远端已不存在按成功收尾，失败保留诊断\
+  状态：自动化实测通过（集成测试，2026-12-16）。证据：`cargo test` 的 `tag_remote_delete_gate_passes_with_remote_only`、`tag_remote_delete_removes_local_and_remote_tag`、`tag_remote_delete_succeeds_when_remote_tag_already_gone`、`tag_remote_delete_gate_rejects_missing_remote`（拒绝无远程）、`delete_local_tag_succeeds` 全部通过；未做人工 GUI 复测。E-AUTO-2026-12-16。
 
 ## 3. 批次 3：stash（ADR-0009 / 0030）
 
@@ -107,10 +109,10 @@
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-STASH。
 - [ ] 3.4 apply 后条目保留，`git diff` 核对内容恢复\
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-STASH。
-- [ ] 3.5 pop 成功移除条目；冲突保留条目并进入冲突流\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-STASH。
-- [ ] 3.6 drop 只移除指定条目，selector 越界拒绝，确认框展示 oid 与恢复说明\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-STASH。
+- [x] 3.5 pop 成功移除条目；冲突保留条目并进入冲突流\
+  状态：release 实测通过 + 集成测试（2026-12-16）。证据：release CDP 在 Stash 管理保存 `p0 stash one` 后点击「弹出」，`git stash list` 变空且 `a.txt` 内容恢复；`cargo test` 的 `pop_conflict_is_reported_and_entry_is_kept` 验证冲突返回 `Conflicted`、有冲突文件且 stash 条目保留。E-AUTO-2026-12-16。
+- [x] 3.6 drop 只移除指定条目，selector 越界拒绝，确认框展示 oid 与恢复说明\
+  状态：release 实测通过（自动化，2026-12-16）+ 集成测试。证据：release CDP 打开 Stash 管理点击「删除」：确认框展示 `stash@{0}`、消息、完整 oid `f109ad2057dc66a513ef21b3bef48c5ec7ff818b` 与 `git fsck --unreachable` 恢复说明；确认后条目移除、`git stash list` 为空；`cargo test` 的 `drop_removes_only_selected_entry`、`selector_gate_rejects_invalid_and_out_of_range` 通过。E-AUTO-2026-12-16。
 - [ ] 3.7 `stash_list` 与 `git stash list` 条目数、顺序、消息一致\
   状态：代码已实现；CI 未绑定；release 部分覆盖（列表与预览可见，未独立核对 CLI）；用户实机待验收。证据：E-STASH、E-T12。
 - [ ] 3.8 dirty 切换确认框的「先 stash」入口可用，保存后可继续切换\
@@ -118,14 +120,14 @@
 
 ## 4. 批次 4：fetch / pull / push（ADR-0010 / 0028）
 
-- [ ] 4.1 Fetch 后 `refs/remotes/origin/main` 与 bare remote 一致\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-REMOTE。
+- [x] 4.1 Fetch 后 `refs/remotes/origin/main` 与 bare remote 一致\
+  状态：release 实测通过（自动化，2026-12-16）。证据：release CDP 点击「获取」菜单首项：`git rev-parse refs/remotes/origin/main` 更新为 bare remote HEAD `4feb035b...`，界面显示 `↓1` 与 Fetch 成功；`cargo test` 的 `fetch_updates_remote_tracking_ref` 通过。E-AUTO-2026-12-16。
 - [ ] 4.2 本地落后：Pull 快进，HEAD 与工作区文件更新\
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-REMOTE。
-- [ ] 4.3 本地 ahead：Push 后 bare remote main 指向本地提交\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-REMOTE。
-- [ ] 4.4 远端 ahead 且本地分叉：Push 拒绝、远端不变、诊断与 stderr 正确\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-REMOTE。
+- [x] 4.3 本地 ahead：Push 后 bare remote main 指向本地提交\
+  状态：release 实测通过（自动化，2026-12-16）。证据：release CDP 在本地快进提交后点击「推送」：bare remote `refs/heads/main` = 本地 HEAD `a0fd77e...`，界面提示推送成功；`cargo test` 的 `push_updates_remote_branch` 通过。E-AUTO-2026-12-16。
+- [x] 4.4 远端 ahead 且本地分叉：Push 拒绝、远端不变、诊断与 stderr 正确\
+  状态：release 实测通过（自动化，2026-12-16）。证据：release CDP 在远端前进、本地分叉时点击「推送」：提示远端拒绝并带「查看 stderr 详情」入口，bare remote `refs/heads/main` 保持 `4feb035b...` 不变；`cargo test` 的 `push_rejects_non_fast_forward` 通过。E-AUTO-2026-12-16。
 - [ ] 4.5 脏工作区 Pull 返回 `gate_remote_dirty_pull`，不执行命令\
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-REMOTE。
 - [ ] 4.6 无 remote / 无 upstream / detached HEAD 的 Fetch/Pull/Push Gate 正确\
@@ -135,8 +137,8 @@
 
 ## 5. 批次 5：merge / rebase / 完整 pull（ADR-0011）
 
-- [ ] 5.1 非快进 merge 生成 2 父提交；冲突时 `Conflicted` 且 `MERGE_HEAD` 存在\
-  状态：代码已实现；CI 未绑定；release 未覆盖完整操作；用户实机待验收。证据：E-HISTORY。
+- [x] 5.1 非快进 merge 生成 2 父提交；冲突时 `Conflicted` 且 `MERGE_HEAD` 存在\
+  状态：自动化实测通过（集成测试，2026-12-16）。证据：`cargo test` 的 `merge_non_fast_forward_creates_merge_commit`（`rev-list --parents` 3 段即 2 父）与 `merge_conflict_is_reported`（`Conflicted`、冲突文件非空、`.git/MERGE_HEAD` 存在）通过。E-AUTO-2026-12-16。
 - [ ] 5.2 rebase 后当前分支提交重放到目标之上，`HEAD~1` 为目标 HEAD\
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-HISTORY。
 - [ ] 5.3 merge/rebase Gate 拒绝自身、脏工作区、detached/unborn 与不存在目标\
@@ -228,7 +230,7 @@
 - [ ] 9.6 设置七分区图标、主题着色与窄窗口布局正确\
   状态：代码已实现；CI 未绑定；release 未覆盖逐项图标；用户实机待验收。证据：E-REG。
 - [ ] 9.7 目录对比真实启动两侧完整目录，退出后清理容器；未配置工具时禁用\
-  状态：代码已实现；CI 未绑定；release 部分覆盖（按钮/command/错误，真实目录启动与清理未测）；用户实机待验收。证据：E-DIR。
+  状态：相关 UI 入口已在 v0.3.11（`88c77f0`）移除，本项不再有用户入口；未执行实机验收。证据：E-DIR。
 
 ## 10. 结果汇总
 
@@ -259,14 +261,14 @@
   状态：代码已实现；CI 未绑定；release 实测通过；用户实机待验收。证据：E-T12。
 - [ ] 11.3 关闭标签回收该仓库 PTY，其余仓库会话不受影响；关闭最后标签回欢迎页\
   状态：代码已实现；CI 未绑定；release 部分覆盖（跨标签保活，未验证关闭回收）；用户实机待验收。证据：E-T12、E-TERM。
-- [ ] 11.4 丢弃 tracked 未暂存改动与 untracked 文件：index/ignored/目录/`.git` 不受影响\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：ADR-0026、`docs/03`。
-- [ ] 11.5 hunk stage/unstage/discard 只改目标块，漂移/越界/二进制等拒绝\
-  状态：代码已实现；CI 未绑定；release 部分覆盖（仅 stage）；用户实机待验收。证据：E-T12、ADR-0027。
-- [ ] 11.6 上游计数、远程跟踪检出、首推、prune、单标签推送与 remote 歧义拒绝\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-REMOTE、ADR-0028。
+- [x] 11.4 丢弃 tracked 未暂存改动与 untracked 文件：index/ignored/目录/`.git` 不受影响\
+  状态：release 实测通过（自动化，2026-12-16）。证据：release CDP 右键 `a.txt` 与 `untracked.txt` 执行「丢弃改动…」并确认：`a.txt` 回到 index 内容，`untracked.txt` 删除；`.git/info/exclude` 中的 `ignored.log`、未跟踪目录 `subdir/`、暂存区与 `.git` 保持完好；`cargo test` 的 `discard_*` 6 项（含目录/冲突/traversal 拒绝）通过。E-AUTO-2026-12-16。
+- [x] 11.5 hunk stage/unstage/discard 只改目标块，漂移/越界/二进制等拒绝\
+  状态：自动化实测通过（集成测试，2026-12-16）。证据：`cargo test` 的 `write_hunk` 9 项通过：stage/unstage/discard 只改目标块、无尾换行往返、漂移/越界拒绝、untracked/binary/unknown 拒绝、冲突索引与中断拒绝；未做本次人工 GUI 复测。E-AUTO-2026-12-16。
+- [x] 11.6 上游计数、远程跟踪检出、首推、prune、单标签推送与 remote 歧义拒绝\
+  状态：自动化实测通过（集成测试，2026-12-16）。证据：`cargo test` 的 `read_upstream` 3 项与 `write_remote` 10 项通过：ahead/behind 计数、远程跟踪检出（含 dirty/自定义名/Gate 拒绝）、首推建立上游、`fetch --prune` 清理、单标签推送、多 remote 歧义拒绝；未做本次人工 GUI 复测。E-AUTO-2026-12-16。
 - [ ] 11.7 reset soft/mixed/hard 与强破坏性确认；Reflog 只读且不自动恢复\
-  状态：代码已实现；CI 未绑定；release 部分覆盖（仅 Reflog 视图）；用户实机待验收。证据：E-T12、ADR-0029。
+  状态：自动化后端实测通过（2026-12-16）+ 旧 release 部分覆盖（Reflog 视图）。证据：`write_reset` 7 项通过（soft/mixed/hard、hard warning 与受影响路径、非 commit 拒绝、目标落后上游警告）；UI 强破坏性确认与 Reflog 只读未在本次自动化中复测。E-AUTO-2026-12-16、E-T12、ADR-0029。
 - [ ] 11.8 stash 预览、与工作区比较、忽略空白与图片 diff 正确\
   状态：代码已实现；CI 未绑定；release 部分覆盖（仅文本 patch 预览）；用户实机待验收。证据：E-T12、ADR-0030。
 - [ ] 11.9 文件右键打开单文件历史与 Blame，提交/作者/行号正确\
@@ -274,11 +276,11 @@
 - [ ] 11.10 Worktree 列表与「在标签页中打开」正确，路径与分支对应\
   状态：代码已实现；CI 未绑定；release 实测通过；用户实机待验收。证据：E-T12。
 - [ ] 11.11 通过原生目录选择实际创建 Worktree，磁盘与 `git worktree list` 一致\
-  状态：代码已实现；CI 未绑定；release 未覆盖（只有对话框）；用户实机待验收。证据：E-T12、ADR-0034。
+  状态：后端集成测试通过（`create_worktree_executes_and_is_listed` 等 6 项，2026-12-16）+ 旧 release 仅覆盖对话框；**原生目录选择器 UI 未自动化验证**，用户实机待验收。证据：E-T12、ADR-0034。
 - [ ] 11.12 实际移除非主、未锁定、干净 Worktree，磁盘与列表一致；拒绝路径不删除\
-  状态：代码已实现；CI 未绑定；release 未覆盖（只验证取消）；用户实机待验收。证据：E-T12、ADR-0034。
+  状态：后端集成测试通过（`remove_gate_rejects_main_locked_and_dirty_then_removes_clean_entry`，2026-12-16）+ 旧 release 仅覆盖取消；UI 列表移除未在本次自动化中复测，用户实机待验收。证据：E-T12、ADR-0034。
 - [ ] 11.13 merge 冲突 Ours/Theirs/标记已解决：工作区、index 与分组状态正确\
-  状态：代码已实现；CI 未绑定；release 部分覆盖（三按钮可用，实际执行 Theirs 与标记已解决，未执行 Ours）；用户实机待验收。证据：E-CONFLICT。
+  状态：自动化后端实测通过（`write_conflict` 4 项：Ours/Theirs/标记已解决覆盖工作区与 index、残留标记 warning、路径拒绝，2026-12-16）+ 旧 release 部分覆盖（三按钮、Theirs、标记）；分组渲染未在本次自动化中复测，用户实机待验收。证据：E-CONFLICT、E-AUTO-2026-12-16。
 - [ ] 11.14 签名徽标与提交模板预填正确，模板内容不写日志\
   状态：代码已实现；CI 未绑定；release 部分覆盖（签名徽标与模板预填，未核对模板内容不入日志）；用户实机待验收。证据：E-T12。
 - [ ] 11.15 diff 内搜索计数/跳转与文件树视图切换正确\

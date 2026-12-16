@@ -79,7 +79,7 @@ export function ForcePushDialog({
       onCancel={onCancel}
       onMutated={onMutated}
     >
-      {remotes.length > 1 && selected === initialRemote ? (
+      {remotes.length > 1 && selected !== null && selected === initialRemote ? (
         <p className="muted confirm-hint">
           {t("repository.pushRemoteResolved", { remote: selected })}
         </p>

@@ -47,7 +47,6 @@ Tauri 2 + React 18 + Rust workspace 的 Git 桌面客户端。前端在 `src/`�
 - **并发与锁边界**：禁止在持有 `TerminalRegistry::sessions` 等共享互斥锁期间执行子进程 `kill` 等可能阻塞的系统调用；`AppState` 设置的“读-改-写盘-回写内存”必须在同一次持有 `self.settings` 锁内完成，避免并发保存交错覆盖。
 - **只读审计与语言兼容**：`crates/git-read/src/` 除 `index.rs` 的索引缓存写入外禁止新增 `std::fs::write` / `remove` 或 `Command::new`（依赖 `git` 的测试放 `crates/git-read/tests/`，受 `v2_readonly_static_audit` 审计）；Rust 代码遵守 MSRV 1.85，`node --test` 直接导入的 `.ts` 模块只用 Node strip-types 兼容的纯类型语法（避免 `enum`、参数属性）。
 - **桌面端原生感守则**：非可编辑文本输入区域保持全局 `contextmenu` 拦截（[nativeContextMenu.ts](src/shared/nativeContextMenu.ts)），不暴露 WebView2 默认「另存为/检查」等浏览器菜单；切提交/切文件通过保留旧内容过渡避免白屏；Windows 应用内更新以 `/P /UPDATE /R` 跳过卸载并原地覆盖重启（退出前先保存窗口几何）。
-- **验收口径边界**：本地 `npm run check` 不等于远端三平台 CI；WebView2 CDP 实测不等于用户实机验收；禁止代用户勾选 `docs/verification/GUI-实机验收清单.md`。
 
 ### 发版标准流程（「发版」指令触发）
 

@@ -6,6 +6,7 @@ import { Modal } from "../../shared/Modal";
 import { useEscClose } from "../../shared/useEscClose";
 import type { RemoteDto, WriteRequest } from "../../shared/types";
 import { RemoteWriteDialog } from "../write/RemoteWriteDialog";
+import { notifyConfiguredRemotesChanged } from "./useConfiguredRemotes";
 
 interface RemoteManagerDialogProps {
   onClose: () => void;
@@ -50,6 +51,7 @@ export function RemoteManagerDialog({ onClose, onMutated }: RemoteManagerDialogP
   const finishMutation = useCallback(
     async (message: string) => {
       await onMutated(message);
+      notifyConfiguredRemotesChanged();
       await reload();
     },
     [onMutated, reload],
