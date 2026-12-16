@@ -27,6 +27,7 @@ fn base_request(kind: WriteKind) -> WriteRequest {
         push_url: None,
         reset_mode: None,
         expected_oid: None,
+        force: None,
     }
 }
 

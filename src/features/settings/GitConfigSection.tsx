@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useI18n, i18next, tLoose } from "../../i18n";
 import type settingsZh from "../../i18n/locales/zh-CN/settings";
 import { errorText } from "../../shared/error";
@@ -107,6 +108,7 @@ export function GitConfigSection({ onError }: { onError: (message: string) => vo
   // 只存被编辑过的键；未编辑的行继续显示后端给出的生效值。
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [copying, setCopying] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<
@@ -212,6 +214,32 @@ export function GitConfigSection({ onError }: { onError: (message: string) => vo
       onErrorRef.current(errorText(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const copyToProject = async () => {
+    setNotice(null);
+    try {
+      const picked = await openDialog({
+        directory: true,
+        multiple: false,
+        title: t("settings.gitConfigCopyPickTitle"),
+      });
+      if (typeof picked !== "string") return;
+      setCopying(true);
+      const result = await ipc.copyGitConfigToRepo(picked);
+      setNotice(
+        result.copied === 0
+          ? t("settings.gitConfigCopyEmpty")
+          : t("settings.gitConfigCopyDone", {
+              n: result.copied,
+              repo: repoName(result.target_path),
+            }),
+      );
+    } catch (err) {
+      onErrorRef.current(errorText(err));
+    } finally {
+      setCopying(false);
     }
   };
 
@@ -387,6 +415,18 @@ export function GitConfigSection({ onError }: { onError: (message: string) => vo
                 ? t("settings.gitConfigSaveToUser")
                 : t("settings.gitConfigSaveToRepo")}
           </button>
+          {repoAvailable && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => void copyToProject()}
+              disabled={saving || copying}
+            >
+              {copying
+                ? t("settings.gitConfigCopyBusy")
+                : t("settings.gitConfigCopyToProject")}
+            </button>
+          )}
           <button
             type="button"
             className="link"

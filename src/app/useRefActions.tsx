@@ -21,6 +21,29 @@ interface DeleteTarget {
   name: string;
   /** 分支删除时同时删除远程同名分支（ADR 0022）；两段执行由 DeleteRefDialog 处理。 */
   remote?: boolean;
+  /** 只删除远程引用（远程分支右键菜单）。 */
+  remoteOnly?: boolean;
+  /** 远程删除的目标 remote；缺省由后端按 origin → 唯一 remote 解析。 */
+  remoteName?: string;
+}
+
+function parseRemoteBranch(ref: RefDto): { remote: string; branch: string } | null {
+  const prefix = "refs/remotes/";
+  if (ref.full_name.startsWith(prefix)) {
+    const rest = ref.full_name.slice(prefix.length);
+    const slash = rest.indexOf("/");
+    if (slash > 0) {
+      return { remote: rest.slice(0, slash), branch: rest.slice(slash + 1) };
+    }
+  }
+  const slash = ref.short_name.indexOf("/");
+  if (slash > 0) {
+    return {
+      remote: ref.short_name.slice(0, slash),
+      branch: ref.short_name.slice(slash + 1),
+    };
+  }
+  return null;
 }
 
 /**
@@ -170,6 +193,25 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     [available],
   );
 
+  const openDeleteRemoteBranch = useCallback(
+    (branch: RefDto) => {
+      if (!available) {
+        return;
+      }
+      const parsed = parseRemoteBranch(branch);
+      if (!parsed) {
+        return;
+      }
+      setDeleteTarget({
+        kind: "delete_branch",
+        name: parsed.branch,
+        remoteOnly: true,
+        remoteName: parsed.remote,
+      });
+    },
+    [available],
+  );
+
   /** 远程分支短名（`origin/feat-a`）：检出为本地跟踪分支前先确认（ADR-0028）。 */
   const openCheckoutRemote = useCallback(
     (remoteBranch: string) => {
@@ -234,6 +276,8 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
           kind={deleteTarget.kind}
           name={deleteTarget.name}
           remote={deleteTarget.remote}
+          remoteOnly={deleteTarget.remoteOnly}
+          remoteName={deleteTarget.remoteName}
           onCancel={() => setDeleteTarget(null)}
           onMutated={onMutated}
         />
@@ -294,6 +338,7 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
       onDeleteBranchRemote: openDeleteBranchRemote,
       onDeleteTagRemote: openDeleteTagRemote,
       onCheckoutRemote: (branch: RefDto) => openCheckoutRemote(branch.short_name),
+      onDeleteRemoteBranch: openDeleteRemoteBranch,
       onPushTag: (tag: RefDto) => openPushTag(tag.short_name),
       onForcePush: openForcePush,
     },

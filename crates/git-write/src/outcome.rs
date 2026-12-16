@@ -32,7 +32,7 @@ pub(crate) fn success_message(
             if gate.affected_total > 0 {
                 (
                     format!(
-                        "已切换到分支 {branch}，{} 个文件的工作区改动已保留",
+                        "已切换到分支 {branch}，保留 {} 个重叠改动",
                         gate.affected_total
                     ),
                     "errors.outcomeSwitchedWithChanges",
@@ -117,18 +117,20 @@ pub(crate) fn success_message(
         }
         WriteKind::DeleteBranchRemote => {
             let branch = request.branch.as_deref().unwrap_or_default();
+            let remote = gate_arg(gate, "remote");
             (
-                format!("已删除远程分支 origin/{branch}，图谱已刷新"),
+                format!("已删除远程分支 {remote}/{branch}，图谱已刷新"),
                 "errors.outcomeBranchRemoteDeleted",
-                args_map(&[("branch", branch)]),
+                args_map(&[("branch", branch), ("remote", &remote)]),
             )
         }
         WriteKind::DeleteTagRemote => {
             let tag = request.branch.as_deref().unwrap_or_default();
+            let remote = gate_arg(gate, "remote");
             (
-                format!("已删除远程标签 {tag}，图谱已刷新"),
+                format!("已删除远程标签 {remote}/{tag}，图谱已刷新"),
                 "errors.outcomeTagRemoteDeleted",
-                args_map(&[("tag", tag)]),
+                args_map(&[("tag", tag), ("remote", &remote)]),
             )
         }
         WriteKind::RenameBranch => {

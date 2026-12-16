@@ -4,6 +4,8 @@ import { useI18n } from "../i18n";
 import { primaryModifierLabel } from "../shared/platform";
 import { RepositorySwitcher } from "../features/repository/RepositorySwitcher";
 import { WorkspaceBadge } from "./WorkspaceBadge";
+import { TopBarSync } from "./TopBarSync";
+import type { useRemoteActions } from "./useRemoteActions";
 import type { RecentRepository, RepoId, RepoStateDto, RepoTabDto, WorkspaceStatusDto } from "../shared/types";
 import type { ViewMode } from "./useGlobalEsc";
 
@@ -14,6 +16,7 @@ function ActionIcon({ name }: { name: "search" | "compare" | "refresh" | "settin
 interface TopBarProps {
   repo: RepoStateDto | null;
   workspace: WorkspaceStatusDto | null;
+  remote: ReturnType<typeof useRemoteActions>;
   tabs: RepoTabDto[];
   activeRepoId: RepoId | null;
   recent: RecentRepository[];
@@ -49,6 +52,7 @@ interface TopBarProps {
 export function TopBar({
   repo,
   workspace,
+  remote,
   tabs,
   activeRepoId,
   recent,
@@ -100,6 +104,8 @@ export function TopBar({
           onToggle={() => setMode(mode === "staging" ? "graph" : "staging")}
         />
       )}
+      <div className="topbar-right">
+      {repo && <TopBarSync remote={remote} />}
       <div className="topbar-actions">
         {repo && (
           <>
@@ -151,6 +157,7 @@ export function TopBar({
         <button onClick={onOpenSettings} title={t("shell.settingsButtonTitle")}>
           <ActionIcon name="settings" /><span>{t("shell.settings")}</span>
         </button>
+      </div>
       </div>
     </header>
   );

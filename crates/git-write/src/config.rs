@@ -78,6 +78,13 @@ pub struct ConfigValueDto {
 }
 
 #[derive(Debug, Serialize)]
+pub struct ConfigCopyDto {
+    /// 实际写入目标仓库的项目级键数量。
+    pub copied: usize,
+    pub target_path: String,
+}
+
+#[derive(Debug, Serialize)]
 pub struct GitConfigDto {
     /// 用户级配置文件位置，仅用于展示；Git 可能同时读 XDG 与 `~/.gitconfig`。
     pub user_file_paths: Vec<String>,
@@ -105,6 +112,16 @@ pub fn save_git_config_without_repo(
 }
 
 impl GitWriteModule {
+    /// 把当前仓库显式写过的项目级配置复制到目标仓库（项目级），不触碰用户级配置。
+    /// 目标须是 Git 工作树；写目标 `.git/config`，与其他写操作互斥。
+    pub fn copy_git_config_to_repo(&self, source: &Path, target: &Path) -> Result<ConfigCopyDto> {
+        let _guard = self.write_lock.try_lock().ok_or_else(|| {
+            UserVisibleError::new(ErrorCode::Internal, "已有写操作正在进行，请稍后再试")
+                .with_key("errors.configSaveBusy")
+        })?;
+        copy_git_config_with_home(&home_dir()?, source, target)
+    }
+
     /// 把条目应用到所选作用域，返回重新读取后的配置，界面据此回显真实落盘结果。
     ///
     /// 项目级写 `.git/config`，先取 `write_lock` 与其他写操作互斥（与 `execute` 同一
@@ -167,6 +184,43 @@ fn save_with_home(
         }
     }
     read_with_home(home, repo_path.as_deref())
+}
+
+fn copy_git_config_with_home(home: &Path, source: &Path, target: &Path) -> Result<ConfigCopyDto> {
+    require_work_tree(target, home)?;
+    let explicit = scoped_values(source, home, ConfigScope::Repo)?;
+    if explicit.is_empty() {
+        return Ok(ConfigCopyDto {
+            copied: 0,
+            target_path: target.display().to_string(),
+        });
+    }
+    let entries: Vec<ConfigEntryDto> = explicit
+        .into_iter()
+        .map(|(key, value)| ConfigEntryDto {
+            key: key.to_owned(),
+            value,
+        })
+        .collect();
+    let copied = entries.len();
+    save_with_home(ConfigScope::Repo, home, Some(target), &entries)?;
+    Ok(ConfigCopyDto {
+        copied,
+        target_path: target.display().to_string(),
+    })
+}
+
+fn require_work_tree(target: &Path, home: &Path) -> Result<()> {
+    let output = run_git(target, home, &["rev-parse", "--is-inside-work-tree"])?;
+    let inside = output.status.success() && lossy(&output.stdout).trim() == "true";
+    if inside {
+        return Ok(());
+    }
+    Err(
+        UserVisibleError::new(ErrorCode::NotARepository, "目标目录不是 Git 仓库")
+            .with_key("errors.configCopyTargetInvalid")
+            .with_detail(lossy(&output.stderr).trim().to_owned()),
+    )
 }
 
 fn read_with_home(home: &Path, repo: Option<&Path>) -> Result<GitConfigDto> {

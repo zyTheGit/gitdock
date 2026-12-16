@@ -400,6 +400,7 @@ pub fn open(
                     repo_id,
                     path: repo_label,
                     generation,
+                    workspace_only: false,
                 },
             );
         }

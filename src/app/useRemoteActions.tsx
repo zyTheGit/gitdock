@@ -27,6 +27,13 @@ export interface UpstreamPrompt {
   remotes: string[];
 }
 
+export interface RemoteSyncInfo {
+  branch: string;
+  ahead: number;
+  behind: number;
+  upstream: string;
+}
+
 export interface RemoteActions {
   disabled: boolean;
   busy: RemoteSyncKind | null;
@@ -34,6 +41,10 @@ export interface RemoteActions {
   clearError: () => void;
   /** Pull 模式由当次菜单选择显式传入，避免 setState 后执行读到旧模式。 */
   run: (kind: RemoteSyncKind, pullMode?: PullMode) => void;
+  /** 当前分支上游领先/落后；无上游或非分支时为 null。 */
+  syncInfo: RemoteSyncInfo | null;
+  /** 一键同步：落后拉取 ff-only、领先推送、分叉按 pullMode 整合后推送。 */
+  sync: (pullMode?: PullMode) => void;
   /** push 因「没有上游」被拒时的替代流程；非 null 时展示设置上游确认框。 */
   upstream: UpstreamPrompt | null;
   closeUpstream: () => void;
@@ -98,6 +109,67 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
 
   const needsRemoteSelection = remotes.length > 1 && selectedRemote === null;
 
+  const syncInfo = (() => {
+    const head = repo?.refs.find((ref) => ref.kind === "local_branch" && ref.is_head);
+    if (!head?.upstream) {
+      return null;
+    }
+    return {
+      branch: head.short_name,
+      ahead: head.ahead ?? 0,
+      behind: head.behind ?? 0,
+      upstream: head.upstream,
+    };
+  })();
+
+  const runSteps = useCallback(
+    async (
+      requestedRepoPath: string,
+      steps: { kind: RemoteSyncKind; pullMode?: PullMode }[],
+    ) => {
+      for (const step of steps) {
+        setBusy(step.kind);
+        const request: WriteRequest = {
+          kind: step.kind,
+          pull_mode: step.kind === "pull" ? step.pullMode ?? "ff_only" : undefined,
+          remote: selectedRemote ?? undefined,
+        };
+        const gate = await ipc.validateWrite(request);
+        if (repoPathRef.current !== requestedRepoPath) {
+          return;
+        }
+        if (!gate.ok) {
+          // 首次推送（ADR-0028）：不报死错误，改为确认「设置上游并推送」。
+          const prompt = step.kind === "push" ? upstreamPrompt(gate.issues) : null;
+          if (prompt) {
+            setUpstream(prompt);
+            return;
+          }
+          const message = gate.issues.map(issueText).join("\n");
+          setError(message);
+          publishOperationNotice(writeErrorNotice(step.kind, message), requestedRepoPath);
+          return;
+        }
+        const outcome = await ipc.executeWrite(request);
+        if (repoPathRef.current !== requestedRepoPath) {
+          return;
+        }
+        if (outcome.status !== "succeeded") {
+          const message = outcomeText(outcome);
+          setError(message);
+          publishOperationNotice(
+            writeOutcomeNotice(step.kind, outcome, { summary: message }),
+            requestedRepoPath,
+          );
+          return;
+        }
+        publishOperationNotice(writeOutcomeNotice(step.kind, outcome), requestedRepoPath);
+        await onMutated(outcomeText(outcome));
+      }
+    },
+    [onMutated, selectedRemote, upstreamPrompt],
+  );
+
   const run = useCallback(
     async (kind: RemoteSyncKind, selectedPullMode?: PullMode) => {
       if (busyRef.current || writeDisabled || !repoPath || needsRemoteSelection) {
@@ -109,42 +181,7 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
       setBusy(kind);
       setError(null);
       try {
-        const request: WriteRequest = {
-          kind,
-          pull_mode: kind === "pull" ? selectedPullMode ?? "ff_only" : undefined,
-          remote: selectedRemote ?? undefined,
-        };
-        const gate = await ipc.validateWrite(request);
-        if (repoPathRef.current !== requestedRepoPath) {
-          return;
-        }
-        if (!gate.ok) {
-          // 首次推送（ADR-0028）：不报死错误，改为确认「设置上游并推送」。
-          const prompt = kind === "push" ? upstreamPrompt(gate.issues) : null;
-          if (prompt) {
-            setUpstream(prompt);
-            return;
-          }
-          const message = gate.issues.map(issueText).join("\n");
-          setError(message);
-          publishOperationNotice(writeErrorNotice(kind, message), requestedRepoPath);
-          return;
-        }
-        const outcome = await ipc.executeWrite(request);
-        if (repoPathRef.current !== requestedRepoPath) {
-          return;
-        }
-        if (outcome.status !== "succeeded") {
-          const message = outcomeText(outcome);
-          setError(message);
-          publishOperationNotice(
-            writeOutcomeNotice(kind, outcome, { summary: message }),
-            requestedRepoPath,
-          );
-          return;
-        }
-        publishOperationNotice(writeOutcomeNotice(kind, outcome), requestedRepoPath);
-        await onMutated(outcomeText(outcome));
+        await runSteps(requestedRepoPath, [{ kind, pullMode: selectedPullMode }]);
       } catch (err) {
         if (repoPathRef.current === requestedRepoPath) {
           const message = errorText(err);
@@ -156,7 +193,58 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
         setBusy(null);
       }
     },
-    [needsRemoteSelection, onMutated, repoPath, selectedRemote, upstreamPrompt, writeDisabled],
+    [needsRemoteSelection, repoPath, runSteps, writeDisabled],
+  );
+
+  const sync = useCallback(
+    async (pullMode?: PullMode) => {
+      if (
+        !syncInfo ||
+        busyRef.current ||
+        writeDisabled ||
+        !repoPath ||
+        needsRemoteSelection
+      ) {
+        return;
+      }
+      const { ahead, behind } = syncInfo;
+      let steps: { kind: RemoteSyncKind; pullMode?: PullMode }[];
+      if (ahead > 0 && behind > 0) {
+        if (!pullMode || pullMode === "ff_only") {
+          return;
+        }
+        steps = [
+          { kind: "pull", pullMode },
+          { kind: "push" },
+        ];
+      } else if (behind > 0) {
+        steps = [{ kind: "pull", pullMode: "ff_only" }];
+      } else if (ahead > 0) {
+        steps = [{ kind: "push" }];
+      } else {
+        return;
+      }
+      const requestedRepoPath = repoPath;
+      busyRef.current = true;
+      setBusy(steps[0].kind);
+      setError(null);
+      try {
+        await runSteps(requestedRepoPath, steps);
+      } catch (err) {
+        if (repoPathRef.current === requestedRepoPath) {
+          const message = errorText(err);
+          setError(message);
+          publishOperationNotice(
+            writeErrorNotice(steps[0].kind, message),
+            requestedRepoPath,
+          );
+        }
+      } finally {
+        busyRef.current = false;
+        setBusy(null);
+      }
+    },
+    [needsRemoteSelection, repoPath, runSteps, syncInfo, writeDisabled],
   );
 
   return {
@@ -165,6 +253,8 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
     error,
     clearError,
     run,
+    syncInfo,
+    sync,
     upstream,
     closeUpstream,
     remotes,

@@ -78,7 +78,7 @@ fn checkout_remote_branch_keeps_dirty_changes_and_accepts_custom_name() {
     git_ok(source, &["branch", "feat-b"]);
     git_ok(source, &["push", "origin", "feat-b"]);
     git_ok(local, &["fetch", "origin"]);
-    // feat-b 与 main 指向同一提交，改动不会冲突：ADR-0002 语义下 warning 放行。
+    // feat-b 与 main 指向同一提交，改动路径不相交：不提示，直接放行。
     write(&local.join("a.txt"), "base\nlocal\n");
 
     let module = GitWriteModule::new(local).expect("打开写模块");
@@ -89,11 +89,12 @@ fn checkout_remote_branch_keeps_dirty_changes_and_accepts_custom_name() {
     };
     let report = module.validate(&request).expect("Gate");
     assert!(report.ok, "{:?}", report.issues);
-    assert!(report
-        .warnings
-        .iter()
-        .any(|warning| warning.code == "worktree_dirty"));
-    assert_eq!(report.affected_total, 1);
+    assert!(
+        report.warnings.is_empty(),
+        "改动与目标分支不重叠时应静默：{:?}",
+        report.warnings
+    );
+    assert_eq!(report.affected_total, 0);
 
     let outcome = module.execute(&request).expect("执行");
     assert_eq!(outcome.status, WriteStatus::Succeeded, "{outcome:?}");

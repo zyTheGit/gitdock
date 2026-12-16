@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use git_core::{RepoId, Result};
-use git_write::config::{ConfigEntryDto, ConfigScope, GitConfigDto};
+use git_write::config::{ConfigCopyDto, ConfigEntryDto, ConfigScope, GitConfigDto};
 use tauri::State;
 
 use super::{blocking, Shared};
@@ -103,6 +103,32 @@ pub async fn save_git_config(
         }),
         // 未打开仓库：只可能保存用户级（项目级由 git-write 以 NotARepository 拒绝）。
         None => git_write::config::save_git_config_without_repo(scope, &entries),
+    })
+    .await
+}
+
+/// 把当前仓库显式写过的项目级配置复制到目标仓库；目标不是 Git 仓库时拒绝。
+#[tauri::command]
+pub async fn copy_git_config_to_repo(
+    state: State<'_, Shared>,
+    target_path: String,
+    repo_id: Option<RepoId>,
+) -> Result<ConfigCopyDto> {
+    let repo = current_repo(&state, repo_id).ok_or_else(|| {
+        git_core::UserVisibleError::new(
+            git_core::ErrorCode::NotARepository,
+            "未打开仓库，无法读写项目级配置",
+        )
+        .with_key("errors.configRepoRequired")
+    })?;
+    let state = Arc::clone(&state);
+    blocking(move || {
+        state.with_entry(repo_id, |entry| {
+            entry
+                .session
+                .write
+                .copy_git_config_to_repo(&repo, &PathBuf::from(target_path))
+        })
     })
     .await
 }

@@ -12,7 +12,7 @@ const errors = {
   emptyRepository: "No commits to show in this view",
   changedFilesTruncated: "Too many changed files; showing the first {{n}} only",
   worktreeDirty:
-    "{{total}} files have local changes ({{parts}}). Nothing is auto-stashed, reset or cleaned: changes stay in the worktree and may carry over to the target branch; if the target branch would overwrite them, Git will refuse the switch and leave things as they are.",
+    "Target branch overlaps {{total}} uncommitted files ({{parts}}); nothing is auto-stashed, changes stay",
   stagingBareEmpty: "Bare repository has no worktree; the staging area is empty",
   conflictedIndex: "{{n}} unresolved conflict files; staging operations are disabled. Resolve them in the terminal first",
   discardDestructive:
@@ -79,6 +79,7 @@ const errors = {
   configWriteFailed: "Failed to write config entry",
   configReadFailed: "Failed to read Git config",
   configRepoRequired: "No repository open; cannot access repo-level config",
+  configCopyTargetInvalid: "Target folder is not a Git repository",
   configHomeMissing: "Failed to locate the user home directory",
   configValueControlChars: "{{key}} value cannot contain newlines or control characters",
   configValueTooLong: "{{key}} value must be fewer than {{max}} characters",
@@ -258,15 +259,13 @@ const errors = {
   gateStashNotFound: "Stash entry {{selector}} does not exist; refresh the list and retry",
   gateRemoteMissing: "No remote is configured",
   gateRemoteRefMissing:
-    "The remote has no such branch (local cache miss); fetch first if the remote actually has it",
-  gateSummaryBranchRemoteDelete:
-    "Deletes local branch {{branch}} and remote origin/{{branch}}; remote deletion affects collaborators and cannot be undone",
-  outcomeBranchRemoteDeleted: "Remote branch {{branch}} deleted, graph refreshed",
-  outcomeRemoteRefMissing: "Remote branch origin/{{branch}} no longer exists; nothing to delete",
-  gateSummaryTagRemoteDelete:
-    "Deletes the same-name tag on origin; remote deletion affects collaborators and cannot be undone",
-  outcomeTagRemoteDeleted: "Remote tag {{tag}} deleted, graph refreshed",
-  outcomeRemoteTagRefMissing: "Remote tag {{tag}} no longer exists; nothing to delete",
+    "The remote has no {{remote}}/{{branch}} (local cache miss); fetch first and retry",
+  gateSummaryBranchRemoteDelete: "Will delete remote branch {{remote}}/{{branch}}; irreversible",
+  outcomeBranchRemoteDeleted: "Deleted remote branch {{remote}}/{{branch}}; graph refreshed",
+  outcomeRemoteRefMissing: "Remote branch {{remote}}/{{branch}} no longer exists; nothing to delete",
+  gateSummaryTagRemoteDelete: "Will delete tag {{tag}} on remote {{remote}}; irreversible",
+  outcomeTagRemoteDeleted: "Deleted remote tag {{remote}}/{{tag}}; graph refreshed",
+  outcomeRemoteTagRefMissing: "Remote tag {{remote}}/{{tag}} no longer exists; nothing to delete",
   gateRemoteUnborn: "The current branch has no commits",
   gateRemoteDetached: "Detached HEAD does not support pull / push; switch to a local branch first",
   gateRemoteNoUpstream: "The current branch has no upstream; set one in the terminal first",
@@ -364,7 +363,7 @@ const errors = {
   gateSummaryCherryPickWithBase:
     "Will {{action}} {{oid}} onto the current branch {{branch}}, using parent {{n}} as the baseline ({{n}}/{{total}})",
   gateSummarySwitch: "Will switch to local branch {{branch}}",
-  gateSummarySwitchWithChanges: "Will switch to local branch {{branch}}; {{n}} modified files will be kept in the worktree",
+  gateSummarySwitchWithChanges: "Will switch to local branch {{branch}}; {{n}} overlapping changes stay in the worktree",
   gateSummaryDescription: "Will update the local description of branch {{branch}}",
   gateSummaryStage: "Will stage {{n}} files",
   gateSummaryUnstage: "Will unstage {{n}} files",
@@ -381,6 +380,8 @@ const errors = {
   gateSummaryAbortUnavailable: "Cannot abort the current operation",
   gateSummaryBranchCreate: "Will create local branch {{branch}}",
   gateSummaryBranchDelete: "Will delete local branch {{branch}}",
+  gateSummaryBranchForceDelete: "Will force-delete local branch {{branch}}; unmerged commits will be lost",
+  branchForceDelete: "Force-deleting local branch {{branch}}; unmerged commits cannot be recovered",
   gateSummaryBranchRename: "Will rename local branch {{branch}} to {{new_name}}",
   gateSummaryTagCreate: "Will create lightweight tag {{tag}}",
   gateSummaryTagCreateAnnotated: "Will create annotated tag {{tag}}",
@@ -407,7 +408,7 @@ const errors = {
   gateSummaryFetchPrune:
     "Will fetch remote updates and prune local remote-tracking refs of branches deleted remotely",
   gateSummaryCheckoutRemote:
-    "Will check out remote branch {{branch}} as local branch {{local}} tracking it; modified files stay in the worktree",
+    "Will check out local branch {{local}} tracking {{branch}}; overlapping changes stay",
   gateSummaryPushSetUpstream:
     "Will set upstream for local branch {{branch}} and push it to {{remote}}/{{branch}} (git push -u)",
   gateSummaryTagPush: "Will push local tag {{tag}} to remote {{remote}} (refs/tags/{{tag}})",
@@ -441,7 +442,7 @@ const errors = {
   outcomeCherryPickSucceeded: "Cherry-pick succeeded; graph refreshed",
   outcomeRevertSucceeded: "Revert succeeded; graph refreshed",
   outcomeSwitched: "Switched to branch {{branch}}",
-  outcomeSwitchedWithChanges: "Switched to branch {{branch}}; worktree changes in {{n}} files were kept",
+  outcomeSwitchedWithChanges: "Switched to branch {{branch}}; kept {{n}} overlapping changes",
   outcomeStaged: "Staged {{n}} files",
   outcomeUnstaged: "Unstaged {{n}} files",
   outcomeHunkStaged: "Staged hunk {{n}} of {{path}}",
@@ -512,8 +513,7 @@ const errors = {
   outcomePushRejected:
     "The remote rejected the push (non-fast-forward or hook). Use \"Safe force push (force-with-lease)\" from the current branch context menu, or fetch and review the differences first",
   outcomeRemoteFailed: "Remote operation failed; check the network and remote configuration",
-  outcomeBranchDeleteRejected:
-    "The branch deletion was rejected by Git (branches that are not fully merged are kept). To force deletion, run git branch -D in the terminal",
+  outcomeBranchDeleteRejected: "Branch is not fully merged; enable force delete to retry",
   outcomeGitRejected: "Git rejected this operation",
   outcomeStdinWriteFailed: "Failed to write the path list to git",
   outcomeWaitFailed: "Failed while waiting for the git command to finish",

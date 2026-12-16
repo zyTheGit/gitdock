@@ -321,11 +321,23 @@ export function StagingView({
 
   // 提交成功：先重读暂存状态（表单由 CommitComposer 自行清空草稿），再走
   // 既有 mutate 通道（toast + 快照 + 图谱刷新），generation 语义与 stage/unstage 一致。
+  // 若提交后工作区完全干净，直接关闭暂存区页返回图谱。
   const commitCommitted = useCallback(
     async (message: string) => {
+      const path = repoPathRef.current;
       setChecked({});
-      await load(true);
+      const next = await load(true);
       await onMutatedRef.current(message);
+      if (
+        repoPathRef.current === path &&
+        next &&
+        !next.is_bare &&
+        next.staged.length === 0 &&
+        next.unstaged.length === 0 &&
+        next.conflicted_files.length === 0
+      ) {
+        onExitRef.current();
+      }
     },
     [load],
   );
@@ -387,6 +399,7 @@ export function StagingView({
         onClearError={() => setError(null)}
         onOpenStash={onOpenStash}
         onRefresh={() => void load()}
+        onClose={onExit}
       />
       <StagingBody
         status={status}

@@ -29,6 +29,7 @@ fn request(kind: WriteKind, path: Option<&str>, hunk_index: Option<u32>) -> Writ
         push_url: None,
         reset_mode: None,
         expected_oid: None,
+        force: None,
     }
 }
 

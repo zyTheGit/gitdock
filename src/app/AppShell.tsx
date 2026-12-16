@@ -260,6 +260,7 @@ export function AppShell({
       <TopBar
         repo={repo}
         workspace={workspace}
+        remote={remote}
         tabs={tabs.tabs}
         activeRepoId={tabs.activeId}
         recent={settings?.recent_repositories ?? []}

@@ -18,7 +18,7 @@ const errors = {
   emptyRepository: "该视图没有可显示的提交",
   changedFilesTruncated: "变更文件过多，仅显示前 {{n}} 个文件",
   worktreeDirty:
-    "工作区有 {{total}} 个文件存在改动（{{parts}}）。不会自动 stash、reset 或 clean：改动会保留在工作区并可能带到目标分支；若目标分支会覆盖这些文件，Git 将拒绝切换并保持现状。",
+    "目标分支与工作区 {{total}} 个未提交文件重叠（{{parts}}）；不会自动 stash，改动会保留",
   stagingBareEmpty: "bare 仓库没有工作区，暂存区为空",
   conflictedIndex: "存在 {{n}} 个未解决冲突文件，暂存区操作已禁用；请在终端解决后继续",
   discardDestructive:
@@ -91,6 +91,7 @@ const errors = {
   configWriteFailed: "写入配置项失败",
   configReadFailed: "读取 Git 配置失败",
   configRepoRequired: "未打开仓库，无法读写项目级配置",
+  configCopyTargetInvalid: "目标目录不是 Git 仓库",
   configHomeMissing: "无法定位用户主目录",
   configValueControlChars: "{{key}} 配置值不能包含换行或控制字符",
   configValueTooLong: "{{key}} 配置值长度需小于 {{max}} 个字符",
@@ -279,15 +280,13 @@ const errors = {
   gateStashSelectorInvalid: "stash 选择器必须形如 stash@{N}",
   gateStashNotFound: "stash 条目 {{selector}} 不存在，请刷新列表后重试",
   gateRemoteMissing: "仓库没有配置远程",
-  gateRemoteRefMissing: "远程没有该分支（本地缓存未命中）；如远端确有该分支，请先 fetch 再试",
-  gateSummaryBranchRemoteDelete:
-    "将删除本地分支 {{branch}} 并删除远程 origin/{{branch}}；远程删除影响协作者且不可逆",
-  outcomeBranchRemoteDeleted: "已删除远程分支 {{branch}}，图谱已刷新",
-  outcomeRemoteRefMissing: "远程分支 origin/{{branch}} 已不存在，无需再删除",
-  gateSummaryTagRemoteDelete:
-    "将删除远程 origin 上的标签 {{tag}}；远程删除影响协作者且不可逆",
-  outcomeTagRemoteDeleted: "已删除远程标签 {{tag}}，图谱已刷新",
-  outcomeRemoteTagRefMissing: "远程标签 {{tag}} 已不存在，无需再删除",
+  gateRemoteRefMissing: "远程没有 {{remote}}/{{branch}}（本地缓存未命中）；请先 fetch 再试",
+  gateSummaryBranchRemoteDelete: "将删除远程分支 {{remote}}/{{branch}}；不可逆",
+  outcomeBranchRemoteDeleted: "已删除远程分支 {{remote}}/{{branch}}，图谱已刷新",
+  outcomeRemoteRefMissing: "远程分支 {{remote}}/{{branch}} 已不存在，无需再删除",
+  gateSummaryTagRemoteDelete: "将删除远程 {{remote}} 上的标签 {{tag}}；不可逆",
+  outcomeTagRemoteDeleted: "已删除远程标签 {{remote}}/{{tag}}，图谱已刷新",
+  outcomeRemoteTagRefMissing: "远程标签 {{remote}}/{{tag}} 已不存在，无需再删除",
   gateRemoteUnborn: "当前分支尚无提交",
   gateRemoteDetached: "detached HEAD 不支持 pull / push，请先切换本地分支",
   gateRemoteNoUpstream: "当前分支没有上游分支，请先在终端设置 upstream",
@@ -378,7 +377,7 @@ const errors = {
   gateSummaryCherryPickWithBase:
     "将 {{action}} {{oid}} 到当前分支 {{branch}}，以第 {{n}} 父提交为基线（{{n}}/{{total}}）",
   gateSummarySwitch: "将切换到本地分支 {{branch}}",
-  gateSummarySwitchWithChanges: "将切换到本地分支 {{branch}}；{{n}} 个有改动的文件会保留在工作区",
+  gateSummarySwitchWithChanges: "将切换到本地分支 {{branch}}；{{n}} 个重叠改动保留在工作区",
   gateSummaryDescription: "将更新分支 {{branch}} 的本地描述",
   gateSummaryStage: "将暂存 {{n}} 个文件",
   gateSummaryUnstage: "将取消暂存 {{n}} 个文件",
@@ -395,6 +394,8 @@ const errors = {
   gateSummaryAbortUnavailable: "无法中止当前操作",
   gateSummaryBranchCreate: "将创建本地分支 {{branch}}",
   gateSummaryBranchDelete: "将删除本地分支 {{branch}}",
+  gateSummaryBranchForceDelete: "将强制删除本地分支 {{branch}}，未合并提交会丢失",
+  branchForceDelete: "强制删除本地分支 {{branch}}，未合并提交不可恢复",
   gateSummaryBranchRename: "将把本地分支 {{branch}} 重命名为 {{new_name}}",
   gateSummaryTagCreate: "将创建轻量标签 {{tag}}",
   gateSummaryTagCreateAnnotated: "将创建附注标签 {{tag}}",
@@ -417,7 +418,7 @@ const errors = {
   gateSummaryRemoteSetUrl: "将更新远程 {{remote}} 的地址（fetch：{{fetch}}；push：{{push}}）",
   gateSummaryFetchPrune: "将 fetch 远程更新，并清理远端已删除分支的本地远程跟踪引用",
   gateSummaryCheckoutRemote:
-    "将把远程分支 {{branch}} 检出为本地分支 {{local}} 并跟踪它；有改动的文件会保留在工作区",
+    "将检出本地分支 {{local}}（跟踪 {{branch}}）；重叠改动保留在工作区",
   gateSummaryPushSetUpstream:
     "将为本地分支 {{branch}} 建立上游并首次推送到 {{remote}}/{{branch}}（git push -u）",
   gateSummaryTagPush: "将推送本地标签 {{tag}} 到远程 {{remote}}（refs/tags/{{tag}}）",
@@ -451,7 +452,7 @@ const errors = {
   outcomeCherryPickSucceeded: "Cherry-pick 成功，图谱已刷新",
   outcomeRevertSucceeded: "Revert 成功，图谱已刷新",
   outcomeSwitched: "已切换到分支 {{branch}}",
-  outcomeSwitchedWithChanges: "已切换到分支 {{branch}}，{{n}} 个文件的工作区改动已保留",
+  outcomeSwitchedWithChanges: "已切换到分支 {{branch}}，保留 {{n}} 个重叠改动",
   outcomeStaged: "已暂存 {{n}} 个文件",
   outcomeUnstaged: "已取消暂存 {{n}} 个文件",
   outcomeHunkStaged: "已暂存 {{path}} 的第 {{n}} 块改动",
@@ -517,8 +518,7 @@ const errors = {
   outcomePushRejected:
     "远端拒绝了推送（可能非快进或 hook 拒绝）；可在当前分支右键菜单使用「安全强推（force-with-lease）」，或先 fetch 查看差异",
   outcomeRemoteFailed: "远程操作失败，请检查网络与远端配置",
-  outcomeBranchDeleteRejected:
-    "删除分支被 Git 拒绝（未完全合并的分支不会被删除）；如需强制删除，请在终端执行 git branch -D",
+  outcomeBranchDeleteRejected: "分支未完全合并，已拒绝删除；可勾选强制删除重试",
   outcomeGitRejected: "Git 拒绝了本次操作",
   outcomeStdinWriteFailed: "无法向 git 写入路径列表",
   outcomeWaitFailed: "等待 git 命令结束失败",

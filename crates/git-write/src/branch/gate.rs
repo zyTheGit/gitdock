@@ -50,47 +50,116 @@ impl RefGateResult {
 
 /// dirty / staged / untracked 的切换类 warning 与受影响文件清单（ADR-0002）。
 ///
-/// `switch_branch` 与 `checkout_remote_branch` 共用：两者都不自动 stash / reset /
-/// clean，覆盖风险交给 Git 判定。
+/// `switch_branch` 与 `checkout_remote_branch` 共用：只在与目标分支改动路径
+/// 相交时给出 warning 与受影响清单，不相交时静默放行（不自动 stash / reset / clean）。
 pub(crate) struct DirtySwitchContext {
     pub(crate) warnings: Vec<WarningDto>,
     pub(crate) affected_paths: Vec<String>,
     pub(crate) affected_total: usize,
 }
 
-pub(crate) fn dirty_switch_context(detail: &StatusDetail) -> DirtySwitchContext {
-    let status = &detail.summary;
-    if status.staged == 0 && status.tracked == 0 && status.untracked == 0 {
-        return DirtySwitchContext {
+impl DirtySwitchContext {
+    fn empty() -> Self {
+        Self {
             warnings: Vec::new(),
             affected_paths: Vec::new(),
             affected_total: 0,
-        };
+        }
+    }
+}
+
+pub(crate) fn dirty_switch_context(
+    module: &GitWriteModule,
+    detail: &StatusDetail,
+    target_ref: &str,
+) -> DirtySwitchContext {
+    let status = &detail.summary;
+    if status.staged == 0 && status.tracked == 0 && status.untracked == 0 {
+        return DirtySwitchContext::empty();
     }
     let dirty_files: Vec<&StatusEntry> = detail
         .entries
         .iter()
         .filter(|entry| !entry.conflicted)
         .collect();
-    let affected_total = dirty_files.len();
-    let affected_paths = dirty_files
+    if dirty_files.is_empty() {
+        return DirtySwitchContext::empty();
+    }
+    // 目标分支改动路径取不到时保守地回到全量 dirty 提醒，避免掩盖覆盖风险。
+    let changed = match target_changed_paths(module, target_ref) {
+        Some(paths) => paths,
+        None => return dirty_context(detail, &dirty_files),
+    };
+    let overlapping: Vec<&StatusEntry> = dirty_files
+        .into_iter()
+        .filter(|entry| switch_path_overlaps(entry, &changed))
+        .collect();
+    if overlapping.is_empty() {
+        return DirtySwitchContext::empty();
+    }
+    dirty_context(detail, &overlapping)
+}
+
+fn dirty_context(detail: &StatusDetail, files: &[&StatusEntry]) -> DirtySwitchContext {
+    let affected_total = files.len();
+    let affected_paths = files
         .iter()
         .take(MAX_AFFECTED_PATHS)
         .map(|entry| entry.path.clone())
         .collect();
+    let parts = dirty_parts(&detail.summary);
     DirtySwitchContext {
         warnings: vec![WarningDto::new(
             "worktree_dirty",
             format!(
-                "工作区有 {affected_total} 个文件存在改动（{}）。不会自动 stash、reset 或 clean：改动会保留在工作区并可能带到目标分支；若目标分支会覆盖这些文件，Git 将拒绝切换并保持现状。",
-                dirty_parts(status)
+                "目标分支与工作区 {affected_total} 个未提交文件重叠（{parts}）；不会自动 stash，改动会保留"
             ),
         )
         .with_arg("total", affected_total.to_string())
-        .with_arg("parts", dirty_parts(status))],
+        .with_arg("parts", parts)],
         affected_paths,
         affected_total,
     }
+}
+
+/// `git diff --name-only -z --no-renames HEAD <target_ref> --`；失败返回 None。
+fn target_changed_paths(module: &GitWriteModule, target_ref: &str) -> Option<Vec<String>> {
+    let output = module
+        .run_readonly(&[
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "HEAD",
+            target_ref,
+            "--",
+        ])
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    Some(
+        output
+            .stdout
+            .split(|byte| *byte == 0)
+            .filter(|path| !path.is_empty())
+            .map(|path| String::from_utf8_lossy(path).into_owned())
+            .collect(),
+    )
+}
+
+fn switch_path_overlaps(entry: &StatusEntry, changed: &[String]) -> bool {
+    if changed
+        .iter()
+        .any(|path| path == &entry.path || entry.old_path.as_deref() == Some(path.as_str()))
+    {
+        return true;
+    }
+    if !entry.untracked {
+        return false;
+    }
+    let dir_prefix = format!("{}/", entry.path.trim_end_matches('/'));
+    changed.iter().any(|path| path.starts_with(&dir_prefix))
 }
 
 /// 分支创建、删除、重命名与远程分支检出的 Gate 校验。
@@ -106,7 +175,9 @@ pub(crate) fn validate_branch_change(
     })?;
     match request.kind {
         WriteKind::CreateBranch => validate_create(module, branch, request.oid.as_ref(), head),
-        WriteKind::DeleteBranch => validate_delete(module, branch, head),
+        WriteKind::DeleteBranch => {
+            validate_delete(module, branch, head, request.force.unwrap_or(false))
+        }
         WriteKind::RenameBranch => {
             validate_rename(module, branch, request.new_name.as_deref(), head)
         }
@@ -180,6 +251,7 @@ fn validate_delete(
     module: &GitWriteModule,
     branch: &str,
     head: &HeadInfo,
+    force: bool,
 ) -> Result<RefGateResult> {
     let mut issues = Vec::new();
 
@@ -210,9 +282,23 @@ fn validate_delete(
         }
     }
 
+    if force {
+        let mut result = RefGateResult::plain(
+            issues,
+            format!("将强制删除本地分支 {branch}，未合并的提交会丢失"),
+            "errors.gateSummaryBranchForceDelete",
+            args_map(&[("branch", branch)]),
+        );
+        result.warnings = vec![WarningDto::new(
+            "branch_force_delete",
+            format!("强制删除本地分支 {branch}，未合并提交不可恢复"),
+        )
+        .with_arg("branch", branch)];
+        return Ok(result);
+    }
     Ok(RefGateResult::plain(
         issues,
-        format!("将删除本地分支 {branch}；Git 只会在该分支已完全合并时执行删除"),
+        format!("将删除本地分支 {branch}；仅已合并分支可删除"),
         "errors.gateSummaryBranchDelete",
         args_map(&[("branch", branch)]),
     ))
@@ -339,15 +425,15 @@ fn validate_checkout_remote(
             .with_arg("n", detail.summary.conflicted.to_string()),
         );
     }
-    let dirty = dirty_switch_context(detail);
+    let dirty = dirty_switch_context(module, detail, &format!("refs/remotes/{remote_branch}"));
 
     let summary = if dirty.affected_total > 0 {
         format!(
-            "将把远程分支 {remote_branch} 检出为本地分支 {local} 并跟踪它；{} 个有改动的文件会保留在工作区",
+            "将检出新分支 {local}（跟踪 {remote_branch}）；{} 个重叠改动保留在工作区",
             dirty.affected_total
         )
     } else {
-        format!("将把远程分支 {remote_branch} 检出为本地分支 {local} 并跟踪它")
+        format!("将检出新分支 {local}（跟踪 {remote_branch}）")
     };
     Ok(RefGateResult {
         issues,

@@ -248,6 +248,23 @@ export function useRepositorySession({
     }
   }, [reload, readSnapshot, applySnapshot, writeBusyRef]);
 
+  /** 仅工作区变化：只更新脏状态计数，不重读仓库状态与图谱。 */
+  const refreshWorkspaceOnly = useCallback(async (targetPath: string) => {
+    if (repoRef.current?.path !== targetPath || repoRef.current.is_bare) {
+      return;
+    }
+    try {
+      const status = await ipc.workspaceStatus();
+      if (repoRef.current?.path !== targetPath) {
+        return;
+      }
+      lastWorkspaceRefreshRef.current = Date.now();
+      setWorkspace(status);
+    } catch {
+      // 工作区轮询遇瞬态锁文件等错误时忽略，下次变化再刷新。
+    }
+  }, []);
+
   useEffect(() => {
     let disposed = false;
     let timer: number | undefined;
@@ -265,10 +282,19 @@ export function useRepositorySession({
       }
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        if (!disposed) {
-          setChangeTick((tick) => tick + 1);
-          void autoRefresh();
+        if (disposed) {
+          return;
         }
+        if (event.payload.workspace_only) {
+          if (busyRef.current || writeBusyRef.current) {
+            return;
+          }
+          setChangeTick((tick) => tick + 1);
+          void refreshWorkspaceOnly(current.path);
+          return;
+        }
+        setChangeTick((tick) => tick + 1);
+        void autoRefresh();
       }, 150);
     })
       .then((stop) => {
@@ -284,7 +310,7 @@ export function useRepositorySession({
       window.clearTimeout(timer);
       unlisten?.();
     };
-  }, [autoRefresh]);
+  }, [autoRefresh, refreshWorkspaceOnly]);
 
   // `.git/` 监听不感知工作区文件改动（如外部编辑器修改代码），窗口重获焦点时节流轻刷工作区状态。
   const refreshWorkspaceOnFocus = useCallback(async () => {

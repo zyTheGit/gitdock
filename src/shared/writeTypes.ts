@@ -117,6 +117,8 @@ export interface WriteRequest {
   remote?: string;
   /** push_force_with_lease 的期望远端 OID（必须等于本地远程跟踪引用当前值，ADR-0043）。 */
   expected_oid?: string;
+  /** 仅 delete_branch 生效：true 时以 git branch -D 强制删除未合并分支（需二次确认）。 */
+  force?: boolean;
   /** add_remote / set_remote_url 的 fetch URL（ADR-0041）。 */
   url?: string;
   /** add_remote / set_remote_url 的 push URL；缺省表示与 fetch URL 相同（ADR-0041）。 */

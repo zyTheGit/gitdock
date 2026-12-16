@@ -290,6 +290,59 @@ fn save_rejects_unknown_key_and_bad_value_without_touching_file() {
     assert_eq!(content, "[user]\n\tname = 原值\n");
 }
 
+#[test]
+fn copy_repo_config_writes_target_repo_scope_only() {
+    let home = tempfile::tempdir().expect("创建沙箱主目录失败");
+    std::fs::write(
+        home.path().join(".gitconfig"),
+        "[user]\n\temail = user@example.com\n",
+    )
+    .unwrap();
+    let source = init_repo(home.path());
+    let target = init_repo(home.path());
+    save_with_home(
+        ConfigScope::Repo,
+        home.path(),
+        Some(source.path()),
+        &[
+            entry("user.name", "源项目署名"),
+            entry("pull.rebase", "true"),
+        ],
+    )
+    .unwrap();
+
+    let copied = copy_git_config_with_home(home.path(), source.path(), target.path())
+        .expect("复制项目级配置失败");
+    assert_eq!(copied.copied, 2);
+    let target_dto = read_with_home(home.path(), Some(target.path())).unwrap();
+    assert_eq!(
+        value_of(&target_dto, "user.name").and_then(|e| e.repo.as_deref()),
+        Some("源项目署名")
+    );
+    assert_eq!(
+        value_of(&target_dto, "pull.rebase").and_then(|e| e.repo.as_deref()),
+        Some("true")
+    );
+    let target_config = std::fs::read_to_string(target.path().join(".git").join("config")).unwrap();
+    assert!(!target_config.contains("email"), "{target_config}");
+    let user_config = std::fs::read_to_string(home.path().join(".gitconfig")).unwrap();
+    assert!(
+        user_config.contains("email = user@example.com"),
+        "{user_config}"
+    );
+}
+
+#[test]
+fn copy_repo_config_rejects_non_repo_target() {
+    let home = tempfile::tempdir().expect("创建沙箱主目录失败");
+    let source = init_repo(home.path());
+    let plain = tempfile::tempdir().expect("创建普通目录失败");
+    let err = copy_git_config_with_home(home.path(), source.path(), plain.path())
+        .expect_err("非仓库目录应被拒绝");
+    assert_eq!(err.code, ErrorCode::NotARepository);
+    assert_eq!(err.key.as_deref(), Some("errors.configCopyTargetInvalid"));
+}
+
 fn init_repo(home: &Path) -> tempfile::TempDir {
     let repo = tempfile::tempdir().expect("创建沙箱仓库失败");
     let git = |args: &[&str]| {

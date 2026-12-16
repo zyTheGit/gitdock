@@ -40,6 +40,7 @@ interface UseCommitMenusParams {
   onDeleteBranchRemote: (name: string) => void;
   onForcePush: (branch: RefDto) => void;
   onCheckoutRemote: (branch: RefDto) => void;
+  onDeleteRemoteBranch: (branch: RefDto) => void;
   onCreateBranchFromRef: (branch: RefDto) => void;
   onDeleteTag: (name: string) => void;
   onDeleteTagRemote: (name: string) => void;
@@ -69,6 +70,7 @@ export function useCommitMenus({
   onDeleteBranchRemote,
   onForcePush,
   onCheckoutRemote,
+  onDeleteRemoteBranch,
   onCreateBranchFromRef,
   onDeleteTag,
   onDeleteTagRemote,
@@ -144,6 +146,7 @@ export function useCommitMenus({
         onDeleteBranchRemote,
         onForcePush,
         onCheckoutRemote,
+        onDeleteRemoteBranch,
         onMergeBranch,
         onRebaseBranch,
       })

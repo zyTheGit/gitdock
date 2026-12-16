@@ -214,7 +214,7 @@ fn issue(code: &str, message: impl Into<String>) -> GateIssueDto {
     GateIssueDto::new(code, message)
 }
 
-/// 删除远程分支的 Gate 校验（ADR 0022）：remote 存在且本地缓存里有对应远程跟踪引用。
+/// 删除远程分支的 Gate 校验（ADR 0022 / 0041）：remote 可解析且本地缓存里有对应远程跟踪引用。
 pub(crate) fn validate_delete_branch_remote(
     module: &GitWriteModule,
     request: &WriteRequest,
@@ -224,27 +224,39 @@ pub(crate) fn validate_delete_branch_remote(
         UserVisibleError::new(ErrorCode::InvalidArgument, "缺少分支名")
             .with_key("errors.commandMissingBranch")
     })?;
-
-    if module.remote_count()? == 0 {
-        issues.push(issue("gate_remote_missing", "仓库没有配置远程"));
+    if branch.is_empty() || branch.starts_with('-') || branch.chars().any(char::is_control) {
+        issues.push(issue("gate_invalid_branch_name", "分支名不合法").with_arg("branch", branch));
     }
+
+    let remote = resolve_remote_issue(module, request.remote.as_deref(), &mut issues);
     // 用本地缓存的远程跟踪引用判断存在性；缓存过期时由执行阶段的 Git 报错兜底。
-    if !module.remote_ref_exists(&format!("refs/remotes/origin/{branch}"))? {
-        issues.push(issue(
-            "gate_remote_ref_missing",
-            format!(
-                "远程没有 origin/{branch}（本地缓存未命中）；如远端确有该分支，请先 fetch 再试"
-            ),
-        ));
+    if let Some(remote) = remote.as_deref() {
+        if !module.remote_ref_exists(&format!("refs/remotes/{remote}/{branch}"))? {
+            issues.push(
+                issue(
+                    "gate_remote_ref_missing",
+                    format!(
+                        "远程没有 {remote}/{branch}（本地缓存未命中）；如远端确有该分支，请先 fetch 再试"
+                    ),
+                )
+                .with_arg("remote", remote)
+                .with_arg("branch", branch),
+            );
+        }
     }
 
-    let summary =
-        format!("将删除本地分支 {branch}，并删除远程 origin/{branch}；远程删除影响协作者且不可逆");
+    let summary = match remote.as_deref() {
+        Some(remote) => format!("将删除远程分支 {remote}/{branch}；不可逆"),
+        None => format!("将删除远程分支 {branch}；不可逆"),
+    };
     Ok(RemoteGateResult {
         issues,
         summary,
         summary_key: "errors.gateSummaryBranchRemoteDelete",
-        summary_args: args_map(&[("branch", branch)]),
+        summary_args: args_map(&[
+            ("branch", branch),
+            ("remote", remote.as_deref().unwrap_or_default()),
+        ]),
     })
 }
 
@@ -265,16 +277,20 @@ pub(crate) fn validate_delete_tag_remote(
     if tag.is_empty() || tag.starts_with('-') || tag.chars().any(char::is_control) {
         issues.push(issue("gate_invalid_tag_name", "标签名不合法").with_arg("tag", tag));
     }
-    if module.remote_count()? == 0 {
-        issues.push(issue("gate_remote_missing", "仓库没有配置远程"));
-    }
+    let remote = resolve_remote_issue(module, request.remote.as_deref(), &mut issues);
 
-    let summary = format!("将删除远程 origin 上的标签 {tag}；远程删除影响协作者且不可逆");
+    let summary = match remote.as_deref() {
+        Some(remote) => format!("将删除远程 {remote} 上的标签 {tag}；不可逆"),
+        None => format!("将删除远程标签 {tag}；不可逆"),
+    };
     Ok(RemoteGateResult {
         issues,
         summary,
         summary_key: "errors.gateSummaryTagRemoteDelete",
-        summary_args: args_map(&[("tag", tag)]),
+        summary_args: args_map(&[
+            ("tag", tag),
+            ("remote", remote.as_deref().unwrap_or_default()),
+        ]),
     })
 }
 

@@ -185,6 +185,10 @@ pub struct WriteRequest {
     /// 其他操作忽略；缺失时 Gate 拒绝，绝不退化成盲推（ADR-0043）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_oid: Option<Oid>,
+    /// 仅 `delete_branch` 生效：true 时以 `git branch -D` 强制删除未合并分支，
+    /// 前端必须经过破坏性二次确认；其他操作忽略。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub force: Option<bool>,
 }
 
 /// 单条本地 stash：index 0 为最新；selector 形如 `stash@{0}`。

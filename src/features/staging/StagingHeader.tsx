@@ -14,6 +14,7 @@ interface StagingHeaderProps {
   onClearError: () => void;
   onOpenStash: () => void;
   onRefresh: () => void;
+  onClose: () => void;
 }
 
 /** 暂存区标题栏：HEAD 与计数、刷新 / stash 入口，以及错误与警告横幅。 */
@@ -27,6 +28,7 @@ export function StagingHeader({
   onClearError,
   onOpenStash,
   onRefresh,
+  onClose,
 }: StagingHeaderProps) {
   const { t } = useI18n();
 
@@ -56,6 +58,9 @@ export function StagingHeader({
           </button>
           <button onClick={onRefresh} disabled={loading || busy}>
             {loading ? t("staging.loading") : t("staging.refresh")}
+          </button>
+          <button onClick={onClose} disabled={busy} title={t("staging.close")}>
+            {t("staging.close")}
           </button>
         </div>
       </header>

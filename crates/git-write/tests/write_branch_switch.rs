@@ -83,7 +83,7 @@ fn switch_rejects_worktree_occupied_branch() {
 }
 
 #[test]
-fn switch_carries_dirty_changes_with_warning() {
+fn switch_carries_dirty_changes_without_warning_when_paths_do_not_overlap() {
     let temp = init_temp_repo();
     let dir = temp.path();
     commit(dir, "tracked.txt", "base\n", "base");
@@ -96,25 +96,22 @@ fn switch_carries_dirty_changes_with_warning() {
     let module = GitWriteModule::new(dir).expect("打开写模块");
     let request = request(WriteKind::SwitchBranch, None, Some("topic"), None);
     let report = module.validate(&request).expect("Gate");
-    assert!(report.ok, "dirty 切换应在确认后允许：{:?}", report.issues);
+    assert!(report.ok, "dirty 切换应允许：{:?}", report.issues);
     assert!(report.issues.is_empty());
-    assert!(report
-        .warnings
-        .iter()
-        .any(|warning| warning.code == "worktree_dirty"));
-    assert_eq!(report.affected_total, 3);
-    let mut paths = report.affected_paths.clone();
-    paths.sort();
-    assert_eq!(paths, vec!["new.txt", "staged.txt", "tracked.txt"]);
-    assert!(report.summary.contains("3 个有改动的文件"));
+    assert!(
+        report.warnings.is_empty(),
+        "目标分支未改动这些路径时应静默：{:?}",
+        report.warnings
+    );
+    assert_eq!(report.affected_total, 0);
+    assert!(report.affected_paths.is_empty());
+    assert_eq!(
+        report.summary_key.as_deref(),
+        Some("errors.gateSummarySwitch")
+    );
 
     let outcome = module.execute(&request).expect("执行");
     assert_eq!(outcome.status, WriteStatus::Succeeded, "{outcome:?}");
-    assert!(
-        outcome.message.contains("改动已保留"),
-        "{}",
-        outcome.message
-    );
     assert_eq!(
         git_ok(dir, &["symbolic-ref", "--short", "HEAD"]).trim(),
         "topic"
@@ -127,6 +124,36 @@ fn switch_carries_dirty_changes_with_warning() {
     assert!(status.contains("1 A. "), "{status}");
     assert!(status.contains("1 .M "), "{status}");
     assert!(status.contains("? new.txt"), "{status}");
+}
+
+#[test]
+fn switch_warns_only_for_overlapping_dirty_paths() {
+    let temp = init_temp_repo();
+    let dir = temp.path();
+    commit(dir, "shared.txt", "base\n", "base");
+    commit(dir, "other.txt", "base\n", "other");
+    git_ok(dir, &["switch", "-c", "topic"]);
+    commit(dir, "shared.txt", "topic\n", "topic 修改");
+    git_ok(dir, &["switch", "main"]);
+    write(&dir.join("shared.txt"), "local\n");
+    write(&dir.join("other.txt"), "other local\n");
+    write(&dir.join("new.txt"), "new\n");
+
+    let module = GitWriteModule::new(dir).expect("打开写模块");
+    let report = module
+        .validate(&request(WriteKind::SwitchBranch, None, Some("topic"), None))
+        .expect("Gate");
+    assert!(report.ok, "{:?}", report.issues);
+    assert!(report
+        .warnings
+        .iter()
+        .any(|warning| warning.code == "worktree_dirty"));
+    assert_eq!(report.affected_total, 1);
+    assert_eq!(report.affected_paths, vec!["shared.txt".to_owned()]);
+    assert_eq!(
+        report.summary_key.as_deref(),
+        Some("errors.gateSummarySwitchWithChanges")
+    );
 }
 
 #[test]
@@ -144,6 +171,10 @@ fn switch_overwrite_failure_preserves_dirty_changes() {
     let report = module.validate(&request).expect("Gate");
     assert!(report.ok, "覆盖风险由 Git 判定：{:?}", report.issues);
     assert_eq!(report.affected_paths, vec!["shared.txt".to_owned()]);
+    assert!(report
+        .warnings
+        .iter()
+        .any(|warning| warning.code == "worktree_dirty"));
 
     let outcome = module.execute(&request).expect("执行");
     assert_eq!(outcome.status, WriteStatus::Failed, "{outcome:?}");

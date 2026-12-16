@@ -163,16 +163,20 @@ impl GitWriteModule {
                     UserVisibleError::new(ErrorCode::InvalidArgument, "缺少分支名")
                         .with_key("errors.commandMissingBranch")
                 })?;
-                branch::delete_args(name)
+                branch::delete_args(name, request.force.unwrap_or(false))
             }
             WriteKind::DeleteBranchRemote => {
                 let name = request.branch.as_deref().ok_or_else(|| {
                     UserVisibleError::new(ErrorCode::InvalidArgument, "缺少分支名")
                         .with_key("errors.commandMissingBranch")
                 })?;
-                remote::delete_remote_branch_args(name)
+                let remote = require_remote(self, request.remote.as_deref())?;
+                remote::delete_remote_branch_args(&remote, name)
             }
-            WriteKind::DeleteTagRemote => remote::delete_remote_tag_args(require_tag(request)?),
+            WriteKind::DeleteTagRemote => {
+                let remote = require_remote(self, request.remote.as_deref())?;
+                remote::delete_remote_tag_args(&remote, require_tag(request)?)
+            }
             WriteKind::RenameBranch => {
                 let name = request.branch.as_deref().ok_or_else(|| {
                     UserVisibleError::new(ErrorCode::InvalidArgument, "缺少分支名")

@@ -375,6 +375,12 @@ export interface GitConfigDto {
   entries: GitConfigValue[];
 }
 
+/** 项目级配置复制结果：实际写入目标仓库的键数量与目标路径。 */
+export interface GitConfigCopyDto {
+  copied: number;
+  target_path: string;
+}
+
 export interface AppInfoDto {
   app_version: string;
   git_version?: string;

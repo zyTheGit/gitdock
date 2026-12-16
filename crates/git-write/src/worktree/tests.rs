@@ -144,6 +144,7 @@ fn args_are_arrays_with_path_last_or_second_last() {
         push_url: None,
         reset_mode: None,
         expected_oid: None,
+        force: None,
     };
     assert_eq!(
         args_for(&request).expect("create 参数"),

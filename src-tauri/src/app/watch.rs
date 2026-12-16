@@ -24,6 +24,7 @@ pub const EVENT_REPOSITORY_CHANGED: &str = "repository-changed";
 
 const DEBOUNCE: Duration = Duration::from_millis(350);
 const POLL: Duration = Duration::from_millis(200);
+const WORKSPACE_POLL: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, Serialize)]
 pub struct RepositoryChangedDto {
@@ -31,6 +32,8 @@ pub struct RepositoryChangedDto {
     pub repo_id: RepoId,
     pub path: String,
     pub generation: u64,
+    /// 仅工作区状态变化（文件被外部修改）：前端只刷新脏状态，不重载图谱。
+    pub workspace_only: bool,
 }
 
 pub struct RepositoryWatcher {
@@ -103,10 +106,14 @@ fn run_loop(
     repo_id: RepoId,
     repo: PathBuf,
 ) {
+    let mut workspace_fingerprint: Option<Vec<u8>> = None;
+    let mut next_workspace_poll = Instant::now() + WORKSPACE_POLL;
     while !stop.load(Ordering::Relaxed) {
         let mut metadata_touched = false;
+        let mut event_received = false;
         match rx.recv_timeout(POLL) {
             Ok(metadata) => {
+                event_received = true;
                 metadata_touched |= metadata;
                 let deadline = Instant::now() + DEBOUNCE;
                 loop {
@@ -121,36 +128,73 @@ fn run_loop(
                     }
                 }
             }
-            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
         if stop.load(Ordering::Relaxed) {
             return;
         }
 
-        let Some(state) = state.upgrade() else {
-            return;
-        };
-        // 只操作事件所属仓库：非活动标签的变化不能污染活动仓库的代际。
-        let generation = match state.with_entry(Some(repo_id), |entry| {
-            entry.session.read.current_generation()
-        }) {
-            Ok(generation) => generation,
-            // 标签已关闭：注册表里找不到该仓库，等停止信号退出即可。
-            Err(_) => continue,
-        };
-        let generation_changed =
-            state.record_generation_for(repo_id, Some(RefreshReason::Watch), generation);
-        if !generation_changed && !metadata_touched {
-            continue;
+        if event_received {
+            let Some(state) = state.upgrade() else {
+                return;
+            };
+            // 只操作事件所属仓库：非活动标签的变化不能污染活动仓库的代际。
+            let generation = match state.with_entry(Some(repo_id), |entry| {
+                entry.session.read.current_generation()
+            }) {
+                Ok(generation) => generation,
+                // 标签已关闭：注册表里找不到该仓库，等停止信号退出即可。
+                Err(_) => continue,
+            };
+            let generation_changed =
+                state.record_generation_for(repo_id, Some(RefreshReason::Watch), generation);
+            if generation_changed || metadata_touched {
+                let payload = RepositoryChangedDto {
+                    repo_id,
+                    path: repo.to_string_lossy().into_owned(),
+                    generation,
+                    workspace_only: false,
+                };
+                if let Err(err) = app.emit(EVENT_REPOSITORY_CHANGED, payload) {
+                    logging::warn(&format!("发送仓库变更事件失败：{err}"));
+                }
+            }
         }
-        let payload = RepositoryChangedDto {
-            repo_id,
-            path: repo.to_string_lossy().into_owned(),
-            generation,
-        };
-        if let Err(err) = app.emit(EVENT_REPOSITORY_CHANGED, payload) {
-            logging::warn(&format!("发送仓库变更事件失败：{err}"));
+
+        // `.git` 目录监听看不到工作区文件改动：约 1s 取一次只读 porcelain 指纹，
+        // 仅在变化时通知前端刷新脏状态与暂存区。
+        if Instant::now() >= next_workspace_poll {
+            next_workspace_poll = Instant::now() + WORKSPACE_POLL;
+            let Some(state) = state.upgrade() else {
+                return;
+            };
+            let Ok(fingerprint) = state.with_entry(Some(repo_id), |entry| {
+                entry.session.write.workspace_fingerprint()
+            }) else {
+                continue;
+            };
+            let changed = workspace_fingerprint
+                .as_ref()
+                .is_some_and(|previous| *previous != fingerprint);
+            workspace_fingerprint = Some(fingerprint);
+            if !changed {
+                continue;
+            }
+            let Ok(generation) = state.with_entry(Some(repo_id), |entry| {
+                entry.session.read.current_generation()
+            }) else {
+                continue;
+            };
+            let payload = RepositoryChangedDto {
+                repo_id,
+                path: repo.to_string_lossy().into_owned(),
+                generation,
+                workspace_only: true,
+            };
+            if let Err(err) = app.emit(EVENT_REPOSITORY_CHANGED, payload) {
+                logging::warn(&format!("发送工作区变更事件失败：{err}"));
+            }
         }
     }
 }
@@ -194,11 +238,13 @@ mod tests {
             repo_id: 7,
             path: "C:/work/repo".to_owned(),
             generation: 42,
+            workspace_only: false,
         };
         let value = serde_json::to_value(&payload).expect("序列化仓库变更事件失败");
         // 前端按 repo_id 路由标签页；字段名与 TS 镜像保持一致。
         assert_eq!(value["repo_id"], 7);
         assert_eq!(value["path"], "C:/work/repo");
         assert_eq!(value["generation"], 42);
+        assert_eq!(value["workspace_only"], false);
     }
 }

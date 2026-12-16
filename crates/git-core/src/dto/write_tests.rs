@@ -35,6 +35,7 @@ fn write_request_round_trips_interruption_and_mainline() {
         push_url: None,
         reset_mode: None,
         expected_oid: None,
+        force: None,
     };
     let json = serde_json::to_string(&request).expect("序列化");
     assert!(json.contains(r#""interruption":"revert""#), "{json}");
@@ -66,6 +67,7 @@ fn write_request_round_trips_interruption_and_mainline() {
         push_url: None,
         reset_mode: None,
         expected_oid: None,
+        force: None,
     };
     let json = serde_json::to_string(&minimal).expect("序列化");
     assert!(!json.contains("interruption"), "{json}");
@@ -139,6 +141,7 @@ fn hunk_request_round_trips_path_and_index() {
             push_url: None,
             reset_mode: None,
             expected_oid: None,
+            force: None,
         };
         let json = serde_json::to_string(&request).expect("序列化");
         assert!(json.contains(&format!(r#""kind":"{text}""#)), "{json}");

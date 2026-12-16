@@ -38,6 +38,8 @@ export interface BranchMenuActions {
   onRebaseBranch: (shortName: string) => void;
   /** 远程分支菜单「检出为本地分支…」（ADR-0028）。 */
   onCheckoutRemote: (branch: RefDto) => void;
+  /** 远程分支菜单「删除远程分支」：仅删除远端引用，不触碰本地分支。 */
+  onDeleteRemoteBranch: (branch: RefDto) => void;
 }
 
 export function branchMenuItems(branch: RefDto, actions: BranchMenuActions): MenuItem[] {
@@ -110,13 +112,18 @@ export function branchMenuItems(branch: RefDto, actions: BranchMenuActions): Men
     },
   ];
 }
-/** 远程分支右键菜单：检出为本地跟踪分支 / 基于此分支新建本地分支（写） + 对比与图谱导航（只读）。 */
+/** 远程分支右键菜单：检出 / 删除远程分支 / 基于此分支新建本地分支（写） + 对比与图谱导航（只读）。 */
 export function remoteBranchMenuItems(branch: RefDto, actions: BranchMenuActions): MenuItem[] {
   return [
     {
       label: i18next.t("repository.branchMenuCheckoutRemote"),
       disabled: actions.writeDisabled,
       onSelect: () => actions.onCheckoutRemote(branch),
+    },
+    {
+      label: i18next.t("repository.branchMenuDeleteRemoteOnly"),
+      disabled: actions.writeDisabled,
+      onSelect: () => actions.onDeleteRemoteBranch(branch),
     },
     {
       label: i18next.t("repository.branchMenuMerge"),

@@ -32,4 +32,6 @@ export interface RepositoryChangedDto {
   repo_id: RepoId;
   path: string;
   generation: number;
+  /** 仅工作区状态变化（文件被外部修改）：前端轻刷脏状态，不重载图谱。 */
+  workspace_only: boolean;
 }

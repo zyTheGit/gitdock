@@ -27,6 +27,7 @@ fn base_request(kind: WriteKind) -> WriteRequest {
         push_url: None,
         reset_mode: None,
         expected_oid: None,
+        force: None,
     }
 }
 
@@ -179,6 +180,37 @@ fn delete_unmerged_branch_is_refused_and_kept() {
     );
     // 未合并分支必须保留。
     assert!(ref_exists(dir, "refs/heads/feature"));
+}
+
+#[test]
+fn delete_unmerged_branch_force_removes_ref_after_warning() {
+    let temp = init_temp_repo();
+    let dir = temp.path();
+    commit(dir, "a.txt", "one\n", "c1");
+    git_ok(dir, &["switch", "-c", "feature"]);
+    commit(dir, "feature.txt", "f\n", "feature 提交");
+    git_ok(dir, &["switch", "main"]);
+    let module = GitWriteModule::new(dir).expect("打开写模块");
+
+    let request = WriteRequest {
+        branch: Some("feature".to_owned()),
+        force: Some(true),
+        ..base_request(WriteKind::DeleteBranch)
+    };
+    let gate = module.validate(&request).expect("Gate");
+    assert!(gate.ok, "{:?}", gate.issues);
+    assert_eq!(
+        gate.summary_key.as_deref(),
+        Some("errors.gateSummaryBranchForceDelete")
+    );
+    assert!(gate
+        .warnings
+        .iter()
+        .any(|warning| warning.code == "branch_force_delete"));
+
+    let outcome = module.execute(&request).expect("执行");
+    assert_eq!(outcome.status, WriteStatus::Succeeded, "{outcome:?}");
+    assert!(!ref_exists(dir, "refs/heads/feature"));
 }
 
 #[test]

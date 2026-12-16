@@ -82,7 +82,12 @@ impl GitWriteModule {
         })
     }
 
-    pub(crate) fn status_detail(&self) -> Result<StatusDetail> {
+    /// 工作区指纹：只读 porcelain v2 原始输出，供文件监听线程判断工作区是否变化。
+    pub fn workspace_fingerprint(&self) -> Result<Vec<u8>> {
+        self.status_output()
+    }
+
+    pub(crate) fn status_output(&self) -> Result<Vec<u8>> {
         let output = self.run_readonly(&[
             "status",
             "--porcelain=v2",
@@ -96,7 +101,11 @@ impl GitWriteModule {
                     .with_detail(text(&output.stderr)),
             );
         }
-        Ok(parse_status_detail(&output.stdout))
+        Ok(output.stdout)
+    }
+
+    pub(crate) fn status_detail(&self) -> Result<StatusDetail> {
+        Ok(parse_status_detail(&self.status_output()?))
     }
 
     pub(crate) fn status_summary(&self) -> Result<StatusSummary> {

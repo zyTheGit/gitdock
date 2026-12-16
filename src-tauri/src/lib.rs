@@ -144,6 +144,7 @@ pub fn run() {
             commands::read_branch_description,
             commands::read_git_config,
             commands::save_git_config,
+            commands::copy_git_config_to_repo,
             commands::git_command_log,
             commands::clear_git_command_log,
         ])

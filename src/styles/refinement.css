@@ -12,6 +12,8 @@
 }
 
 .workspace-badge { margin-left: 4px; }
+.topbar-right { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.topbar-right .topbar-actions { margin-left: 0; }
 .topbar-actions { gap: 6px; }
 .topbar-actions button {
   min-width: 58px;

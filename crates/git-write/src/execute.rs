@@ -261,10 +261,19 @@ impl GitWriteModule {
             } else {
                 "branch"
             };
+            let remote = gate
+                .summary_args
+                .as_ref()
+                .and_then(|args| args.get("remote"))
+                .cloned()
+                .unwrap_or_default();
             return Ok(WriteOutcomeDto {
                 key: Some(key.into()),
                 args: if remote_ref_missing {
-                    args_map(&[(arg_name, request.branch.as_deref().unwrap_or_default())])
+                    args_map(&[
+                        ("remote", remote.as_str()),
+                        (arg_name, request.branch.as_deref().unwrap_or_default()),
+                    ])
                 } else {
                     None
                 },
@@ -319,7 +328,7 @@ impl GitWriteModule {
                 args_map(&[("branch", request.branch.as_deref().unwrap_or_default())]),
             ),
             WriteKind::DeleteBranch => (
-                "删除分支被 Git 拒绝（未完全合并的分支不会被删除）；如需强制删除，请在终端执行 git branch -D",
+                "分支未完全合并，已拒绝删除；可勾选强制删除重试",
                 "errors.outcomeBranchDeleteRejected",
                 args_map(&[("branch", request.branch.as_deref().unwrap_or_default())]),
             ),

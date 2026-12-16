@@ -219,7 +219,8 @@ impl GitWriteModule {
                     );
                 }
                 // dirty 语义复用 branch 模块的共享实现（checkout_remote_branch 同源，ADR-0002）。
-                let dirty = crate::branch::gate::dirty_switch_context(&detail);
+                let target_ref = format!("refs/heads/{branch}");
+                let dirty = crate::branch::gate::dirty_switch_context(self, &detail, &target_ref);
                 affected_total = dirty.affected_total;
                 affected_paths = dirty.affected_paths;
                 warnings.extend(dirty.warnings);
@@ -252,7 +253,7 @@ impl GitWriteModule {
                 if affected_total > 0 {
                     (
                         format!(
-                            "将切换到本地分支 {branch}；{affected_total} 个有改动的文件会保留在工作区"
+                            "将切换到本地分支 {branch}；{affected_total} 个重叠改动保留在工作区"
                         ),
                         "errors.gateSummarySwitchWithChanges",
                         args_map(&[("branch", branch), ("n", &affected_total.to_string())]),

@@ -13,6 +13,7 @@ import type {
   GateReportDto,
   GraphPageDto,
   GraphScope,
+  GitConfigCopyDto,
   GitConfigDto,
   GitConfigEntry,
   GitConfigScope,
@@ -290,6 +291,8 @@ export const ipc = {
   readGitConfig: () => call<GitConfigDto>("read_git_config", { repoId: repoTarget() }),
   saveGitConfig: (scope: GitConfigScope, entries: GitConfigEntry[]) =>
     call<GitConfigDto>("save_git_config", { scope, entries, repoId: repoTarget() }),
+  copyGitConfigToRepo: (targetPath: string) =>
+    call<GitConfigCopyDto>("copy_git_config_to_repo", { targetPath, repoId: repoTarget() }),
   terminalCapabilities: () => call<TerminalCapabilitiesDto>("terminal_capabilities"),
   terminalOpen: (mode: string, cols: number, rows: number, channel: Channel<TerminalEvent>) =>
     call<number>("terminal_open", { mode, cols, rows, channel }),

@@ -188,11 +188,6 @@ impl GitWriteModule {
             .collect())
     }
 
-    /// 已配置的 remote 数量；`git remote` 无输出时按 0 处理。
-    pub(crate) fn remote_count(&self) -> Result<u32> {
-        Ok(self.remote_names()?.len() as u32)
-    }
-
     /// 本地缓存的远程跟踪引用是否存在（如 `refs/remotes/origin/main`）。
     pub(crate) fn remote_ref_exists(&self, ref_name: &str) -> Result<bool> {
         let output = self.run_readonly(&["rev-parse", "--verify", "--quiet", ref_name])?;
