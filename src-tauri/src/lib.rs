@@ -121,6 +121,7 @@ pub fn run() {
             commands::read_stash_detail,
             commands::read_stash_file_diff,
             commands::read_worktrees,
+            commands::read_remotes,
             commands::read_commit_template,
             commands::read_reflog,
             commands::branches_containing,

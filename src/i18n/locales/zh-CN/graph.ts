@@ -77,6 +77,9 @@ const graph = {
   pullMergeOption: "Pull（merge）",
   pullMergeTitle: "git pull --no-edit：合并远程改动，必要时创建合并提交",
   pushTitle: "git push：推送当前分支到上游",
+  remoteSelectAria: "选择远程",
+  remoteSelectPlaceholder: "选择远程…",
+  remoteSelectRequired: "仓库配置了多个远程，请先在右侧选择远程再执行同步操作",
   menuCreateTagHere: "在此创建标签…",
   menuResetHere: "重置当前分支到此提交…",
   // Reflog 恢复视图（ADR-0029）：只读列表 + 派发既有写流程的入口。

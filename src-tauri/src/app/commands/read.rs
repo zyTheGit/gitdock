@@ -5,8 +5,8 @@ use std::sync::Arc;
 use git_core::{
     CommitBranchContextDto, CommitDetailDto, CommitTemplateDto, CompareResultDto, ErrorCode,
     FileBlameDto, FileDiffDto, FileHistoryPageDto, GraphPageDto, GraphScope, Oid, ReflogEntryDto,
-    RepoId, Result, SearchPageDto, SearchRequest, StashDetailDto, StashEntryDto, UserVisibleError,
-    WorktreeDto,
+    RemoteDto, RepoId, Result, SearchPageDto, SearchRequest, StashDetailDto, StashEntryDto,
+    UserVisibleError, WorktreeDto,
 };
 use git_read::{DEFAULT_PAGE_LIMIT, DEFAULT_REFLOG_LIMIT};
 use tauri::State;
@@ -139,6 +139,17 @@ pub async fn read_worktrees(
 }
 
 /// 提交模板（ADR-0034）：未配置、文件缺失/不可读或超过 64 KiB 时返回 None。
+/// 已配置 remote 列表（ADR-0041）：`git remote -v` 的只读查询，
+/// 不经过 Gate、不持写锁；失败或无配置时返回空列表。
+#[tauri::command]
+pub async fn read_remotes(
+    state: State<'_, Shared>,
+    repo_id: Option<RepoId>,
+) -> Result<Vec<RemoteDto>> {
+    let state = Arc::clone(&state);
+    blocking(move || state.with_entry(repo_id, |entry| entry.session.write.list_remotes())).await
+}
+
 #[tauri::command]
 pub async fn read_commit_template(
     state: State<'_, Shared>,

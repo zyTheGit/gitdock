@@ -295,6 +295,13 @@ const errors = {
   gatePushUpstreamExists: "分支 {{branch}} 已有上游 {{upstream}}，请直接使用 Push",
   gateRemoteAmbiguous: "仓库配置了多个远程且没有 origin，请显式指定其中一个：{{options}}",
   gateRemoteUnknown: "远程 {{remote}} 未配置；已配置的远程：{{options}}",
+  gateRemoteNameInvalid: "远程名不合法",
+  gateRemoteUrlInvalid: "远程 URL 不合法",
+  gateRemoteUrlRequired: "修改远程地址需要至少提供 fetch 或 push URL",
+  gateRemoteRenameSame: "新旧远程名相同",
+  gateRemoteExists: "远程 {{remote}} 已存在",
+  gateRemotePullMismatch:
+    "pull 使用当前分支上游 {{upstream}} 的远程，与所选远程 {{remote}} 不一致",
   gateInvalidRemoteBranch: "远程分支名不合法：{{branch}}（应形如 origin/<branch>）",
   gateRemoteDirtyPull: "工作区不干净；pull --ff-only 前请先提交或 stash",
   gateRemoteBranchMissing: "分支 {{branch}} 不存在",
@@ -397,6 +404,11 @@ const errors = {
   gateSummaryFetch: "将 fetch 远程更新",
   gateSummaryPull: "将 pull --ff-only（{{upstream}}）",
   gateSummaryPush: "将 push 当前分支（{{upstream}}）",
+  gateSummaryFetchRemote: "将 fetch 远程 {{remote}} 的更新",
+  gateSummaryRemoteAdd: "将新增远程 {{remote}}（fetch：{{fetch}}；push：{{push}}）",
+  gateSummaryRemoteRemove: "将删除远程 {{remote}} 及其远程跟踪引用",
+  gateSummaryRemoteRename: "将把远程 {{remote}} 重命名为 {{new_name}}（相关跟踪引用同步改名）",
+  gateSummaryRemoteSetUrl: "将更新远程 {{remote}} 的地址（fetch：{{fetch}}；push：{{push}}）",
   gateSummaryFetchPrune: "将 fetch 远程更新，并清理远端已删除分支的本地远程跟踪引用",
   gateSummaryCheckoutRemote:
     "将把远程分支 {{branch}} 检出为本地分支 {{local}} 并跟踪它；有改动的文件会保留在工作区",
@@ -471,6 +483,13 @@ const errors = {
     "已把远程分支 {{branch}} 检出为本地分支 {{local}}（跟踪 {{branch}}），图谱已刷新",
   outcomePushUpstreamSet: "已推送 {{branch}}，并建立上游 {{upstream}}",
   outcomeTagPushed: "已推送标签 {{tag}} 到远程 {{remote}}",
+  outcomeRemoteAdded: "已新增远程 {{remote}}，图谱已刷新",
+  outcomeRemoteRemoved: "已删除远程 {{remote}}，图谱已刷新",
+  outcomeRemoteRenamed: "已将远程 {{remote}} 重命名为 {{new_name}}，图谱已刷新",
+  outcomeRemoteUrlUpdated: "已更新远程 {{remote}} 的地址",
+  outcomeRemoteManagePartial:
+    "远程配置只完成了一部分：fetch / push URL 可能不一致；请检查远程配置后重试",
+  outcomeRemoteManageRejected: "远程配置修改被 Git 拒绝；请检查诊断信息后重试",
   outcomeCheckoutRemoteRejected:
     "检出远程分支被 Git 拒绝（本地分支可能已创建但未切换），未执行 stash / reset / clean；请根据诊断信息处理",
   outcomeTagPushRejected:

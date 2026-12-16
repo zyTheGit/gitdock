@@ -260,6 +260,39 @@ pub(crate) fn success_message(
                 args_map(&[("tag", tag), ("remote", &remote)]),
             )
         }
+        WriteKind::AddRemote => {
+            let remote = request.remote.as_deref().unwrap_or_default();
+            (
+                format!("已新增远程 {remote}，图谱已刷新"),
+                "errors.outcomeRemoteAdded",
+                args_map(&[("remote", remote)]),
+            )
+        }
+        WriteKind::RemoveRemote => {
+            let remote = request.remote.as_deref().unwrap_or_default();
+            (
+                format!("已删除远程 {remote}，图谱已刷新"),
+                "errors.outcomeRemoteRemoved",
+                args_map(&[("remote", remote)]),
+            )
+        }
+        WriteKind::RenameRemote => {
+            let remote = request.remote.as_deref().unwrap_or_default();
+            let new_name = request.new_name.as_deref().unwrap_or_default();
+            (
+                format!("已将远程 {remote} 重命名为 {new_name}，图谱已刷新"),
+                "errors.outcomeRemoteRenamed",
+                args_map(&[("remote", remote), ("new_name", new_name)]),
+            )
+        }
+        WriteKind::SetRemoteUrl => {
+            let remote = request.remote.as_deref().unwrap_or_default();
+            (
+                format!("已更新远程 {remote} 的地址"),
+                "errors.outcomeRemoteUrlUpdated",
+                args_map(&[("remote", remote)]),
+            )
+        }
         WriteKind::Pull => {
             let mode = request.pull_mode.unwrap_or(PullMode::FfOnly);
             (

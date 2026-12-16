@@ -1,8 +1,11 @@
-//! 远程操作（ADR 0010、ADR 0022、ADR 0028）：fetch / pull / push、远程删除与同步增强。
+//! 远程操作（ADR 0010、ADR 0022、ADR 0028、ADR 0041）：fetch / pull / push、
+//! 远程删除、同步增强与远程配置管理。
 //!
-//! 不提供 force push、多 remote 管理或凭据输入；凭据完全交给系统凭据管理器与
-//! SSH agent。远程选择统一走 [`select_remote`]：显式 `remote` → `origin` →
-//! 唯一配置的 remote → 其余情况由 Gate 拒绝并列出可选项。
+//! 不提供 force push 或凭据输入；凭据完全交给系统凭据管理器与 SSH agent。
+//! 同步操作的远程选择统一走 [`select_remote`]：显式 `remote` → `origin` →
+//! 唯一配置的 remote → 其余情况由 Gate 拒绝并列出可选项；前端在配置了多个
+//! remote 时要求用户显式选择（ADR-0041）。远程配置的新增/重命名/改 URL/删除
+//! 见 [`manage`]，名称与 URL 一律经 Gate 校验后以参数数组执行。
 
 use git_core::PullMode;
 
@@ -10,20 +13,33 @@ pub(crate) mod failure;
 
 pub(crate) mod gate;
 
+pub(crate) mod manage;
+
+pub(crate) mod manage_gate;
+
 #[cfg(test)]
 mod tests;
 
-/// `git fetch`：跟随当前分支上游 remote，无上游时使用 Git 默认 remote。
-pub(crate) fn fetch_args() -> Vec<String> {
-    vec!["fetch".to_owned()]
+/// `git fetch [<remote>]`：显式 remote 直接跟随它，否则跟随当前分支上游 / Git 默认。
+pub(crate) fn fetch_args(remote: Option<&str>) -> Vec<String> {
+    let mut args = vec!["fetch".to_owned()];
+    if let Some(remote) = remote {
+        args.push(remote.to_owned());
+    }
+    args
 }
 
-/// `git fetch --prune`：fetch 并清理远端已删除分支的本地远程跟踪引用（ADR-0028）。
-pub(crate) fn fetch_prune_args() -> Vec<String> {
-    vec!["fetch".to_owned(), "--prune".to_owned()]
+/// `git fetch [--prune] [<remote>]`：清理远端已删除分支的本地远程跟踪引用（ADR-0028）。
+pub(crate) fn fetch_prune_args(remote: Option<&str>) -> Vec<String> {
+    let mut args = vec!["fetch".to_owned(), "--prune".to_owned()];
+    if let Some(remote) = remote {
+        args.push(remote.to_owned());
+    }
+    args
 }
 
 /// pull 按模式构造：首版默认只快进，merge/rebase 作为显式选择。
+/// pull 始终使用当前分支上游；显式 remote 仅由 Gate 校验与上游一致（ADR-0041）。
 pub(crate) fn pull_args(mode: PullMode) -> Vec<String> {
     match mode {
         PullMode::FfOnly => vec!["pull".to_owned(), "--ff-only".to_owned()],
@@ -36,9 +52,14 @@ pub(crate) fn pull_args(mode: PullMode) -> Vec<String> {
     }
 }
 
-/// `git push`：使用当前分支上游；不推 tags、不 `--all`、不 `--force`。
-pub(crate) fn push_args() -> Vec<String> {
-    vec!["push".to_owned()]
+/// `git push [<remote>]`：显式 remote 直接推送，否则使用当前分支上游；
+/// 不推 tags、不 `--all`、不 `--force`。
+pub(crate) fn push_args(remote: Option<&str>) -> Vec<String> {
+    let mut args = vec!["push".to_owned()];
+    if let Some(remote) = remote {
+        args.push(remote.to_owned());
+    }
+    args
 }
 
 /// 删除远程分支（ADR 0022）：显式 `<branch>` 由调用方保证非选项注入形态。
