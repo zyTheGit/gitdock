@@ -31,6 +31,7 @@ const repository = {
   branchMenuRename: "重命名",
   branchMenuDelete: "删除分支",
   branchMenuDeleteRemote: "删除本地和远程分支",
+  branchMenuForcePush: "安全强推（force-with-lease）…",
   branchMenuCheckoutRemote: "检出为本地分支…",
   syncAhead: "领先上游 {{n}} 个提交",
   syncAheadWithUpstream: "领先 {{upstream}} {{n}} 个提交",
@@ -86,6 +87,19 @@ const repository = {
   pushRemoteLabel: "推送远程",
   pushRemotePlaceholder: "选择远程…",
   pushRemoteResolved: "推送远程：{{remote}}",
+  forcePushTitle: "安全强推（force-with-lease）",
+  forcePushTarget: "{{remote}}/{{branch}}",
+  forcePushHint:
+    "将执行 git push --force-with-lease=refs/heads/{{branch}}:<期望 OID> {{remote}} refs/heads/{{branch}}；仅当远端仍指向本地已知的 {{oid}} 时才会覆盖远端，否则 Git 拒绝且不改动远端。",
+  forcePushHintPick:
+    "请选择强推远程；确认后将携带本地远程跟踪引用作为显式 lease 执行安全强推。",
+  forcePushWarning:
+    "强推会改写远端分支历史；如他人在本地 fetch 之后推送了新提交，lease 校验会拒绝本次强推，远端保持不变。",
+  forcePushNoRemote: "仓库没有可用的远程跟踪引用；请先配置远程并 Fetch 后再安全强推。",
+  forcePushPickRemote: "请选择强推远程。",
+  forcePushNoTracking: "本地没有 {{remote}}/{{branch}} 的远程跟踪引用；请先 Fetch 再安全强推。",
+  forcePushConfirm: "安全强推",
+  forcePushBusy: "强推中…",
   deleteRef: "删除",
   refDeleting: "删除中…",
   createTag: "新建标签",

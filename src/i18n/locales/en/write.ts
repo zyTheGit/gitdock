@@ -39,6 +39,7 @@ const write = {
   labelPushSetUpstream: "Set upstream and push",
   labelFetchPrune: "Fetch & prune",
   labelPushTag: "Push tag",
+  labelPushForceWithLease: "Safe force push (force-with-lease)",
   labelMerge: "Merge into current",
   labelRebase: "Rebase onto this branch",
   labelReset: "Reset current branch",

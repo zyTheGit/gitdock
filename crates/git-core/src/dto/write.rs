@@ -54,6 +54,11 @@ pub enum WriteKind {
     FetchPrune,
     /// 推送本地标签到远程：`git push <remote> refs/tags/<tag>`（ADR-0028）。
     PushTag,
+    /// 以显式 lease 安全强推：`git push --force-with-lease=<ref>:<expected_oid> <remote> <branch>`。
+    ///
+    /// 只接受带期望 OID 的形态，绝不生成裸 `--force` / 裸 `--force-with-lease` / `+refspec`；
+    /// 期望 OID 必须等于本地远程跟踪引用当前指向的提交（ADR-0043）。
+    PushForceWithLease,
     /// 把当前分支重置到 `oid`（`git reset --soft|--mixed|--hard`，模式由 `reset_mode` 给出，ADR-0029）。
     Reset,
     /// `git checkout --ours -- <path>`：用一侧内容覆盖冲突文件的工作区版本，不暂存（ADR-0033）。
@@ -158,6 +163,10 @@ pub struct WriteRequest {
     /// 旧请求体里没有该字段，反序列化为 None 不影响其它 kind。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reset_mode: Option<ResetMode>,
+    /// `push_force_with_lease` 的期望远端 OID（必须等于本地远程跟踪引用当前值），
+    /// 其他操作忽略；缺失时 Gate 拒绝，绝不退化成盲推（ADR-0043）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_oid: Option<Oid>,
 }
 
 /// 单条本地 stash：index 0 为最新；selector 形如 `stash@{0}`。

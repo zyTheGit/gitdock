@@ -29,7 +29,7 @@
 
 - `WriteRequest` 新增可选 `remote` 字段（`skip_serializing_if`），只有 `push_set_upstream` / `push_tag` 使用。
 - 执行仍走 `validate_write` / `execute_write` 泛化通道，不新增 Tauri command。
-- 不提供 force / force-with-lease 推送；不记录、不询问任何凭据（沿用系统凭据管理器与 SSH agent，见 ADR-0010）。
+- 不提供裸 force 推送；显式 lease 安全强推由 ADR-0043 增补（仍不记录、不询问任何凭据，沿用系统凭据管理器与 SSH agent，见 ADR-0010）。
 
 ### 3. remote 选择策略（Gate 与执行一致）
 

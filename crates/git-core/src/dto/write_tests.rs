@@ -32,6 +32,7 @@ fn write_request_round_trips_interruption_and_mainline() {
         hunk_index: None,
         remote: None,
         reset_mode: None,
+        expected_oid: None,
     };
     let json = serde_json::to_string(&request).expect("序列化");
     assert!(json.contains(r#""interruption":"revert""#), "{json}");
@@ -60,6 +61,7 @@ fn write_request_round_trips_interruption_and_mainline() {
         hunk_index: None,
         remote: None,
         reset_mode: None,
+        expected_oid: None,
     };
     let json = serde_json::to_string(&minimal).expect("序列化");
     assert!(!json.contains("interruption"), "{json}");
@@ -130,6 +132,7 @@ fn hunk_request_round_trips_path_and_index() {
             hunk_index: Some(0),
             remote: None,
             reset_mode: None,
+            expected_oid: None,
         };
         let json = serde_json::to_string(&request).expect("序列化");
         assert!(json.contains(&format!(r#""kind":"{text}""#)), "{json}");
@@ -161,6 +164,31 @@ fn remote_sync_kinds_round_trip_remote_field() {
     assert!(request.remote.is_none());
     let json = serde_json::to_string(&request).expect("序列化");
     assert!(!json.contains("remote"), "{json}");
+}
+
+#[test]
+fn force_with_lease_request_round_trips_expected_oid() {
+    // 安全强推（ADR-0043）：expected_oid 是显式契约字段，缺省时不序列化。
+    let oid = "0123456789abcdef0123456789abcdef01234567";
+    let payload = format!(
+        r#"{{"kind":"push_force_with_lease","branch":"main","remote":"origin","expected_oid":"{oid}"}}"#
+    );
+    let request: WriteRequest = serde_json::from_str(&payload).expect("安全强推请求应可反序列化");
+    assert_eq!(request.kind, WriteKind::PushForceWithLease);
+    assert_eq!(request.expected_oid.as_ref().map(Oid::as_str), Some(oid));
+    let json = serde_json::to_string(&request).expect("序列化");
+    assert!(json.contains(r#""kind":"push_force_with_lease""#), "{json}");
+    assert!(
+        json.contains(&format!(r#""expected_oid":"{oid}""#)),
+        "{json}"
+    );
+
+    // 旧前端不传 expected_oid 时按 None 处理，且不进入序列化输出。
+    let legacy = r#"{"kind":"push_force_with_lease"}"#;
+    let request: WriteRequest = serde_json::from_str(legacy).expect("旧请求应可反序列化");
+    assert!(request.expected_oid.is_none());
+    let json = serde_json::to_string(&request).expect("序列化");
+    assert!(!json.contains("expected_oid"), "{json}");
 }
 
 #[test]

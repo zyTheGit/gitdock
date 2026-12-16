@@ -31,6 +31,7 @@ const repository = {
   branchMenuRename: "Rename",
   branchMenuDelete: "Delete branch",
   branchMenuDeleteRemote: "Delete local & remote branch",
+  branchMenuForcePush: "Safe force push (force-with-lease)…",
   branchMenuCheckoutRemote: "Check out as local branch…",
   syncAhead: "{{n}} commits ahead of upstream",
   syncAheadWithUpstream: "{{n}} commits ahead of {{upstream}}",
@@ -91,6 +92,19 @@ const repository = {
   pushRemoteLabel: "Push remote",
   pushRemotePlaceholder: "Choose a remote…",
   pushRemoteResolved: "Push remote: {{remote}}",
+  forcePushTitle: "Safe force push (force-with-lease)",
+  forcePushTarget: "{{remote}}/{{branch}}",
+  forcePushHint:
+    "Runs git push --force-with-lease=refs/heads/{{branch}}:<expected OID> {{remote}} refs/heads/{{branch}}; the remote is overwritten only if it still points to the locally known {{oid}}, otherwise Git rejects it without changing the remote.",
+  forcePushHintPick:
+    "Choose the force-push remote; confirming runs a safe force push with the local remote-tracking ref as the explicit lease.",
+  forcePushWarning:
+    "Force pushing rewrites remote branch history; if somebody pushed new commits after your last fetch, the lease check rejects the push and leaves the remote unchanged.",
+  forcePushNoRemote: "No usable remote-tracking refs are available; configure a remote and fetch before force pushing.",
+  forcePushPickRemote: "Choose the force-push remote.",
+  forcePushNoTracking: "There is no local tracking ref for {{remote}}/{{branch}}; fetch first, then force push safely.",
+  forcePushConfirm: "Force push (with lease)",
+  forcePushBusy: "Force pushing…",
   deleteRef: "Delete",
   refDeleting: "Deleting…",
   createTag: "New tag",

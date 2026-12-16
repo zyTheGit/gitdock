@@ -3,6 +3,7 @@ import { CheckoutRemoteBranchDialog } from "../features/repository/CheckoutRemot
 import { CreateBranchDialog, type CreateBranchStart } from "../features/repository/CreateBranchDialog";
 import { CreateTagDialog } from "../features/repository/CreateTagDialog";
 import { DeleteRefDialog, type DeleteKind } from "../features/repository/DeleteRefDialog";
+import { ForcePushDialog } from "../features/repository/ForcePushDialog";
 import { PushTagDialog } from "../features/repository/PushTagDialog";
 import { RenameBranchDialog } from "../features/repository/RenameBranchDialog";
 import { remoteNamesFromRefs } from "../features/repository/remotes";
@@ -34,6 +35,7 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [checkoutRemote, setCheckoutRemote] = useState<string | null>(null);
   const [pushTag, setPushTag] = useState<string | null>(null);
+  const [forcePushBranch, setForcePushBranch] = useState<RefDto | null>(null);
 
   const repoPath = repo?.path ?? null;
   useEffect(() => {
@@ -45,6 +47,7 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     setDeleteTarget(null);
     setCheckoutRemote(null);
     setPushTag(null);
+    setForcePushBranch(null);
   }, [repoPath]);
 
   const available = Boolean(repo) && !writeDisabled;
@@ -56,6 +59,29 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     [repo?.refs],
   );
   const remoteNames = useMemo(() => remoteNamesFromRefs(repo?.refs ?? []), [repo?.refs]);
+  // 安全强推的期望值来源：本地远程跟踪引用（ADR-0043）。
+  const forceTrackingOids = useMemo(() => {
+    const map: Record<string, string> = {};
+    const branch = forcePushBranch?.short_name;
+    if (!branch) {
+      return map;
+    }
+    const suffix = `/${branch}`;
+    for (const ref of repo?.refs ?? []) {
+      if (ref.kind !== "remote_branch" || !ref.short_name.endsWith(suffix)) {
+        continue;
+      }
+      const remote = ref.short_name.slice(0, -suffix.length);
+      if (remote) {
+        map[remote] = ref.target_oid;
+      }
+    }
+    return map;
+  }, [forcePushBranch, repo?.refs]);
+  const forcePushUpstream = forcePushBranch?.upstream;
+  const forcePushInitialRemote = forcePushUpstream?.includes("/")
+    ? forcePushUpstream.slice(0, forcePushUpstream.indexOf("/"))
+    : null;
 
   const openCreateBranch = useCallback(
     (commit?: CommitSummaryDto) => {
@@ -158,6 +184,15 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     [available],
   );
 
+  const openForcePush = useCallback(
+    (branch: RefDto) => {
+      if (available) {
+        setForcePushBranch(branch);
+      }
+    },
+    [available],
+  );
+
   const dialogs = (
     <>
       {repo && createBranchOpen && (
@@ -208,6 +243,16 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
           onMutated={onMutated}
         />
       )}
+      {repo && forcePushBranch !== null && (
+        <ForcePushDialog
+          branch={forcePushBranch.short_name}
+          remotes={remoteNames}
+          initialRemote={forcePushInitialRemote}
+          trackingOids={forceTrackingOids}
+          onCancel={() => setForcePushBranch(null)}
+          onMutated={onMutated}
+        />
+      )}
     </>
   );
 
@@ -231,6 +276,7 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
       onDeleteTagRemote: openDeleteTagRemote,
       onCheckoutRemote: (branch: RefDto) => openCheckoutRemote(branch.short_name),
       onPushTag: (tag: RefDto) => openPushTag(tag.short_name),
+      onForcePush: openForcePush,
     },
     dialogs,
   };

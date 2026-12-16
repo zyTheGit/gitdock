@@ -32,6 +32,8 @@ export interface BranchMenuActions {
   onRenameBranch: (shortName: string) => void;
   onDeleteBranch: (shortName: string) => void;
   onDeleteBranchRemote: (name: string) => void;
+  /** 当前分支的安全强推（ADR-0043；仅当前本地分支可用）。 */
+  onForcePush: (branch: RefDto) => void;
   onMergeBranch: (shortName: string) => void;
   onRebaseBranch: (shortName: string) => void;
   /** 远程分支菜单「检出为本地分支…」（ADR-0028）。 */
@@ -82,6 +84,15 @@ export function branchMenuItems(branch: RefDto, actions: BranchMenuActions): Men
       disabled: actions.writeDisabled || branch.is_head,
       onSelect: () => actions.onRebaseBranch(branch.short_name),
     },
+    ...(branch.is_head
+      ? [
+          {
+            label: i18next.t("repository.branchMenuForcePush"),
+            disabled: actions.writeDisabled,
+            onSelect: () => actions.onForcePush(branch),
+          },
+        ]
+      : []),
     {
       label: i18next.t("repository.branchMenuRename"),
       disabled: actions.writeDisabled,

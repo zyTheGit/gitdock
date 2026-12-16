@@ -295,6 +295,10 @@ const errors = {
   gatePushUpstreamExists: "分支 {{branch}} 已有上游 {{upstream}}，请直接使用 Push",
   gateRemoteAmbiguous: "仓库配置了多个远程且没有 origin，请显式指定其中一个：{{options}}",
   gateRemoteUnknown: "远程 {{remote}} 未配置；已配置的远程：{{options}}",
+  gateForceExpectedRequired: "安全强推必须携带期望 OID；请刷新仓库状态后重试",
+  gateForceTrackingMissing: "本地没有 {{remote}}/{{branch}} 的远程跟踪引用；请先 fetch 再安全强推",
+  gateForceExpectedMismatch:
+    "期望提交与本地远程跟踪引用不一致（期望 {{expected}}，当前 {{actual}}）；请刷新后重试",
   gateInvalidRemoteBranch: "远程分支名不合法：{{branch}}（应形如 origin/<branch>）",
   gateRemoteDirtyPull: "工作区不干净；pull --ff-only 前请先提交或 stash",
   gateRemoteBranchMissing: "分支 {{branch}} 不存在",
@@ -397,6 +401,8 @@ const errors = {
   gateSummaryFetch: "将 fetch 远程更新",
   gateSummaryPull: "将 pull --ff-only（{{upstream}}）",
   gateSummaryPush: "将 push 当前分支（{{upstream}}）",
+  gateSummaryPushForceWithLease:
+    "将安全强推（force-with-lease）{{branch}} 到 {{remote}}/{{branch}}；仅当远端仍指向 {{short_oid}} 时才会成功",
   gateSummaryFetchPrune: "将 fetch 远程更新，并清理远端已删除分支的本地远程跟踪引用",
   gateSummaryCheckoutRemote:
     "将把远程分支 {{branch}} 检出为本地分支 {{local}} 并跟踪它；有改动的文件会保留在工作区",
@@ -466,6 +472,10 @@ const errors = {
   outcomeFetchSucceeded: "已 fetch 远程更新，图谱已刷新",
   outcomePullSucceeded: "已拉取并快进当前分支，工作区已刷新",
   outcomePushSucceeded: "已推送当前分支",
+  outcomePushForceWithLeaseSucceeded:
+    "已安全强推（force-with-lease）{{branch}} 到 {{upstream}}，远端历史已改写",
+  outcomePushForceWithLeaseRejected:
+    "远端在本地 fetch 之后已有新提交，lease 校验拒绝了本次强推，远端未被覆盖；请先 fetch 查看差异后再决定",
   outcomeFetchPruned: "已 fetch 远程更新，并清理远端已删除分支的本地远程跟踪引用，图谱已刷新",
   outcomeCheckedOutRemoteBranch:
     "已把远程分支 {{branch}} 检出为本地分支 {{local}}（跟踪 {{branch}}），图谱已刷新",
@@ -486,7 +496,7 @@ const errors = {
   outcomePullNotFastForward:
     "远端有本地没有的提交，pull --ff-only 无法快进；请先 fetch，再用 Merge / Rebase 操作同步，或到终端处理",
   outcomePushRejected:
-    "远端拒绝了推送（可能非快进或 hook 拒绝）；本应用不提供 force push，请在终端处理",
+    "远端拒绝了推送（可能非快进或 hook 拒绝）；可在当前分支右键菜单使用「安全强推（force-with-lease）」，或先 fetch 查看差异",
   outcomeRemoteFailed: "远程操作失败，请检查网络与远端配置",
   outcomeBranchDeleteRejected:
     "删除分支被 Git 拒绝（未完全合并的分支不会被删除）；如需强制删除，请在终端执行 git branch -D",

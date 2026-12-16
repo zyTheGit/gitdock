@@ -261,6 +261,37 @@ impl GitWriteModule {
                 let remote = require_remote(self, request.remote.as_deref())?;
                 remote::push_tag_args(&remote, tag)
             }
+            WriteKind::PushForceWithLease => {
+                // 安全强推（ADR-0043）：期望 OID 必填且必须等于本地远程跟踪引用当前值；
+                // 不拼接任何裸 `--force` / `+refspec`。
+                let branch = require_branch_name(request)?;
+                if !remote::is_safe_name(branch) {
+                    return Err(
+                        UserVisibleError::new(ErrorCode::InvalidArgument, "分支名不合法")
+                            .with_key("errors.gateInvalidBranchName"),
+                    );
+                }
+                let remote = require_remote(self, request.remote.as_deref())?;
+                let expected = request.expected_oid.as_ref().ok_or_else(|| {
+                    UserVisibleError::new(ErrorCode::InvalidArgument, "缺少期望 OID")
+                        .with_key("errors.gateForceExpectedRequired")
+                })?;
+                let live = self.remote_tracking_oid(&remote, branch)?.ok_or_else(|| {
+                    UserVisibleError::new(
+                        ErrorCode::GitCommandFailed,
+                        format!("本地没有 {remote}/{branch} 的远程跟踪引用"),
+                    )
+                    .with_key("errors.gateForceTrackingMissing")
+                })?;
+                if live != expected.as_str() {
+                    return Err(UserVisibleError::new(
+                        ErrorCode::GitCommandFailed,
+                        "期望提交与本地远程跟踪引用不一致",
+                    )
+                    .with_key("errors.gateForceExpectedMismatch"));
+                }
+                remote::push_force_with_lease_args(&remote, branch, expected.as_str())
+            }
             WriteKind::Merge => history::merge_args(require_branch_name(request)?),
             WriteKind::Rebase => history::rebase_args(require_branch_name(request)?),
             WriteKind::Reset => {

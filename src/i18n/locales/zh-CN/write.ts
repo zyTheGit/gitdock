@@ -39,6 +39,7 @@ const write = {
   labelPushSetUpstream: "设置上游并推送",
   labelFetchPrune: "Fetch 并清理",
   labelPushTag: "推送标签",
+  labelPushForceWithLease: "安全强推（force-with-lease）",
   labelMerge: "合并到此分支",
   labelRebase: "Rebase 到此分支",
   labelReset: "重置当前分支",

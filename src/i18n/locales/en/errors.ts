@@ -277,6 +277,11 @@ const errors = {
   gateRemoteAmbiguous:
     "Multiple remotes are configured and none is named origin; specify one explicitly: {{options}}",
   gateRemoteUnknown: "Remote {{remote}} is not configured; configured remotes: {{options}}",
+  gateForceExpectedRequired: "Safe force push requires the expected OID; refresh the repository state and retry",
+  gateForceTrackingMissing:
+    "There is no local tracking ref for {{remote}}/{{branch}}; fetch before force pushing safely",
+  gateForceExpectedMismatch:
+    "The expected commit does not match the local tracking ref (expected {{expected}}, current {{actual}}); refresh and retry",
   gateInvalidRemoteBranch:
     "Invalid remote branch name: {{branch}} (expected form origin/<branch>)",
   gateRemoteDirtyPull: "The working tree is dirty; commit or stash before pull --ff-only",
@@ -382,6 +387,8 @@ const errors = {
   gateSummaryFetch: "Will fetch remote updates",
   gateSummaryPull: "Will pull --ff-only ({{upstream}})",
   gateSummaryPush: "Will push the current branch ({{upstream}})",
+  gateSummaryPushForceWithLease:
+    "Will safely force-push (force-with-lease) {{branch}} to {{remote}}/{{branch}}; it only succeeds if the remote still points to {{short_oid}}",
   gateSummaryFetchPrune:
     "Will fetch remote updates and prune local remote-tracking refs of branches deleted remotely",
   gateSummaryCheckoutRemote:
@@ -452,6 +459,10 @@ const errors = {
   outcomeFetchSucceeded: "Fetched remote updates; graph refreshed",
   outcomePullSucceeded: "Pulled and fast-forwarded the current branch; worktree refreshed",
   outcomePushSucceeded: "Pushed the current branch",
+  outcomePushForceWithLeaseSucceeded:
+    "Safely force-pushed (force-with-lease) {{branch}} to {{upstream}}; remote history has been rewritten",
+  outcomePushForceWithLeaseRejected:
+    "The remote has new commits since your last fetch, so the lease check rejected this force push and left the remote unchanged. Fetch and review the differences first",
   outcomeFetchPruned:
     "Fetched remote updates and pruned local remote-tracking refs of branches deleted remotely; graph refreshed",
   outcomeCheckedOutRemoteBranch:
@@ -476,7 +487,7 @@ const errors = {
   outcomePullNotFastForward:
     "The remote has commits not present locally; pull --ff-only cannot fast-forward. Fetch first, then use Merge / Rebase or handle it in the terminal",
   outcomePushRejected:
-    "The remote rejected the push (non-fast-forward or hook). This app does not provide force push; handle it in the terminal",
+    "The remote rejected the push (non-fast-forward or hook). Use \"Safe force push (force-with-lease)\" from the current branch context menu, or fetch and review the differences first",
   outcomeRemoteFailed: "Remote operation failed; check the network and remote configuration",
   outcomeBranchDeleteRejected:
     "The branch deletion was rejected by Git (branches that are not fully merged are kept). To force deletion, run git branch -D in the terminal",

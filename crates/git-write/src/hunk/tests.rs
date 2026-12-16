@@ -26,6 +26,7 @@ fn request(kind: WriteKind, path: Option<&str>, hunk_index: Option<u32>) -> Writ
         hunk_index,
         remote: None,
         reset_mode: None,
+        expected_oid: None,
     }
 }
 
