@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use std::process::Output;
 
 use git_core::{
-    detect_kinds, interruption_dto, lossy_text as text, run_git_output, ErrorCode, InterruptionDto,
-    ParentOptionDto, Result, UserVisibleError,
+    detect_kinds, interruption_dto, lossy_text as text, run_git_output, run_git_output_quiet,
+    ErrorCode, InterruptionDto, ParentOptionDto, Result, UserVisibleError,
 };
 
 use crate::command::HeadInfo;
@@ -345,6 +345,21 @@ impl GitWriteModule {
     /// 关掉可选锁后 status 不再写锁文件，工作区状态结果不变。
     pub(crate) fn run_readonly(&self, args: &[&str]) -> Result<Output> {
         run_git_output(
+            Some(self.root.as_path()),
+            args,
+            &[("GIT_OPTIONAL_LOCKS", "0"), ("GIT_TERMINAL_PROMPT", "0")],
+        )
+        .map_err(|e| {
+            UserVisibleError::new(ErrorCode::GitMissing, "无法启动 git 命令")
+                .with_key("errors.commandSpawnFailed")
+                .with_detail(e.to_string())
+        })
+    }
+
+    /// 每秒级监听轮询专用的只读入口：同样禁用可选锁，但不进入命令日志，
+    /// 避免后台 `git status` 淹没用户命令并刷屏应用日志与调试终端。
+    pub(crate) fn run_readonly_quiet(&self, args: &[&str]) -> Result<Output> {
+        run_git_output_quiet(
             Some(self.root.as_path()),
             args,
             &[("GIT_OPTIONAL_LOCKS", "0"), ("GIT_TERMINAL_PROMPT", "0")],

@@ -28,6 +28,7 @@ pub use interruption::{
 pub use language::language_for;
 pub use oid::{ObjectFormat, Oid, OidError};
 pub use process::recorder::{
-    run_git_output, run_git_with_stdin, set_recorder, CommandLogEntry, CommandRecorder,
+    run_git_output, run_git_output_quiet, run_git_with_stdin, set_recorder, CommandLogEntry,
+    CommandRecorder,
 };
 pub use process::{git_command, hide_console, lossy_text};

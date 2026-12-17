@@ -67,6 +67,26 @@ pub fn run_git_output(
     args: &[&str],
     envs: &[(&str, &str)],
 ) -> std::io::Result<Output> {
+    run_git_output_inner(cwd, args, envs, true)
+}
+
+/// 高频内部轮询专用的静默执行入口：与 `run_git_output` 行为一致，但不写入
+/// 命令日志。用途仅限每秒级后台探测（如工作区指纹），避免轮询记录淹没用户
+/// 真实操作、冲掉环形缓冲并刷屏应用日志与调试终端。
+pub fn run_git_output_quiet(
+    cwd: Option<&Path>,
+    args: &[&str],
+    envs: &[(&str, &str)],
+) -> std::io::Result<Output> {
+    run_git_output_inner(cwd, args, envs, false)
+}
+
+fn run_git_output_inner(
+    cwd: Option<&Path>,
+    args: &[&str],
+    envs: &[(&str, &str)],
+    tracked: bool,
+) -> std::io::Result<Output> {
     let started_at = SystemTime::now();
     let timer = Instant::now();
     let mut command = git_command();
@@ -78,7 +98,9 @@ pub fn run_git_output(
         command.env(key, value);
     }
     let result = command.output();
-    record(cwd, args, started_at, timer, result.as_ref().ok());
+    if tracked {
+        record(cwd, args, started_at, timer, result.as_ref().ok());
+    }
     result
 }
 
@@ -223,8 +245,12 @@ mod tests {
         assert!(hashed.status.success());
         assert!(!hashed.stdout.is_empty());
 
+        // 4. 静默入口：能正常执行，但不产生命令日志记录。
+        let quiet = run_git_output_quiet(None, &["--version"], &[]).expect("静默执行应可运行");
+        assert!(quiet.status.success());
+
         let entries = collector.entries.lock().expect("收集器锁").clone();
-        assert_eq!(entries.len(), 3, "三次执行都应记录");
+        assert_eq!(entries.len(), 3, "三次执行都应记录，静默入口不记录");
         assert!(
             entries.windows(2).all(|pair| pair[0].id < pair[1].id),
             "id 单调递增"

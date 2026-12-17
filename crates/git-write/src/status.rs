@@ -53,6 +53,25 @@ pub(crate) struct StatusDetail {
     pub(crate) entries: Vec<StatusEntry>,
 }
 
+/// 工作区状态查询参数：用户触发的刷新与后台指纹轮询共用同一份输出格式。
+const STATUS_ARGS: [&str; 5] = [
+    "status",
+    "--porcelain=v2",
+    "-z",
+    "--untracked-files=normal",
+    "--branch",
+];
+
+fn status_stdout(output: std::process::Output) -> Result<Vec<u8>> {
+    if !output.status.success() {
+        return Err(
+            UserVisibleError::new(ErrorCode::GitCommandFailed, "无法读取工作区状态")
+                .with_detail(text(&output.stderr)),
+        );
+    }
+    Ok(output.stdout)
+}
+
 impl GitWriteModule {
     pub fn workspace_status(&self) -> Result<WorkspaceStatusDto> {
         let head = self.head_kind()?;
@@ -83,25 +102,15 @@ impl GitWriteModule {
     }
 
     /// 工作区指纹：只读 porcelain v2 原始输出，供文件监听线程判断工作区是否变化。
+    /// 每秒级轮询走静默入口，不进入命令日志。
     pub fn workspace_fingerprint(&self) -> Result<Vec<u8>> {
-        self.status_output()
+        let output = self.run_readonly_quiet(&STATUS_ARGS)?;
+        status_stdout(output)
     }
 
     pub(crate) fn status_output(&self) -> Result<Vec<u8>> {
-        let output = self.run_readonly(&[
-            "status",
-            "--porcelain=v2",
-            "-z",
-            "--untracked-files=normal",
-            "--branch",
-        ])?;
-        if !output.status.success() {
-            return Err(
-                UserVisibleError::new(ErrorCode::GitCommandFailed, "无法读取工作区状态")
-                    .with_detail(text(&output.stderr)),
-            );
-        }
-        Ok(output.stdout)
+        let output = self.run_readonly(&STATUS_ARGS)?;
+        status_stdout(output)
     }
 
     pub(crate) fn status_detail(&self) -> Result<StatusDetail> {

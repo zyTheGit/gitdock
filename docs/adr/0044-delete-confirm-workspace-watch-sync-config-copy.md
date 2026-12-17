@@ -30,6 +30,7 @@
 
 - `GitWriteModule::workspace_fingerprint()` 返回只读 porcelain v2 输出（`GIT_OPTIONAL_LOCKS=0`）；`watch.rs` 每约 1s 轮询并与上次指纹比较，仅变化时发出 `repository-changed`，载荷新增 `workspace_only: true`；`.git` 元数据事件仍为 `false`。
 - 前端 `useRepositorySession` 收到 `workspace_only` 时只调用 `workspaceStatus()` 刷新脏计数并递增 `changeTick`，不重载图谱；忙态或写操作中跳过，交由写后刷新收尾。首次轮询仅建立基线不触发事件。
+- 每秒级指纹轮询经 `git_core::run_git_output_quiet` 执行，不进入命令日志、应用日志与调试终端输出，避免后台 `git status` 冲掉 500 条环形缓冲并刷屏 `tauri dev`；用户触发的 `workspaceStatus` 等仍走正常记录路径。
 
 ### 5. 暂存区清空自动关闭
 
