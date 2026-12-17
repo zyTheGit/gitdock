@@ -22,31 +22,24 @@ const SECTION_ID = "section:worktree";
 interface WorktreeToggleProps {
   collapsed: boolean;
   count: number;
-  compact?: boolean;
   onToggle: () => void;
 }
 
-function WorktreeToggle({ collapsed, count, compact = false, onToggle }: WorktreeToggleProps) {
+function WorktreeToggle({ collapsed, count, onToggle }: WorktreeToggleProps) {
   const { t } = useI18n();
   return (
     <button
       type="button"
-      className={compact ? "ref-toggle worktree-compact-toggle" : "ref-toggle ref-section-toggle"}
+      className="ref-toggle ref-section-toggle"
       aria-expanded={!collapsed}
-      aria-label={compact ? t("worktree.title") : undefined}
-      title={compact ? t("worktree.title") : undefined}
       onClick={onToggle}
     >
       <span className="ref-caret" aria-hidden="true">
         {collapsed ? "▶" : "▼"}
       </span>
-      {!compact && (
-        <>
-          <Icon name="treeView" className="ref-section-icon" />
-          <span className="ref-section-title">{t("worktree.title")}</span>
-          <span className="ref-count muted">{count}</span>
-        </>
-      )}
+      <Icon name="treeView" className="ref-section-icon" />
+      <span className="ref-section-title">{t("worktree.title")}</span>
+      <span className="ref-count muted">{count}</span>
     </button>
   );
 }
@@ -54,7 +47,6 @@ function WorktreeToggle({ collapsed, count, compact = false, onToggle }: Worktre
 interface WorktreeActionsProps {
   writeDisabled: boolean;
   loading: boolean;
-  compact?: boolean;
   onCreate: () => void;
   onReload: () => void;
 }
@@ -62,19 +54,18 @@ interface WorktreeActionsProps {
 function WorktreeActions({
   writeDisabled,
   loading,
-  compact = false,
   onCreate,
   onReload,
 }: WorktreeActionsProps) {
   const { t } = useI18n();
   return (
-    <div className={compact ? "worktree-compact-actions" : "ref-section-actions"}>
+    <div className="ref-section-actions">
       <button type="button" className="link" disabled={writeDisabled} onClick={onCreate}>
         {t("worktree.create")}
       </button>
       <button
         type="button"
-        className={compact ? "link worktree-refresh" : "link"}
+        className="link"
         disabled={loading}
         title={t("worktree.refreshTitle")}
         aria-label={t("worktree.refreshTitle")}
@@ -135,7 +126,6 @@ export function WorktreeSection({
     return null;
   }
 
-  const compact = !collapsed && !error && worktrees !== null && worktrees.length === 1;
   const toggle = singleWorktree
     ? () => setSingleExpanded((value) => !value)
     : () => onToggleCollapse(SECTION_ID);
@@ -145,78 +135,43 @@ export function WorktreeSection({
   };
 
   return (
-    <section
-      className={
-        compact
-          ? "ref-section worktree-section worktree-section-compact"
-          : "ref-section worktree-section"
-      }
-    >
-      {compact ? (
-        <>
-          <div className="worktree-compact-row">
-            <WorktreeToggle collapsed={false} count={1} compact onToggle={toggle} />
-            <ul className="worktree-list worktree-list-compact">
-              <WorktreeRow
-                entry={worktrees[0]}
-                compact
-                writeDisabled={writeDisabled}
-                onOpen={onOpen}
-                onRemove={setRemoving}
-              />
-            </ul>
-            <WorktreeActions
-              writeDisabled={writeDisabled}
-              loading={loading}
-              compact
-              onCreate={openCreate}
-              onReload={() => void reload()}
-            />
-          </div>
-          {visibleNotice && (
-            <p className="muted worktree-notice worktree-compact-notice">{visibleNotice}</p>
-          )}
-        </>
-      ) : (
-        <>
-          <div className="ref-section-head">
-            <WorktreeToggle
-              collapsed={collapsed}
-              count={worktrees?.length ?? 0}
-              onToggle={toggle}
-            />
-          </div>
-          <WorktreeActions
-            writeDisabled={writeDisabled}
-            loading={loading}
-            onCreate={openCreate}
-            onReload={() => void reload()}
-          />
+    <section className="ref-section worktree-section">
+      <div className="ref-section-head">
+        <WorktreeToggle
+          collapsed={collapsed}
+          count={worktrees?.length ?? 0}
+          onToggle={toggle}
+        />
+      </div>
+      <WorktreeActions
+        writeDisabled={writeDisabled}
+        loading={loading}
+        onCreate={openCreate}
+        onReload={() => void reload()}
+      />
 
-          {!collapsed && (
-            <>
-              {visibleNotice && <p className="muted worktree-notice">{visibleNotice}</p>}
-              {error && <p className="danger-text worktree-error">{error}</p>}
-              {!error && worktrees === null && loading && (
-                <p className="muted ref-empty">{t("worktree.loading")}</p>
-              )}
-              {!error && worktrees !== null && worktrees.length === 0 && (
-                <p className="muted ref-empty">{t("worktree.empty")}</p>
-              )}
-              {!error && worktrees !== null && worktrees.length > 1 && (
-                <ul className="worktree-list">
-                  {worktrees.map((entry) => (
-                    <WorktreeRow
-                      key={entry.path}
-                      entry={entry}
-                      writeDisabled={writeDisabled}
-                      onOpen={onOpen}
-                      onRemove={setRemoving}
-                    />
-                  ))}
-                </ul>
-              )}
-            </>
+      {!collapsed && (
+        <>
+          {visibleNotice && <p className="muted worktree-notice">{visibleNotice}</p>}
+          {error && <p className="danger-text worktree-error">{error}</p>}
+          {!error && worktrees === null && loading && (
+            <p className="muted ref-empty">{t("worktree.loading")}</p>
+          )}
+          {!error && worktrees !== null && worktrees.length === 0 && (
+            <p className="muted ref-empty">{t("worktree.empty")}</p>
+          )}
+          {!error && worktrees !== null && worktrees.length > 0 && (
+            <ul className="worktree-list">
+              {worktrees.map((entry) => (
+                <WorktreeRow
+                  key={entry.path}
+                  entry={entry}
+                  writeDisabled={writeDisabled}
+                  onOpen={onOpen}
+                  onRemove={setRemoving}
+                />
+              ))}
+            </ul>
           )}
         </>
       )}
