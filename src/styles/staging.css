@@ -48,12 +48,17 @@
 
 .staging-lists {
   flex: 0 0 380px;
-  min-width: 280px;
+  min-width: 220px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   overflow: auto;
   padding-right: 2px;
+}
+
+/* 左右拖拽分隔条：负外边距让 6px 把手落在父级 gap 内，不改变原有列间距。 */
+.staging-body > .pane-splitter {
+  margin-inline: -8px;
 }
 
 .staging-group {
@@ -126,6 +131,20 @@
 }
 
 .staging-row.active {
+  background: var(--accent-soft);
+}
+
+/* 跨列拖拽：源行半透明；目标分组高亮边框表示可落下（松手即暂存 / 取消暂存）。 */
+.staging-row.is-dragging {
+  opacity: 0.45;
+}
+
+.staging-group.is-drop-target {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-soft);
+}
+
+.staging-group.is-drop-target .staging-group-head {
   background: var(--accent-soft);
 }
 
@@ -227,6 +246,11 @@
   .staging-body {
     flex-direction: column;
     overflow: auto;
+  }
+
+  /* 窄窗改为上下堆叠，左右拖拽分隔条没有意义。 */
+  .staging-body > .pane-splitter {
+    display: none;
   }
 
   .staging-lists {

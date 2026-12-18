@@ -219,7 +219,6 @@ export function AppShell({
 
   const sidebarProps = {
     repo,
-    info,
     refs,
     writeDisabled: write.disabled,
     onSwitchBranch: (branch: RefDto) =>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>GitDock UI 重构定稿 · 三套界面方案 v1.3</title>
+<title>GitDock UI 重构定稿 · 三套界面方案 v1.6</title>
 <style>
 /* =====================================================================
    PAGE — 提案页面（与三个方向无关的中性编辑设计）
@@ -277,11 +277,6 @@ a{color:inherit;text-decoration:none;}
 .wt-body .wt-path{min-width:0;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:11px;line-height:1.3;color:var(--text-3);}
 .dir-c .wt-body .wt-name,.dir-c .wt-body .wt-path{font-family:var(--font-mono);font-size:11.5px;}
 .ref-tag{font-family:var(--font-mono);font-size:9px;padding:2px 5px;border-radius:4px;background:var(--accent);color:var(--accent-ink);margin-left:auto;font-weight:700;letter-spacing:.02em;line-height:1.2;}
-.side-foot{margin-top:auto;padding:10px 8px 2px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--text-2);flex:none;}
-.fact{display:flex;justify-content:space-between;gap:10px;min-width:0;}
-.fact span{color:var(--text-3);flex:none;}
-.fact b{font-weight:500;font-family:var(--font-mono);font-size:10.5px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
-
 /* graph toolbar */
 .gtool{height:var(--gtool-h,40px);flex:none;display:flex;align-items:center;gap:6px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--canvas);}
 .seg{display:inline-flex;align-items:center;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-md,6px);padding:2px;gap:2px;flex:none;}
@@ -368,6 +363,11 @@ a{color:inherit;text-decoration:none;}
 /* staging view */
 .v-staging{background:var(--canvas);}
 .stg-left{width:var(--stg-left-w,286px);flex:none;display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);min-height:0;}
+/* v1.6：暂存区左列与右侧 diff 之间可左右拖拽调宽（双击复位）。 */
+.stg-split{flex:none;width:6px;cursor:col-resize;touch-action:none;position:relative;outline:none;}
+.stg-split::after{content:"";position:absolute;inset:0 2px;border-radius:3px;background:transparent;transition:background 120ms ease;}
+.stg-split:hover::after,.stg-split.dragging::after{background:var(--accent-soft);}
+.stg-split:focus-visible::after{background:var(--accent);}
 .pane-h{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-bottom:1px solid var(--line);font-size:12.5px;flex:none;}
 .pane-h b{font-weight:650;}
 .stg-group{flex:none;}
@@ -377,6 +377,9 @@ a{color:inherit;text-decoration:none;}
 .frow.is-on{background:var(--accent-soft);}
 .frow.is-on .fname{color:var(--accent);font-weight:600;}
 .frow.is-on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent);}
+/* v1.5：暂存区支持跨列拖拽（未暂存 ↔ 已暂存），源行半透明、目标分组高亮。 */
+.frow.is-dragging{opacity:.45;}
+.stg-group.is-drop-target{box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft);}
 .fname{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;min-width:0;}
 .fstat-num{display:inline-flex;gap:6px;font-family:var(--font-mono);font-size:10.5px;flex:none;}
 .stg-hint{margin-top:auto;padding:9px 12px;border-top:1px solid var(--line);font-size:11px;color:var(--text-3);display:flex;align-items:center;gap:6px;flex:none;white-space:nowrap;}
@@ -749,7 +752,6 @@ a{color:inherit;text-decoration:none;}
 .dir-b .ref.is-on .ref-name{color:var(--text);}
 .dir-b .ref.is-on .ref-ico{color:var(--accent);}
 .dir-b .ref-tag{border-radius:6px;background:var(--accent-soft);color:var(--accent);}
-.dir-b .side-foot{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px 12px;margin-top:auto;}
 .dir-b .v-graph{background:transparent;padding-left:2px;}
 .dir-b .gtool{background:transparent;border-bottom:0;padding:0 12px 0 8px;}
 .dir-b .wt-row{margin:0 12px 8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(60,48,30,.05);padding:0 16px;min-height:54px;gap:12px;}
@@ -881,7 +883,6 @@ a{color:inherit;text-decoration:none;}
 .dir-c .sgroup-h{font-family:var(--font-mono);font-size:10.5px;}
 .dir-c .sgroup-h .tw{display:none;}
 /* v1.1：分区标题去掉 `-- ` 前缀，三套方案的侧栏分区标题保持一致。 */
-.dir-c .side-foot{border-top:1px dashed var(--line-strong);}
 .dir-c .gtool{background:var(--canvas);border-bottom:1px dashed var(--line-strong);}
 .dir-c .seg{background:transparent;border-radius:3px;padding:0;gap:0;border:1px solid var(--line-strong);}
 .dir-c .seg button{border-radius:0;height:22px;font-family:var(--font-mono);font-size:11px;border-right:1px solid var(--line);box-shadow:none;}
@@ -998,7 +999,7 @@ a{color:inherit;text-decoration:none;}
       <a href="#settings-design">设置页</a>
       <a href="#compare">横向对比</a>
     </div>
-    <span class="nav-ver">v1.3 · 三套定稿</span>
+    <span class="nav-ver">v1.6 · 三套定稿</span>
   </div>
 </nav>
 
@@ -1011,7 +1012,7 @@ a{color:inherit;text-decoration:none;}
       <div class="hero-meta">
         <div><b>设计范围</b><span>全应用 · 图谱 / 暂存 / 对比 / 设置页 / 命令面板 / 面板</span></div>
         <div><b>阅读方式</b><span>自上而下依次查看 A → B → C，再看设置页小节与横向对比</span></div>
-        <div><b>当前状态</b><span>已定稿 v1.3 · A / B / C 三套并行定稿，可按产品策略择一或组合落地</span></div>
+        <div><b>当前状态</b><span>已定稿 v1.6 · A / B / C 三套并行定稿，可按产品策略择一或组合落地</span></div>
       </div>
       <div class="hero-index">
         <a class="hero-card" href="#dir-a"><span class="hc-letter">A</span><span class="hc-body"><span class="hc-name">深岩 Slate</span><span class="hc-desc">深色专业工具的精致化，迁移成本最低</span></span><span class="hc-arrow">↓</span></a>
@@ -1072,7 +1073,7 @@ a{color:inherit;text-decoration:none;}
       <div class="spec-grid">
         <article class="spec-card">
           <h3>设计基调</h3>
-          <p>保留现有用户最熟悉的深色工作面与紧凑密度，把"重做"集中在层级上：三行顶栏压成 40px 窗口条 + 36px 上下文条；侧栏只留引用与仓库事实；提交详情从下方抽屉改为右侧常驻检查器，选中即见。</p>
+          <p>保留现有用户最熟悉的深色工作面与紧凑密度，把"重做"集中在层级上：三行顶栏压成 40px 窗口条 + 36px 上下文条；侧栏只留引用与工作树；提交详情从下方抽屉改为右侧常驻检查器，选中即见。</p>
           <ul>
             <li>三级表面（canvas / surface / overlay）取代到处描边</li>
             <li>分隔线只用 7.5% 白，靠留白而不是线来分组</li>
@@ -1402,7 +1403,10 @@ a{color:inherit;text-decoration:none;}
 
   <footer class="site-foot">
     <div class="wrap">
-      <span>GitDock · UI 重构定稿 v1.3 · UI Designer · 2026-12-17</span>
+      <span>GitDock · UI 重构定稿 v1.6 · UI Designer · 2026-12-18</span>
+      <span>v1.6：暂存区左列与右侧 diff 之间新增左右拖拽分隔条（拖动调整左列宽度，220–640px，双击复位，键盘 ←/→ 微调）· 原型同步</span>
+      <span>v1.5：暂存区文件支持跨列拖拽（未暂存 ↔ 已暂存，拖到对侧分组即暂存 / 取消暂存，原行虚化 + 目标分组高亮）· 原型同步 · 提示栏补拖拽说明</span>
+      <span>v1.4：移除侧栏底部事实区（路径 / 对象格式 / Git 版本，环境信息统一由底部状态栏承载，避免在侧栏与状态栏重复）· 原型三套方案同步移除 side-foot</span>
       <span>v1.3：窗口条去除终端按钮（终端入口收进底部状态栏）· 底部左下角分支旁新增常驻 fetch 图标按钮（手动刷新远程跟踪分支）· Worktree 图标下移至与首行文字视觉居中 · 原型同步</span>
       <span>v1.2：Worktree 行改左右布局（左虚线方框图标位与分支名顶部对齐，分支名 / 完整路径同起点两行、路径显示完整）· 原型同步实际实现</span>
       <span>v1.1：窗口条去除应用内品牌标识 · 产品图标统一 I.dock · 侧栏分区标题去 `-- ` 前缀 · 管理远程弹窗 600px</span>
@@ -1987,11 +1991,6 @@ a{color:inherit;text-decoration:none;}
         '<div class="sgroup-h"><span class="tw">▾</span><span class="sgroup-t">工作树</span><span class="sgroup-n">1</span></div>' +
         '<div class="ref wt-item"><span class="ref-ico wt"></span><span class="wt-body"><span class="wt-name">main</span><span class="wt-path">~/projects/git-graph</span></span></div>' +
       '</div>' +
-      '<div class="side-foot">' +
-        '<div class="fact"><span>路径</span><b>~/projects/git-graph</b></div>' +
-        '<div class="fact"><span>对象格式</span><b>SHA1</b></div>' +
-        '<div class="fact"><span>Git</span><b>2.53.0</b></div>' +
-      '</div>' +
     '</aside>' +
 
     '<section class="view v-graph">' +
@@ -2018,8 +2017,9 @@ a{color:inherit;text-decoration:none;}
       '<div class="stg-left">' +
         '<div class="pane-h"><b>更改</b><span class="pane-n">3</span><span class="grow"></span><button class="btn sm" type="button">＋ 暂存全部</button></div>' +
         '<div class="stg-groups"></div>' +
-        '<div class="stg-hint"><kbd>Space</kbd> 暂存 / 取消 <kbd>Enter</kbd> 查看差异</div>' +
+        '<div class="stg-hint"><kbd>Space</kbd> 暂存 / 取消 <kbd>Enter</kbd> 查看差异 · 拖拽文件到对侧分组</div>' +
       '</div>' +
+      '<div class="stg-split" role="separator" aria-orientation="vertical" aria-label="调整暂存区列表宽度" tabindex="0"></div>' +
       '<div class="stg-right">' +
         '<div class="composer">' +
           '<div class="composer-box">' +
@@ -2100,6 +2100,8 @@ a{color:inherit;text-decoration:none;}
   function initApp(app, dir) {
     var cfg = DIR_CFG[dir];
     var state = { sel: 0, stgFile: 'compare', cmpFile: 'ci' };
+    /** v1.5：当前正在拖拽的暂存区文件 key（跨列拖拽用）。 */
+    var dragFileKey = null;
 
     /* ---- graph ---- */
     function renderGraph() {
@@ -2223,7 +2225,7 @@ a{color:inherit;text-decoration:none;}
     /* ---- staging list + diff ---- */
     function renderStagingList() {
       function row(f) {
-        return '<div class="frow' + (f.k === state.stgFile ? ' is-on' : '') + '" data-file="' + f.k + '" role="button" tabindex="0">' +
+        return '<div class="frow' + (f.k === state.stgFile ? ' is-on' : '') + '" data-file="' + f.k + '" data-group="' + f.group + '" draggable="true" role="button" tabindex="0">' +
           '<span class="' + fstatClass(f.st) + '">' + f.st + '</span>' +
           '<span class="fname">' + esc(f.name) + '</span>' +
           '<span class="fstat-num">' + statHtml(f.add, f.del) + '</span></div>';
@@ -2231,8 +2233,8 @@ a{color:inherit;text-decoration:none;}
       var staged = STG_FILES.filter(function (f) { return f.group === 'staged'; });
       var unstaged = STG_FILES.filter(function (f) { return f.group === 'unstaged'; });
       app.querySelector('.stg-groups').innerHTML =
-        '<div class="stg-group"><div class="stg-group-h"><span class="tw">▾</span>已暂存<span class="pane-n">' + staged.length + '</span></div>' + staged.map(row).join('') + '</div>' +
-        '<div class="stg-group"><div class="stg-group-h"><span class="tw">▾</span>未暂存<span class="pane-n">' + unstaged.length + '</span></div>' + unstaged.map(row).join('') + '</div>';
+        '<div class="stg-group" data-group="staged"><div class="stg-group-h"><span class="tw">▾</span>已暂存<span class="pane-n">' + staged.length + '</span></div>' + staged.map(row).join('') + '</div>' +
+        '<div class="stg-group" data-group="unstaged"><div class="stg-group-h"><span class="tw">▾</span>未暂存<span class="pane-n">' + unstaged.length + '</span></div>' + unstaged.map(row).join('') + '</div>';
     }
 
     function setStgDiff(key) {
@@ -2586,6 +2588,93 @@ a{color:inherit;text-decoration:none;}
       }
       if (el.classList.contains('overlay')) closePalette();
       if (el.classList.contains('settings-layer')) closeSettings();
+    });
+
+    /* v1.5：暂存区跨列拖拽（未暂存 ↔ 已暂存），拖动文件行到对侧分组即暂存 / 取消暂存。 */
+    app.addEventListener('dragstart', function (e) {
+      var rowEl = e.target && e.target.closest ? e.target.closest('.frow[data-file]') : null;
+      if (!rowEl) return;
+      dragFileKey = rowEl.getAttribute('data-file');
+      rowEl.classList.add('is-dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dragFileKey);
+      }
+    });
+    app.addEventListener('dragend', function (e) {
+      var rowEl = e.target && e.target.closest ? e.target.closest('.frow[data-file]') : null;
+      if (rowEl) rowEl.classList.remove('is-dragging');
+      app.querySelectorAll('.stg-group.is-drop-target').forEach(function (g) { g.classList.remove('is-drop-target'); });
+      dragFileKey = null;
+    });
+    app.addEventListener('dragover', function (e) {
+      if (!dragFileKey) return;
+      var group = e.target && e.target.closest ? e.target.closest('.stg-group[data-group]') : null;
+      if (!group) return;
+      var f = STG_FILES.filter(function (x) { return x.k === dragFileKey; })[0];
+      if (!f || f.group === group.getAttribute('data-group')) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      app.querySelectorAll('.stg-group.is-drop-target').forEach(function (g) { g.classList.toggle('is-drop-target', g === group); });
+    });
+    app.addEventListener('drop', function (e) {
+      if (!dragFileKey) return;
+      var group = e.target && e.target.closest ? e.target.closest('.stg-group[data-group]') : null;
+      if (!group) return;
+      var target = group.getAttribute('data-group');
+      var f = STG_FILES.filter(function (x) { return x.k === dragFileKey; })[0];
+      if (!f || f.group === target) return;
+      e.preventDefault();
+      f.group = target;
+      dragFileKey = null;
+      renderStagingList();
+      setStgDiff(state.stgFile);
+      toast((target === 'staged' ? '已暂存：' : '已取消暂存：') + f.name + '（原型演示）');
+    });
+
+    /* v1.6：暂存区左列支持左右拖拽调宽（220–640px，右侧 diff 至少留 360px；双击复位）。 */
+    var stgSplitDrag = null;
+    app.addEventListener('pointerdown', function (e) {
+      var sp = e.target && e.target.closest ? e.target.closest('.stg-split') : null;
+      if (!sp || e.button !== 0) return;
+      var view = sp.closest('.v-staging');
+      var left = view && view.querySelector('.stg-left');
+      if (!left) return;
+      e.preventDefault();
+      sp.setPointerCapture(e.pointerId);
+      stgSplitDrag = { sp: sp, left: left, view: view, startX: e.clientX, startW: left.getBoundingClientRect().width };
+      sp.classList.add('dragging');
+    });
+    app.addEventListener('pointermove', function (e) {
+      if (!stgSplitDrag) return;
+      var maxW = Math.max(220, Math.min(640, stgSplitDrag.view.getBoundingClientRect().width - 360));
+      var w = Math.min(maxW, Math.max(220, Math.round(stgSplitDrag.startW + e.clientX - stgSplitDrag.startX)));
+      stgSplitDrag.left.style.width = w + 'px';
+    });
+    function endStgSplitDrag() {
+      if (!stgSplitDrag) return;
+      stgSplitDrag.sp.classList.remove('dragging');
+      stgSplitDrag = null;
+    }
+    app.addEventListener('pointerup', endStgSplitDrag);
+    app.addEventListener('pointercancel', endStgSplitDrag);
+    app.addEventListener('dblclick', function (e) {
+      var sp = e.target && e.target.closest ? e.target.closest('.stg-split') : null;
+      if (!sp) return;
+      var left = sp.closest('.v-staging').querySelector('.stg-left');
+      if (left) left.style.width = '';
+    });
+    app.addEventListener('keydown', function (e) {
+      var sp = e.target && e.target.closest ? e.target.closest('.stg-split') : null;
+      if (!sp || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      e.preventDefault();
+      var view = sp.closest('.v-staging');
+      var left = view && view.querySelector('.stg-left');
+      if (!left) return;
+      var step = (e.shiftKey ? 40 : 12) * (e.key === 'ArrowRight' ? 1 : -1);
+      var maxW = Math.max(220, Math.min(640, view.getBoundingClientRect().width - 360));
+      var w = Math.min(maxW, Math.max(220, Math.round(left.getBoundingClientRect().width + step)));
+      left.style.width = w + 'px';
     });
 
     app.addEventListener('keydown', function (e) {

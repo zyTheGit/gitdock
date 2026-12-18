@@ -4,6 +4,7 @@ import type { MessageShape } from "../messages";
 const staging = {
   title: "暂存区",
   viewLabel: "暂存区",
+  resizeListLabel: "调整暂存区列表宽度",
   groupUnstaged: "未暂存",
   groupStaged: "已暂存",
   emptyUnstaged: "没有未暂存的改动",

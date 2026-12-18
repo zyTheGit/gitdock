@@ -419,18 +419,6 @@
    3px = (17px 首行 - 11px 可见方框) / 2，抵消空心方框视觉重心偏高的错觉。 */
 .sidebar .worktree-open > .ref-ico { margin-top: 3px; }
 .branch-item.active .ref-ico { color: var(--accent); }
-.sidebar .side-foot {
-  margin-top: auto; padding: 10px 8px 2px;
-  border-top: 1px solid var(--line);
-  display: flex; flex-direction: column; gap: 5px;
-  font-size: 11.5px; color: var(--text-2); flex: none;
-}
-.sidebar .side-foot .fact { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
-.sidebar .side-foot .fact span { color: var(--text-3); flex: none; }
-.sidebar .side-foot .fact b {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-weight: 500; font-size: 10.5px; color: var(--text-2);
-}
 
 /* 定稿侧栏：分区标题 24px，动作与标题同一行；引用完整平铺，不产生前缀目录节点。 */
 .sidebar { padding: 12px 10px 10px; gap: 0; }

@@ -4,6 +4,7 @@ import type { StagingMessages } from "../zh-CN/staging";
 const staging = {
   title: "Staging",
   viewLabel: "Staging area",
+  resizeListLabel: "Resize staging list",
   groupUnstaged: "Unstaged",
   groupStaged: "Staged",
   emptyUnstaged: "No unstaged changes",

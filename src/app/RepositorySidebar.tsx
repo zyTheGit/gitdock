@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { Icon } from "../assets/icons";
 import { useI18n } from "../i18n";
-import type { AppInfoDto, RepoStateDto, RefDto } from "../shared/types";
+import type { RepoStateDto, RefDto } from "../shared/types";
 import { RefTreeSection } from "../features/repository/RefTreeSection";
 import { filterRefs } from "../features/repository/refTree";
 import { latestTagsFirst } from "../features/repository/tagOrder";
@@ -13,8 +13,6 @@ export interface RepositorySidebarProps {
   className?: string;
   width: number | string;
   repo: RepoStateDto | null;
-  /** 应用信息（Git 版本等），用于侧栏底部事实区；浮层复用同一份数据。 */
-  info?: AppInfoDto | null;
   /** 全部可导航引用：本地分支、远程分支与标签，由侧栏按 kind 分组。 */
   refs: RefDto[];
   writeDisabled: boolean;
@@ -42,7 +40,6 @@ export function RepositorySidebar({
   className,
   width,
   repo,
-  info,
   refs,
   writeDisabled,
   onSwitchBranch,
@@ -226,21 +223,6 @@ export function RepositorySidebar({
             onOpen={onOpenWorktree}
           />
 
-          {/* 设计定稿：侧栏底部紧凑事实区（路径 / 对象格式 / Git 版本）。 */}
-          <div className="side-foot">
-            <div className="fact">
-              <span>{t("shell.factPath")}</span>
-              <b className="mono" title={repo.path}>{repo.path}</b>
-            </div>
-            <div className="fact">
-              <span>{t("shell.factObjectFormat")}</span>
-              <b className="mono">{String(repo.object_format).toUpperCase()}</b>
-            </div>
-            <div className="fact">
-              <span>{t("shell.factGit")}</span>
-              <b className="mono">{info?.git_version ?? repo.git_version ?? "—"}</b>
-            </div>
-          </div>
         </>
       )}
     </aside>

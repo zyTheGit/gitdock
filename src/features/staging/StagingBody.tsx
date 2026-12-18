@@ -1,7 +1,8 @@
-import type { MouseEvent as ReactMouseEvent, MutableRefObject } from "react";
+import { useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject } from "react";
 import { useI18n } from "../../i18n";
 import type { FileDiffDto, RepoStateDto, StagingFileDto, StagingStatusDto } from "../../shared/types";
 import type { FileListMode } from "../../shared/useFileListMode";
+import { PaneSplitter } from "../../shared/PaneSplitter";
 import { FileDiffView } from "../diff/FileDiffView";
 import type { HunkActionsConfig } from "../diff/HunkActions";
 import type { InterruptionActionKind, SingleInterruption } from "../../app/Banners";
@@ -11,6 +12,7 @@ import { InterruptionReadySection } from "./InterruptionReadySection";
 import { StagingGroup } from "./StagingGroup";
 import type { Side } from "./StagingFileList";
 import type { HunkSelection } from "./useHunkFlow";
+import { STAGING_LIST_WIDTH, useStagingListWidth } from "./useStagingListWidth";
 
 interface StagingBodyProps {
   status: StagingStatusDto | null;
@@ -77,6 +79,13 @@ export function StagingBody({
   hunkActions,
 }: StagingBodyProps) {
   const { t } = useI18n();
+  // 回调 ref 存真实元素：加载完成前 .staging-body 尚未挂载，需要挂载后重新同步宽度。
+  const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
+  const listWidth = useStagingListWidth(bodyEl);
+  // 已有用户偏好时用内联变量覆盖方案默认宽度；未拖过则继续吃 --stg-left-w 的方案默认值。
+  const listsStyle = listWidth.custom
+    ? ({ "--stg-left-w": `${listWidth.width}px` } as CSSProperties)
+    : undefined;
 
   if (status?.is_bare) {
     return (
@@ -101,8 +110,8 @@ export function StagingBody({
   }
 
   return (
-    <div className="staging-body">
-      <div className="staging-lists">
+    <div className="staging-body" ref={setBodyEl}>
+      <div className="staging-lists" style={listsStyle}>
         {(
           [
             ["unstaged", t("staging.groupUnstaged"), status.unstaged],
@@ -168,6 +177,16 @@ export function StagingBody({
           onCommitted={commitCommitted}
         />
       </div>
+
+      {/* 左右拖拽分隔条：调整左列（未暂存 / 已暂存 / 提交表单）宽度。 */}
+      <PaneSplitter
+        label={t("staging.resizeListLabel")}
+        width={listWidth.width}
+        min={STAGING_LIST_WIDTH.min}
+        max={listWidth.max}
+        defaultValue={listWidth.defaultValue}
+        onChange={listWidth.setWidth}
+      />
 
       <div className="staging-diff">
         {selection && diff ? (

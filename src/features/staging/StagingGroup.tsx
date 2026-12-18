@@ -1,11 +1,17 @@
-import { useMemo, type MouseEvent as ReactMouseEvent } from "react";
+import { useMemo, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { useI18n } from "../../i18n";
 import { FileListModeToggle } from "../../shared/FileListModeToggle";
 import { buildFileTree } from "../../shared/fileTree";
 import type { FileListMode } from "../../shared/useFileListMode";
 import { useTreeCollapse } from "../../shared/useTreeCollapse";
 import type { StagingFileDto } from "../../shared/types";
-import { StagingFileList, sideKey, type Side } from "./StagingFileList";
+import {
+  StagingFileList,
+  sideKey,
+  stagingDragMime,
+  type Side,
+  type StagingDragPayload,
+} from "./StagingFileList";
 
 interface StagingGroupProps {
   side: Side;
@@ -46,6 +52,49 @@ export function StagingGroup({
   const { t } = useI18n();
   const tree = useMemo(() => buildFileTree(files), [files]);
   const treeCollapse = useTreeCollapse(tree);
+  const [dropTarget, setDropTarget] = useState(false);
+  const otherSide: Side = side === "unstaged" ? "staged" : "unstaged";
+  const otherMime = stagingDragMime(otherSide);
+
+  // 跨列拖拽落点：只接受来自对侧的拖拽（types 在 dragover 阶段可读，内容在 drop 阶段可读）。
+  const acceptsDrag = (event: ReactDragEvent<HTMLElement>) =>
+    !disabled && event.dataTransfer.types.includes(otherMime);
+
+  const onGroupDragOver = (event: ReactDragEvent<HTMLElement>) => {
+    if (!acceptsDrag(event)) {
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (!dropTarget) {
+      setDropTarget(true);
+    }
+  };
+
+  const onGroupDragLeave = (event: ReactDragEvent<HTMLElement>) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.contains(next)) {
+      return;
+    }
+    setDropTarget(false);
+  };
+
+  const onGroupDrop = (event: ReactDragEvent<HTMLElement>) => {
+    setDropTarget(false);
+    if (!acceptsDrag(event)) {
+      return;
+    }
+    event.preventDefault();
+    let payload: StagingDragPayload | null = null;
+    try {
+      payload = JSON.parse(event.dataTransfer.getData(otherMime)) as StagingDragPayload;
+    } catch {
+      payload = null;
+    }
+    if (payload && payload.side === otherSide && payload.paths.length > 0) {
+      onMutate(payload.side, payload.paths);
+    }
+  };
   const selectedPaths = files
     .filter((file) => checked[sideKey(side, file.path)])
     .map((file) => file.path);
@@ -64,7 +113,13 @@ export function StagingGroup({
         : t("staging.unstageSelected");
 
   return (
-    <section className="staging-group" aria-label={title}>
+    <section
+      className={dropTarget ? "staging-group is-drop-target" : "staging-group"}
+      aria-label={title}
+      onDragOver={onGroupDragOver}
+      onDragLeave={onGroupDragLeave}
+      onDrop={onGroupDrop}
+    >
       <header className="staging-group-head">
         <label className="staging-group-check">
           <input

@@ -2,8 +2,8 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 版本 | **v1.3（定稿）** · A / B / C 三套并行定稿（含设置页重设计、图谱泳道修订、侧栏 Worktree 左右布局与窗口条终端入口收敛） |
-| 日期 | 2026-12-17 |
+| 版本 | **v1.6（定稿）** · A / B / C 三套并行定稿（含设置页重设计、图谱泳道修订、侧栏 Worktree 左右布局、窗口条终端入口收敛、侧栏底部事实区移除、暂存区跨列拖拽与暂存区左列宽度拖拽） |
+| 日期 | 2026-12-18 |
 | 设计 | UI Designer |
 | 配套原型 | [`docs/design/ui-redesign-directions.html`](./ui-redesign-directions.html)（单文件、零外部依赖，浏览器直接打开） |
 | 交付范围 | 仅设计定稿：三套方案的完整规范与可交互原型；**不改代码** |
@@ -62,7 +62,6 @@
 │ 过滤         │  图谱：范围切换 + 工作区更改行 + 提交行           │ 提交标题、作者、  │
 │ 本地/远程/标签│  暂存：左侧改动列表 + 提交信息框 + 统一 diff     │ 正文、统计、动作、 │
 │ 工作树       │  对比：Base/Compare 槽 + 文件列表 + 并排 diff     │ 变更文件列表      │
-│ 仓库事实      │                                               │               │
 ├──────────────┴───────────────────────────────────────────┴───────────────┤
 │ 底部面板抽屉 drawer  终端 · Git 日志（可拖高 / 全屏，默认收起为 26–30px 条）    │
 ├──────────────────────────────────────────────────────────────────────────┤
@@ -73,7 +72,7 @@
 **交互骨架（与现有 `src/app/AppShell.tsx` 的装配一致，落地时不需要改状态机）**
 
 - 顶栏 `TopBar` ↔ `hdr` + `ctxbar`（`mode` 仍是 `graph | staging | compare` 三态）；
-- `RepositorySidebar` ↔ `side`（引用分组、HEAD 标签、工作树、仓库事实）；
+- `RepositorySidebar` ↔ `side`（引用分组、HEAD 标签、工作树）；
 - `MainWorkspace` ↔ `v-graph` + `insp`（选中提交驱动检查器，沿用现有 `selectedOid`）；
 - 暂存与对比仍由现有 feature 组件承接，仅调整容器与令牌；
 - `PanelArea` ↔ `drawer`，`StatusBar` ↔ `statusbar`，`CommandPalette` ↔ `overlay .palette`；
@@ -246,6 +245,8 @@
 | 选择提交 | 点击提交行：更新选中行（背景 + 左侧强调条 + 加粗）并重绘右侧检查器 | 数据来自原型内 13 条模拟提交 |
 | 工作区入口 | 点击图谱首行"工作区更改"或按 Enter/Space → 进入暂存区 | 高频路径一步直达 |
 | 暂存文件切换 | 点击改动列表文件 → 更新统一 diff 头部与内容、选中态 | 3 个文件的真实风格 diff |
+| 暂存区跨列拖拽 | 把文件行从「未暂存」拖到「已暂存」分组即暂存，反向即取消暂存；拖拽中源行半透明、目标分组高亮 | 对应实现：`StagingFileList` 可拖 + `StagingGroup` 接收 drop，调 `onMutate(源列, paths)`；树模式目录行拖动其下全部文件 |
+| 暂存区列宽拖拽 | 拖动左列（未暂存 / 已暂存 / 提交表单）与右侧 diff 之间的分隔条左右调宽；双击恢复当前方案默认宽度，聚焦后 `←/→` 微调（`Shift` 大步） | 对应实现：`StagingBody` 渲染 `PaneSplitter`，`useStagingListWidth` 管理宽度（220–640px，右侧 diff 至少留 360px，持久化 `git-graph.staging-lists-width`） |
 | 对比文件切换 | 点击对比文件列表 → 更新并排 diff 头部与内容 | 6 个文件，含新增/修改/删除 |
 | 命令面板 | 点击顶栏搜索 / 上下文条"命令面板"→ 打开浮层；输入即过滤；`Enter` 执行第一项、`Esc` 或点击遮罩关闭（未实现 `↑↓` 键选择） | 提交项可跳转图谱并选中；模式项可切视图；其余项给出 toast 提示 |
 | 主题切换 | 每个方向上方"深色 / 浅色"切换其原型实例的 `data-theme` | 三方向均实现双主题令牌；设置页外观分区的主题选项卡与之双向联动 |
@@ -379,6 +380,9 @@
 | v1.1 | 2026-12-17 | ① 窗口条去除应用内品牌标识（图标 + 产品名由系统窗口标题栏承担，避免重复），产品图标统一为 I.dock（`scripts/gen-icon.mjs` 生成 `src-tauri/icons`）；② C 方案侧栏分区标题去除 `-- ` 前缀，与 A/B 一致；③ Worktree 行新增虚线方框图标位（`.ref-ico.wt`），与本地 / 远程分支、标签图标同规格；④【管理远程】弹窗宽度收敛为 `min(600px, 92vw)`，列表单列紧凑排布 |
 | **v1.2** | 2026-12-17 | **Worktree 行左右布局定稿**：左侧虚线方框图标位与分支名顶部对齐；右侧两行 = 分支名 + 完整路径，二者左对齐同起点，路径完整显示（不省略中段）。原型侧栏 Worktree 行同步为左右两行结构；源码 `WorktreeRow.tsx` / `worktree.css` / `shellRedesign.css` 同步落地 |
 | **v1.3** | 2026-12-17 | 窗口条去除终端按钮（`TopBar.tsx` 删除 `terminal:toggle` 入口与 `terminalActive` / `onToggleTerminal` props，`AppShell.tsx` 同步移除传参），终端入口统一收进底部状态栏（`StatusBar.tsx` 的 `terminal-status-button` 保留）；原型顶栏同步移除终端图标及其点击处理，§4 骨架图窗口条标注同步更新；② Worktree 行图标 `margin-top` 1px → 3px（`shellRedesign.css`），与首行含徽章时的文字视觉中心对齐，原型 `.ref.wt-item .ref-ico` 同步；③ 底部状态栏**左下角分支旁**新增常驻 fetch 图标按钮（`StatusBarSync.tsx` 的 `.sb-fetch-button`，紧跟 `.sb-sync-trigger`，调 `remote.run("fetch")` 手动刷新远程跟踪分支，复用 `refresh` 图标与 `graph.fetch*` 文案，忙碌旋转 / 禁用态），与同步菜单 fetch 共用同一入口；原型 sb-l 同步新增 `.sb-icon-btn` |
+| **v1.4** | 2026-12-17 | **移除侧栏底部事实区**：用户反馈底部「路径 / 对象格式 / Git 版本」信息块可去掉（环境信息已由底部状态栏承载，侧栏重复）。源码 `RepositorySidebar.tsx` 删除 `.side-foot` 渲染与 `info` prop，`AppShell.tsx` 的 `sidebarProps` 同步移除 `info` 传参，`shellRedesign.css` 删除对应样式，zh/en `shell.ts` 清理 `factPath` / `factObjectFormat` / `factGit` 三个孤儿 key；窄窗浮层 `RefsPopover` 复用侧栏，一并生效。原型三套方案同步移除 `.side-foot`（含 dir-b / dir-c 覆盖），§4 骨架图去掉「仓库事实」行 |
+| **v1.5** | 2026-12-18 | **暂存区支持跨列拖拽**：用户反馈暂存区文件列表应支持拖拽。源码 `StagingFileList.tsx` 文件行 / 目录行 `draggable`，`dragstart` 写入源列 + 路径集合（拖拽已勾选文件时携带全部所选，目录行带其下全部文件），`StagingFileList` 拖拽中源行 `.is-dragging`；`StagingGroup.tsx` 作为落点仅接受对侧列的拖拽（按 MIME 区分源列），`dragover` 高亮 `.is-drop-target`，`drop` 解析载荷调 `onMutate(源列, paths)` 完成暂存 / 取消暂存，禁用态（忙碌 / 只读）不响应；`staging.css` 增加源行半透明与落点高亮样式。原型暂存区行加 `draggable` + 拖动换列与 toast 提示，§7 交互表补「暂存区跨列拖拽」行 |
+| **v1.6** | 2026-12-18 | **暂存区左列支持左右拖拽调宽**：用户澄清「拖拽」指左右拖动改宽度（保留 v1.5 的跨列拖文件）。源码新增 `useStagingListWidth`（宽度 220–640px，按容器宽度夹取并给右侧 diff 至少留 360px，持久化 `git-graph.staging-lists-width`，未拖过沿用方案 `--stg-left-w` 默认值），`StagingBody.tsx` 在 `.staging-lists` 与 `.staging-diff` 之间渲染共享 `PaneSplitter`（拖动 / 双击复位 / `←→` 微调），`staging.css` 调整左列 `min-width` 并隐藏窄窗堆叠时的分隔条；新增 i18n `staging.resizeListLabel`（zh/en）。另修复 Windows 下拖拽完全无效果：`tauri.conf.json` 窗口补 `"dragDropEnabled": false`（Tauri v2 默认原生拖放会屏蔽 WebView2 的 HTML5 drag/drop）。原型 `.v-staging` 在 `.stg-left` 与 `.stg-right` 间新增 `.stg-split` 并支持指针拖动 / 双击复位 / 键盘微调 |
 
 ---
 

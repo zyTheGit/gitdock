@@ -1,6 +1,8 @@
 import {
   useMemo,
   useRef,
+  useState,
+  type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
@@ -23,6 +25,16 @@ export type Side = "staged" | "unstaged";
 
 /** 勾选状态的键：同一路径可能在两列各自出现，勾选状态按列隔离。 */
 export const sideKey = (side: Side, path: string) => `${side}:${path}`;
+
+/** 跨列拖拽的 dataTransfer 类型：载荷为源列 + 路径集合，落点列据此判定并调用对应 mutate。 */
+export const STAGING_DRAG_MIME = "application/x-gitdock-staging-file";
+export interface StagingDragPayload {
+  side: Side;
+  paths: string[];
+}
+
+/** 按源列区分 MIME：dragover 阶段只能读 types 不能读内容，靠类型即可判断是否可落下。 */
+export const stagingDragMime = (side: Side) => `${STAGING_DRAG_MIME}-${side}`;
 
 // 行高初值（12px 文本 + 上下 padding）；文本行高随字体而定，
 // 首帧后由 measureElement 按实际渲染高度修正。
@@ -116,6 +128,28 @@ export function StagingFileList({
     getItemKey: (index) => rows[index]?.key ?? index,
   });
   const action = side === "unstaged" ? t("staging.actionStage") : t("staging.actionUnstage");
+  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+
+  // 跨列拖动：载荷 = 源列 + 路径集合。拖拽已勾选的某个文件时携带全部所选，
+  // 否则只拖当前这一行；目录行（树模式）拖动其下全部文件。
+  const beginDrag = (event: ReactDragEvent, key: string, dragPaths: string[]) => {
+    if (disabled || dragPaths.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const payload: StagingDragPayload = { side, paths: dragPaths };
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData(stagingDragMime(side), JSON.stringify(payload));
+    // 附件文本载荷：兼容不支持自定义 MIME 的 WebView，也便于外部识别拖拽内容。
+    event.dataTransfer.setData("text/plain", dragPaths.join("\n"));
+    setDraggingKey(key);
+  };
+
+  const endDrag = () => setDraggingKey(null);
+
+  const checkedPaths = files
+    .filter((file) => checked[sideKey(side, file.path)])
+    .map((file) => file.path);
 
   const fileMeta = (file: StagingFileDto) => {
     if (file.untracked) {
@@ -141,7 +175,13 @@ export function StagingFileList({
     const allChecked = paths.length > 0 && selected.length === paths.length;
     const someChecked = selected.length > 0 && !allChecked;
     return (
-      <div className="staging-row staging-dir-row" style={{ paddingLeft: 6 + row.depth * 12 }}>
+      <div
+        className={draggingKey === `dir:${row.path}` ? "staging-row staging-dir-row is-dragging" : "staging-row staging-dir-row"}
+        style={{ paddingLeft: 6 + row.depth * 12 }}
+        draggable={!disabled}
+        onDragStart={(event) => beginDrag(event, `dir:${row.path}`, paths)}
+        onDragEnd={endDrag}
+      >
         {onToggleCheckGroup && (
           <input
             className="staging-check"
@@ -175,10 +215,21 @@ export function StagingFileList({
   const renderFileRow = (row: Extract<FileTreeRow<StagingFileDto>, { kind: "file" }>) => {
     const file = row.item;
     const active = activePath === file.path;
+    const isChecked = Boolean(checked[sideKey(side, file.path)]);
+    const dragPaths = isChecked && checkedPaths.length > 0 ? checkedPaths : [file.path];
     return (
       <div
-        className={active ? "staging-row active" : "staging-row"}
+        className={[
+          "staging-row",
+          active ? "active" : "",
+          draggingKey === `file:${file.path}` ? "is-dragging" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         style={mode === "tree" ? { paddingLeft: 6 + row.depth * 12 } : undefined}
+        draggable={!disabled}
+        onDragStart={(event) => beginDrag(event, `file:${file.path}`, dragPaths)}
+        onDragEnd={endDrag}
         onClick={() => onSelect(file, side)}
         onContextMenu={
           onRowContextMenu ? (event) => onRowContextMenu(event, side, file.path) : undefined
