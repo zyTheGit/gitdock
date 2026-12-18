@@ -60,7 +60,12 @@ pub(crate) fn read_upstream_states(repo: &gix::Repository) -> HashMap<String, Up
 pub(crate) fn config_fingerprint_parts(repo: &gix::Repository) -> Vec<String> {
     configured_upstreams(repo)
         .into_iter()
-        .map(|(branch, upstream)| format!("upstream:{branch}={}|{}", upstream.display, upstream.full_ref))
+        .map(|(branch, upstream)| {
+            format!(
+                "upstream:{branch}={}|{}",
+                upstream.display, upstream.full_ref
+            )
+        })
         .collect()
 }
 
