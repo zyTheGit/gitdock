@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="GitDock v1.0.0 正式稳定版 —— 跨平台 Git 图谱桌面应用，三套界面方案，多分支对比与常用 Git 操作。" />
+<title>GitDock · v1.0.0 正式版</title>
+<style>
+/* =====================================================================
+   编辑设计外壳：米白纸张 / 衬线标题 / 等宽元数据 / 赤陶红强调
+   取自 docs/design/ui-redesign-directions.html 提案页设计语言
+   ===================================================================== */
+:root{
+  --paper:#f1ede3; --paper-2:#e8e3d6; --paper-3:#fbf9f4;
+  --ink:#17191d; --ink-2:#4b5058; --ink-3:#5f636b;
+  --rule:rgba(23,25,29,.16); --rule-2:rgba(23,25,29,.075);
+  --hot:#c44e27; --hot-2:#a63d1a;
+  --serif:"Source Han Serif SC","Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{
+  margin:0;color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.7;
+  background:
+    radial-gradient(1100px 520px at 92% -10%,rgba(196,78,39,.10),transparent 62%),
+    radial-gradient(900px 500px at -10% 30%,rgba(23,25,29,.035),transparent 60%),
+    var(--paper);
+  -webkit-font-smoothing:antialiased;font-kerning:normal;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit}
+:focus-visible{outline:2px solid var(--hot);outline-offset:3px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+
+/* ---------- 导航 ---------- */
+.site-nav{position:sticky;top:0;z-index:60;background:rgba(241,237,227,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--rule)}
+.site-nav .wrap{display:flex;align-items:center;gap:22px;height:56px}
+.nav-brand{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:13px;font-weight:700;white-space:nowrap}
+.brand-mark{width:20px;height:20px;flex:none}
+.brand-mark .dot{fill:none;stroke:var(--hot);stroke-width:1.7}
+.brand-mark .link{stroke:var(--hot);stroke-width:1.7;fill:none}
+.nav-chip{font-family:var(--mono);font-size:10px;letter-spacing:.04em;padding:3px 9px;border:1px solid var(--hot);border-radius:999px;color:var(--hot);white-space:nowrap;font-weight:700}
+.nav-links{display:flex;align-items:center;gap:2px;margin-left:auto;font-family:var(--mono);font-size:11.5px}
+.nav-links a{padding:7px 11px;border-radius:999px;color:var(--ink-2);white-space:nowrap;transition:background .15s ease,color .15s ease}
+.nav-links a:hover{color:var(--ink);background:rgba(23,25,29,.06)}
+.nav-links a.is-on{color:var(--paper);background:var(--ink)}
+.nav-gh{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--rule);border-radius:999px;font-family:var(--mono);font-size:11px;white-space:nowrap;transition:border-color .15s ease,transform .15s var(--ease)}
+.nav-gh:hover{border-color:var(--ink);transform:translateY(-1px)}
+.nav-gh svg{width:14px;height:14px;fill:currentColor}
+
+/* ---------- 通用 ---------- */
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--hot);font-weight:700;text-transform:uppercase}
+.sec-head{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:start;margin-bottom:34px}
+.sec-num{font-family:var(--serif);font-size:56px;font-weight:600;line-height:.85;color:var(--hot);letter-spacing:-.03em}
+.sec-kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--ink-3);margin-bottom:10px;font-weight:700}
+.sec-title{margin:0 0 10px;font-family:var(--serif);font-size:clamp(30px,3.6vw,44px);font-weight:600;line-height:1.12;letter-spacing:-.01em}
+.sec-lede{margin:0;max-width:62ch;color:var(--ink-2);font-size:15px;line-height:1.8}
+.section{padding:78px 0;border-bottom:1px solid var(--rule);scroll-margin-top:56px}
+.mono{font-family:var(--mono)}
+
+/* ---------- Hero ---------- */
+.hero{padding:88px 0 64px;border-bottom:1px solid var(--rule);position:relative;overflow:hidden}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(300px,.88fr);gap:64px;align-items:center}
+.hero-eyebrow{margin-bottom:26px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.hero-flag{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.1em;color:var(--paper);background:var(--hot);padding:4px 10px;border-radius:999px}
+.hero h1{font-family:var(--serif);font-weight:600;font-size:clamp(44px,6.1vw,78px);line-height:1.07;letter-spacing:-.015em;margin:0 0 28px;max-width:14ch}
+.hero h1 em{font-style:normal;color:var(--hot)}
+.hero-lead{max-width:56ch;font-size:16.5px;line-height:1.85;color:var(--ink-2);margin:0 0 38px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:46px;padding:0 22px;border-radius:999px;font-size:14px;font-weight:650;cursor:pointer;transition:transform .18s var(--ease),background .18s ease,border-color .18s ease}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{background:var(--ink);color:var(--paper);border:1px solid var(--ink)}
+.btn-primary:hover{background:var(--hot);border-color:var(--hot)}
+.btn-ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+.btn-ghost:hover{border-color:var(--ink)}
+.btn svg{width:16px;height:16px;flex:none}
+.hero-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:660px;margin-top:46px;border-top:1px solid var(--rule)}
+.hero-meta div{padding:13px 18px 0 0}
+.hero-meta b{display:block;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--ink-3);margin-bottom:5px}
+.hero-meta span{font-size:13px}
+.hero-art{position:relative;min-height:420px;display:grid;place-items:center}
+.hero-art::before{content:"";position:absolute;inset:8% 4%;border:1px solid var(--rule-2);border-radius:50% 50% 46% 46%;background:radial-gradient(circle at 50% 50%,rgba(196,78,39,.06),transparent 68%)}
+.hero-art svg{width:100%;max-width:460px;height:auto;position:relative}
+.hero-art .gl{fill:none;stroke:var(--ink);stroke-width:1.4;opacity:.28}
+.hero-art .gl.hot{stroke:var(--hot);opacity:.9;stroke-width:1.8}
+.hero-art .gn{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
+.hero-art .gn.hot{fill:var(--hot);stroke:var(--hot)}
+.hero-art .gt{font-family:var(--mono);font-size:10px;fill:var(--ink-3)}
+.hero-art .gt.hot{fill:var(--hot)}
+.hero-seal{position:absolute;top:6%;right:0;width:104px;height:104px;border:2px solid var(--hot);border-radius:50%;display:grid;place-items:center;transform:rotate(14deg);color:var(--hot);text-align:center;background:rgba(241,237,227,.55)}
+.hero-seal b{font-family:var(--serif);font-size:30px;line-height:1;display:block}
+.hero-seal span{font-family:var(--mono);font-size:8px;letter-spacing:.14em;font-weight:700}
+.hero-stamp{position:absolute;right:2%;bottom:6%;font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--ink-3);border:1px solid var(--rule);padding:6px 10px;border-radius:4px;background:var(--paper-3)}
+
+/* ---------- 里程碑条 ---------- */
+.milestone{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin-top:-1px}
+.ms{padding:22px 20px;border-right:1px solid var(--rule-2)}
+.ms:last-child{border-right:0}
+.ms .ms-v{font-family:var(--mono);font-size:11px;color:var(--ink-3);font-weight:700}
+.ms .ms-t{font-family:var(--serif);font-size:18px;font-weight:600;margin:6px 0 4px}
+.ms .ms-d{font-size:12px;color:var(--ink-2)}
+.ms.now{background:rgba(196,78,39,.06)}
+.ms.now .ms-v,.ms.now .ms-t{color:var(--hot)}
+
+/* ---------- 样机 ---------- */
+.specimen-top{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:18px}
+.scheme-switch{display:inline-flex;align-items:center;gap:3px;padding:4px;border:1px solid var(--rule);border-radius:999px;background:var(--paper-3)}
+.scheme-switch button{appearance:none;border:0;background:transparent;cursor:pointer;height:32px;padding:0 15px;border-radius:999px;font-family:var(--mono);font-size:12px;color:var(--ink-2);display:inline-flex;align-items:center;gap:8px;transition:background .16s ease,color .16s ease}
+.scheme-switch button:hover:not(.is-on){background:rgba(23,25,29,.05);color:var(--ink)}
+.scheme-switch button.is-on{background:var(--ink);color:var(--paper);font-weight:700}
+.scheme-switch .swatch{width:9px;height:9px;border-radius:2px;flex:none;border:1px solid rgba(0,0,0,.18)}
+.scheme-switch button[data-scheme="a"] .swatch{background:#6ba0ff}
+.scheme-switch button[data-scheme="b"] .swatch{background:#0d7480}
+.scheme-switch button[data-scheme="c"] .swatch{background:#c9f26a}
+.tone-switch{display:inline-flex;align-items:center;gap:3px;padding:4px;border:1px solid var(--rule);border-radius:999px}
+.tone-switch button{appearance:none;border:0;background:transparent;cursor:pointer;height:32px;padding:0 13px;border-radius:999px;font-family:var(--mono);font-size:11.5px;color:var(--ink-2)}
+.tone-switch button.is-on{background:rgba(23,25,29,.09);color:var(--ink);font-weight:700}
+.specimen-note{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);margin-left:auto;display:flex;align-items:center;gap:9px}
+.specimen-note::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--hot);flex:none}
+.mock-frame{border-radius:18px;padding:16px;background:var(--paper-2);border:1px solid var(--rule);transition:background .25s ease}
+.mock-frame[data-scheme="a"]{background:#171a20}
+.mock-frame[data-scheme="c"]{background:#0a0c0e}
+
+/* 产品真实令牌：A 深岩 / B 晨纸 / C 指挥舱（src/styles/uiSchemes.css） */
+.mock{
+  --canvas:#101216;--surface:#16191f;--surface-2:#1c2028;--overlay:#222733;
+  --line:rgba(255,255,255,.075);--line-strong:rgba(255,255,255,.14);
+  --text:#e9ecf2;--text-2:#9aa3b2;--text-3:#7f8898;
+  --accent:#6ba0ff;--accent-ink:#061021;--accent-soft:rgba(91,147,255,.15);--accent-line:rgba(91,147,255,.45);
+  --add:#57cc94;--del:#ff7d88;--warn:#e8b453;
+  --lane-1:#6ea8ff;--lane-2:#f0a35e;--lane-3:#62c99a;--lane-4:#c79bf2;--lane-5:#e8d46e;--lane-6:#5fd3dc;--lane-7:#f08fae;--lane-8:#a5a6f5;
+  --uif:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  --uim:"Cascadia Mono","JetBrains Mono",Consolas,monospace;
+  --hdr-h:40px;--ctx-h:36px;--sb-h:24px;--side-w:214px;--r:6px;--win-r:10px;--row-h:34px;
+  position:relative;overflow:hidden;border-radius:var(--win-r);background:var(--canvas);color:var(--text);
+  font-family:var(--uif);font-size:12.5px;line-height:1;box-shadow:0 22px 60px rgba(0,0,0,.28);
+  transition:background .25s ease,color .25s ease,border-radius .25s ease;
+}
+.mock[data-scheme="b"]{
+  --canvas:#f4f1ea;--surface:#fffdf8;--surface-2:#f6f2e9;--overlay:#fffdf8;
+  --line:#e6e0d3;--line-strong:#d2cab9;--text:#24262b;--text-2:#626871;--text-3:#666d77;
+  --accent:#0d7480;--accent-ink:#ffffff;--accent-soft:#dff0f1;--accent-line:#9ed0d5;
+  --add:#1b8048;--del:#bd3b3b;--warn:#8f6210;
+  --lane-1:#2f7fd0;--lane-2:#c07430;--lane-3:#3f9663;--lane-4:#9a6fcf;--lane-5:#9e8a2c;--lane-6:#2a94a1;--lane-7:#c8688b;--lane-8:#7075d4;
+  --uif:"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --hdr-h:46px;--ctx-h:42px;--sb-h:26px;--side-w:222px;--r:9px;--win-r:15px;--row-h:36px;
+}
+.mock[data-scheme="c"]{
+  --canvas:#0a0c0e;--surface:#0f1215;--surface-2:#14181c;--overlay:#171c21;
+  --line:#222a31;--line-strong:#34414c;--text:#e8edf2;--text-2:#96a2ae;--text-3:#7a8794;
+  --accent:#c9f26a;--accent-ink:#101603;--accent-soft:rgba(201,242,106,.11);--accent-line:rgba(201,242,106,.42);
+  --add:#62d68c;--del:#ff777c;--warn:#f0b455;
+  --lane-1:#7fb2ff;--lane-2:#f0a35e;--lane-3:#5fd6a6;--lane-4:#c79bf2;--lane-5:#e8d46e;--lane-6:#5fd3dc;--lane-7:#f08fae;--lane-8:#a5a6f5;
+  --uif:"Cascadia Mono","JetBrains Mono","Sarasa Mono SC","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",Consolas,monospace;
+  --uim:var(--uif);--hdr-h:34px;--ctx-h:32px;--sb-h:22px;--side-w:208px;--r:4px;--win-r:7px;--row-h:30px;
+}
+.mock[data-scheme="a"][data-tone="light"]{
+  --canvas:#f3f4f7;--surface:#ffffff;--surface-2:#f1f3f7;--overlay:#ffffff;
+  --line:#e3e6ed;--line-strong:#cdd3de;--text:#191c22;--text-2:#566070;--text-3:#667080;
+  --accent:#2b63dd;--accent-ink:#ffffff;--accent-soft:#e4ecfc;--accent-line:#a9c3f5;
+  --add:#1a7f45;--del:#c2333f;--warn:#8a5a00;
+  --lane-1:#3f7bd9;--lane-2:#c47a2e;--lane-3:#3f9463;--lane-4:#9a6fd0;--lane-5:#a38a22;--lane-6:#2f96a3;--lane-7:#cc6489;--lane-8:#7377d6;
+}
+.mock[data-scheme="b"][data-tone="dark"]{
+  --canvas:#0e131a;--surface:#141b24;--surface-2:#1a222d;--overlay:#1c2531;
+  --line:#26303d;--line-strong:#38465a;--text:#e8edf3;--text-2:#9aa7b8;--text-3:#7d8b9d;
+  --accent:#4cc5d1;--accent-ink:#04232a;--accent-soft:rgba(76,197,209,.15);--accent-line:rgba(76,197,209,.45);
+  --add:#58c98b;--del:#f27878;--warn:#e5b45a;
+  --lane-1:#6ea8ff;--lane-2:#f0a35e;--lane-3:#62c99a;--lane-4:#c79bf2;--lane-5:#e8d46e;--lane-6:#5fd3dc;--lane-7:#f08fae;--lane-8:#a5a6f5;
+}
+.mock[data-scheme="c"][data-tone="light"]{
+  --canvas:#eff1ea;--surface:#f9faf6;--surface-2:#f1f3ec;--overlay:#fdfdfb;
+  --line:#cfd5c7;--line-strong:#b3bca6;--text:#151a17;--text-2:#55605a;--text-3:#5f6b64;
+  --accent:#3f5c06;--accent-ink:#ffffff;--accent-soft:#e5ecd3;--accent-line:#a9bd7e;
+  --add:#17693a;--del:#b3262e;--warn:#7d5600;
+  --lane-1:#2f6fc4;--lane-2:#b86a22;--lane-3:#2f8558;--lane-4:#8858c4;--lane-5:#8f7712;--lane-6:#1e8794;--lane-7:#b9527a;--lane-8:#5b60c9;
+}
+.mock-title{display:flex;align-items:center;justify-content:space-between;height:26px;padding:0 12px;background:var(--surface);border-bottom:1px solid var(--line);font-family:var(--uim);font-size:10px;color:var(--text-3)}
+.mock-title .wc{display:flex;gap:14px;letter-spacing:.14em}
+/* 仓库切换行 */
+.m-hdr{display:flex;align-items:center;gap:10px;height:var(--hdr-h);padding:0 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.m-repo{display:flex;align-items:center;gap:7px;font-weight:650;font-size:12.5px}
+.m-repo .ico{width:12px;height:12px;color:var(--accent)}
+.m-repo .caret{font-size:9px;color:var(--text-3);font-weight:400}
+.m-hdr-right{margin-left:auto;display:flex;align-items:center;gap:14px;color:var(--text-2);font-size:11.5px}
+.m-hdr-right span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.m-hdr-right kbd{font-family:var(--uim);font-size:9px;border:1px solid var(--line);border-radius:3px;padding:1px 4px;color:var(--text-3)}
+.m-hdr-right svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7}
+/* 多仓库标签页 */
+.m-tabs{display:flex;align-items:stretch;height:32px;background:var(--canvas);border-bottom:1px solid var(--line);padding:0 10px;gap:2px;overflow:hidden}
+.m-tab{display:inline-flex;align-items:center;gap:10px;padding:0 12px;font-size:11.5px;color:var(--text-3);white-space:nowrap;border-bottom:2px solid transparent}
+.m-tab.on{color:var(--text);background:var(--surface);border-bottom-color:var(--accent);font-weight:650}
+.m-tab .x{color:var(--text-3);font-size:12px;line-height:1;font-style:normal}
+/* 分支 / 工作区 / 三态行 */
+.m-ctx{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;height:var(--ctx-h);padding:0 12px;background:var(--canvas);border-bottom:1px solid var(--line);color:var(--text-2);font-size:11.5px}
+.m-branch{display:inline-flex;align-items:center;gap:6px;color:var(--text);font-weight:650}
+.m-branch svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8}
+.m-badge{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface-2);color:var(--warn);font-family:var(--uim);font-size:10px;white-space:nowrap}
+.m-modes{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2);justify-self:center}
+.m-modes span{padding:4px 12px;border-radius:calc(var(--r) - 1px);color:var(--text-2);font-size:11.5px;white-space:nowrap}
+.m-modes span.on{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.m-modes i{font-family:var(--uim);font-size:8px;opacity:.7;margin-right:2px;font-style:normal}
+.m-pal{justify-self:end;font-family:var(--uim);font-size:10px;color:var(--text-3);white-space:nowrap}
+.m-pal kbd{border:1px solid var(--line);border-radius:3px;padding:1px 5px;background:var(--surface-2);color:var(--text-2)}
+/* 三栏主体：侧栏 | 提交列表 | 详情 + diff */
+.m-body{display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);height:440px}
+.m-right{display:flex;flex-direction:column;min-width:0;background:var(--canvas)}
+.m-split{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);flex:1;min-height:0}
+.m-side{background:var(--surface);border-right:1px solid var(--line);padding:10px 8px;overflow:hidden}
+.m-filter{display:flex;align-items:center;gap:6px;height:28px;padding:0 9px;margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2);color:var(--text-3);font-size:10.5px}
+.m-filter kbd{margin-left:auto;font-family:var(--uim);font-size:9px;border:1px solid var(--line);border-radius:3px;padding:1px 4px}
+.m-group{margin-bottom:11px}
+.m-group h5{display:flex;align-items:center;gap:6px;margin:0 0 5px;padding:0 6px;font-size:10px;font-weight:650;letter-spacing:.02em;color:var(--text-3)}
+.m-group h5 .arw{font-size:8px;width:8px;color:var(--text-3)}
+.m-group h5 em{font-style:normal;font-family:var(--uim);font-size:9px;color:var(--text-3)}
+.m-group h5 .act{margin-left:auto;font-size:9.5px;font-weight:600;color:var(--accent);letter-spacing:0;white-space:nowrap}
+.m-ref{display:flex;align-items:center;gap:8px;height:25px;padding:0 8px;border-radius:calc(var(--r) - 1px);font-size:11.5px;color:var(--text-2);white-space:nowrap}
+.m-ref.on{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.m-ref .shape{width:8px;height:8px;flex:none;border:1.5px solid currentColor;border-radius:50%;opacity:.8}
+.m-ref .shape.remote{border-radius:2px;transform:rotate(45deg) scale(.82)}
+.m-ref .shape.tag{border-radius:2px 2px 2px 0;transform:rotate(-45deg) scale(.82)}
+.m-ref .shape.wt{border-radius:1px;transform:rotate(45deg) scale(.7)}
+.m-ref .cnt{font-family:var(--uim);font-size:9px;color:var(--text-3);margin-left:2px}
+.m-ref .head{margin-left:auto;font-family:var(--uim);font-size:8px;font-weight:700;padding:1px 5px;border-radius:3px;background:var(--accent);color:var(--accent-ink)}
+.m-main{display:flex;flex-direction:column;min-width:0;padding:0 10px;background:var(--canvas)}
+/* BASE / COMPARE 对比栏 */
+.m-bar{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 2px;border-bottom:1px dashed var(--line-strong);font-family:var(--uim);font-size:9.5px;color:var(--text-3);white-space:nowrap}
+.m-base{display:inline-flex;align-items:center;gap:6px;height:23px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--surface-2);color:var(--text-2)}
+.m-base b{color:var(--text);font-weight:650}
+.m-base .x{color:var(--text-3);font-size:11px}
+.m-ws{display:inline-flex;align-items:center;gap:5px;height:23px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r);color:var(--text-2)}
+.m-cmp{display:inline-flex;align-items:center;gap:6px;color:var(--text-3)}
+.m-swap{font-size:12px;color:var(--text-3)}
+.m-bar .right{margin-left:auto;color:var(--text-2)}
+/* 提交过滤栏 */
+.m-filters{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 2px;border-bottom:1px solid var(--line);font-size:10.5px;color:var(--text-2);white-space:nowrap}
+.m-filters .fb{padding:3px 9px;border-radius:var(--r);color:var(--text-2)}
+.m-filters .fb.on{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.m-filters .fsel{display:inline-flex;align-items:center;gap:8px;height:22px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2);color:var(--text-3)}
+.m-filters .fsel .arw{margin-left:6px;font-size:8px}
+.m-filters .spacer{margin-left:auto}
+.m-filters .mini{font-family:var(--uim);font-size:9.5px;color:var(--text-3)}
+.m-filters .mini b{color:var(--text-2);font-weight:600}
+.m-workspace{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 4px;font-size:11.5px;white-space:nowrap;color:var(--text)}
+.m-workspace b{font-weight:650}
+.m-workspace .cnt{font-family:var(--uim);font-size:10px;color:var(--text-3)}
+.m-workspace .cta{margin-left:auto;color:var(--accent);font-size:11px;font-weight:650}
+.m-list{margin-top:5px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.m-row{display:grid;grid-template-columns:14px 24px minmax(0,1fr) 62px 104px 56px;align-items:center;height:var(--row-h);padding-right:8px;border-bottom:1px solid var(--line);font-size:11px}
+.m-row:last-child{border-bottom:0}
+.m-row.sel{background:linear-gradient(90deg,var(--accent-soft),transparent 70%)}
+.m-row .arw{font-size:9px;color:var(--text-3);text-align:center}
+.m-row .lane{position:relative;height:100%;display:grid;place-items:center}
+.m-row .lane svg{width:24px;height:100%;overflow:visible}
+.m-row .lane line{stroke-width:1.6}
+.m-row .msg{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.m-row .msg .t{overflow:hidden;text-overflow:ellipsis}
+.m-row.sel .msg{font-weight:650}
+.m-row .rb{font-family:var(--uim);font-size:8px;font-weight:700;padding:1px 5px;border-radius:3px;background:var(--accent-soft);color:var(--accent);white-space:nowrap;flex:none}
+.m-row .rb.tagg{background:rgba(232,180,83,.16);color:var(--warn)}
+.m-row .rb.tagv{background:rgba(197,155,242,.16);color:var(--lane-4)}
+.m-row .note{font-family:var(--uim);font-size:8px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;max-width:26%}
+.m-row .auth{font-size:9.5px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-row .date{font-family:var(--uim);font-size:8.5px;color:var(--text-3);text-align:right;white-space:nowrap}
+.m-row .hash{font-family:var(--uim);font-size:8.5px;color:var(--text-3);text-align:right;white-space:nowrap}
+.m-sb{display:flex;align-items:center;justify-content:space-between;gap:10px;height:var(--sb-h);padding:0 12px;background:var(--surface);border-top:1px solid var(--line);font-family:var(--uim);font-size:9.5px;color:var(--text-3);white-space:nowrap}
+.m-sb .l{display:flex;align-items:center;gap:12px;min-width:0;overflow:hidden}
+.m-sb .sync{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
+.m-sb .up{color:var(--accent)}
+.m-sb .caret2{font-size:8px;color:var(--text-3)}
+.m-panel-toggle{appearance:none;border:0;background:transparent;color:var(--text-3);cursor:pointer;padding:0 2px;flex:none;height:16px;display:inline-flex;align-items:center;justify-content:center;transition:color .15s ease}
+.m-panel-toggle:hover{color:var(--accent)}
+.m-panel-toggle svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.m-sb .r{display:flex;align-items:center;gap:12px}
+.m-sb .dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--add);margin-right:5px}
+/* 左侧栏收起态 */
+.mock.side-hidden .m-body{grid-template-columns:minmax(0,1fr)}
+.mock.side-hidden .m-side{display:none}
+.specimen-caption{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:16px;font-family:var(--mono);font-size:11px;color:var(--ink-2)}
+.specimen-caption b{color:var(--hot);font-weight:700}
+.specimen-caption span::before{content:"— ";color:var(--ink-3)}
+
+/* ---------- 能力 ---------- */
+.cap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid var(--rule)}
+.cap{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:26px 28px 26px 0;border-bottom:1px solid var(--rule-2)}
+.cap:nth-child(even){padding-left:28px;border-left:1px solid var(--rule-2)}
+.cap .ci{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--rule);border-radius:10px;color:var(--hot);background:var(--paper-3)}
+.cap .ci svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.cap h3{margin:2px 0 8px;font-size:16px;font-weight:650}
+.cap p{margin:0;color:var(--ink-2);font-size:13.5px;line-height:1.75}
+.cap .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.cap .tags span{font-family:var(--mono);font-size:10px;padding:3px 8px;border:1px solid var(--rule);border-radius:999px;color:var(--ink-3)}
+
+/* ---------- 1.0 亮点 ---------- */
+.bigest-wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:64px}
+.bigest-side .ver-big{font-family:var(--serif);font-size:clamp(64px,9vw,116px);font-weight:600;line-height:.86;letter-spacing:-.04em;margin:14px 0 18px}
+.bigest-side .ver-big em{font-style:normal;color:var(--hot)}
+.bigest-side p{max-width:40ch;color:var(--ink-2);font-size:14px;line-height:1.8}
+.stability{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:24px}
+.stability div{background:var(--paper-3);padding:14px}
+.stability b{display:block;font-family:var(--mono);font-size:19px;color:var(--hot);margin-bottom:4px}
+.stability span{font-size:11.5px;color:var(--ink-2)}
+.change-list{border-top:1px solid var(--rule)}
+.change{display:grid;grid-template-columns:40px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--rule-2)}
+.change .n{font-family:var(--mono);font-size:11px;color:var(--hot);font-weight:700;padding-top:4px}
+.change h4{margin:0 0 5px;font-size:14.5px;font-weight:650}
+.change p{margin:0;color:var(--ink-2);font-size:13px;line-height:1.7}
+
+/* ---------- 平台 ---------- */
+.plat-table{width:100%;border-collapse:collapse;border-top:1px solid var(--rule)}
+.plat-table th,.plat-table td{text-align:left;padding:18px 12px;border-bottom:1px solid var(--rule-2);font-size:13.5px;vertical-align:middle}
+.plat-table th{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--ink-3);font-weight:700}
+.plat-table td:first-child{font-weight:650}
+.plat-table .pkg{font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+.status{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;white-space:nowrap}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.status.main{color:var(--hot);font-weight:700}
+.status.exp{color:var(--ink-3)}
+.plat-note{margin-top:20px;font-size:12.5px;color:var(--ink-3);line-height:1.8;max-width:88ch}
+.plat-note b{color:var(--ink-2)}
+
+/* ---------- Footer ---------- */
+footer{padding:56px 0 40px}
+.foot-top{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end;justify-content:space-between;padding-bottom:26px;border-bottom:1px solid var(--rule)}
+.foot-title{font-family:var(--serif);font-size:30px;font-weight:600;margin:0}
+.foot-title em{font-style:normal;color:var(--hot)}
+.foot-links{display:flex;flex-wrap:wrap;gap:8px}
+.foot-links a{font-family:var(--mono);font-size:11.5px;padding:8px 14px;border:1px solid var(--rule);border-radius:999px;color:var(--ink-2);transition:border-color .15s ease,color .15s ease}
+.foot-links a:hover{border-color:var(--ink);color:var(--ink)}
+.foot-bottom{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;margin-top:22px;font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+
+/* ---------- 动效 ---------- */
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+
+/* ---------- 响应式 ---------- */
+@media(max-width:980px){
+  .hero .wrap{grid-template-columns:1fr;gap:40px}
+  .hero-art{min-height:320px}
+  .bigest-wrap{grid-template-columns:1fr;gap:36px}
+  .nav-links{display:none}
+  .milestone{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ms:nth-child(2){border-right:0}
+  .ms:nth-child(-n+2){border-bottom:1px solid var(--rule-2)}
+}
+@media(max-width:760px){
+  .wrap{padding:0 20px}
+  .hero{padding:64px 0 48px}
+  .section{padding:56px 0}
+  .cap-grid{grid-template-columns:1fr}
+  .cap:nth-child(even){padding-left:0;border-left:0}
+  .m-body{grid-template-columns:150px minmax(0,1fr);height:352px}
+  .m-hdr-right span:not(.keep){display:none}
+  .m-row{grid-template-columns:12px 22px minmax(0,1fr) 48px}
+  .m-row .auth,.m-row .date{display:none}
+  .m-row .note{display:none}
+  .m-filters .mini,.m-filters .fsel{display:none}
+  .specimen-note{margin-left:0;width:100%}
+  .mock-frame{padding:9px;border-radius:12px}
+  .sec-head{grid-template-columns:1fr;gap:8px}
+  .sec-num{font-size:40px}
+}
+@media(max-width:480px){
+  .nav-chip{display:none}
+  .hero-meta{grid-template-columns:1fr;gap:10px}
+  .scheme-switch{width:100%;justify-content:space-between}
+  .scheme-switch button{padding:0 10px;font-size:11px}
+  .m-body{grid-template-columns:1fr;height:auto}
+  .m-side{display:none}
+  .m-tabs .m-tab:not(.on){display:none}
+  .m-bar .m-cmp,.m-bar .m-swap,.m-bar .right{display:none}
+  .m-row{grid-template-columns:12px 22px minmax(0,1fr)}
+  .m-row .hash{display:none}
+  .milestone{grid-template-columns:1fr}
+  .ms{border-right:0;border-bottom:1px solid var(--rule-2)}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .reveal{opacity:1;transform:none;transition:none}
+  *{animation:none!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<!-- 导航 -->
+<nav class="site-nav" aria-label="主导航">
+  <div class="wrap">
+    <a class="nav-brand" href="#top" aria-label="GitDock 首页">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <circle class="dot" cx="6" cy="6" r="2.3"/><circle class="dot" cx="18" cy="7" r="2.3"/>
+        <circle class="dot" cx="6" cy="18" r="2.3"/><circle class="dot" cx="18" cy="18" r="2.3"/>
+        <path class="link" d="M8.3 6h6.4M6 8.3v7.4M18 9.3v6.4M8.3 18h6.4"/>
+      </svg>
+      GitDock
+    </a>
+    <span class="nav-chip">v1.0.0 · 正式版</span>
+    <div class="nav-links">
+      <a href="#overview" class="is-on">概览</a>
+      <a href="#schemes">界面方案</a>
+      <a href="#capabilities">能力</a>
+      <a href="#stable">1.0 亮点</a>
+      <a href="#platforms">平台</a>
+    </div>
+    <a class="nav-gh" href="https://github.com/zyTheGit/gitdock" target="_blank" rel="noopener">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.42 7.42 0 0 1 8 3.8c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+  </div>
+</nav>
+
+<!-- Hero -->
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <div class="hero-eyebrow reveal">
+        <span class="eyebrow">GitDock / 产品介绍 / 2026 · 12</span>
+        <span class="hero-flag">v1.0.0 正式稳定版</span>
+      </div>
+      <h1 class="reveal">把 Git 的历史，<br>画成一张<em>读得懂</em>的图。</h1>
+      <p class="hero-lead reveal">跨平台 Git 图谱桌面应用。查看提交历史与 diff、做多分支对比，也能在界面内完成常用 Git 操作 —— 从 0.x 的实验迭代走到 1.0，能力收敛、交互定稿，现在是稳定可用的正式版。</p>
+      <div class="hero-actions reveal">
+        <a class="btn btn-primary" href="#schemes">
+          看 1.0 的界面
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a class="btn btn-ghost" href="#stable">1.0 带来了什么</a>
+      </div>
+      <div class="hero-meta reveal">
+        <div><b>正式支持</b><span>Windows 10/11 x64</span></div>
+        <div><b>界面语言</b><span>简体中文 · English</span></div>
+        <div><b>能力规模</b><span>48 类写操作 · 65 个命令</span></div>
+      </div>
+    </div>
+    <div class="hero-art reveal" aria-hidden="true">
+      <div class="hero-seal"><div><b>1.0</b><span>STABLE</span></div></div>
+      <svg viewBox="0 0 460 420">
+        <path class="gl" d="M70 60 V360"/>
+        <path class="gl hot" d="M70 96 C70 150 200 130 200 184 V360"/>
+        <path class="gl" d="M70 200 C70 250 320 226 320 282 V360"/>
+        <path class="gl" d="M200 184 C200 210 320 226 320 282"/>
+        <circle class="gn hot" cx="70" cy="60" r="6"/><circle class="gn" cx="70" cy="96" r="5"/>
+        <circle class="gn" cx="70" cy="200" r="5"/><circle class="gn" cx="70" cy="300" r="5"/>
+        <circle class="gn hot" cx="200" cy="184" r="6"/><circle class="gn" cx="200" cy="300" r="5"/>
+        <circle class="gn" cx="320" cy="282" r="6"/><circle class="gn" cx="320" cy="360" r="5"/>
+        <text class="gt hot" x="88" y="64">HEAD → main</text>
+        <text class="gt" x="218" y="188">feature/ui-redesign</text>
+        <text class="gt" x="338" y="286">v1.0.0</text>
+        <text class="gt" x="88" y="304">a4dc78d</text>
+        <text class="gt" x="88" y="364">c71521e</text>
+      </svg>
+      <div class="hero-stamp">GIT GRAPH / 3 LANES</div>
+    </div>
+  </div>
+</header>
+
+<!-- 从 0.x 到 1.0 -->
+<div class="wrap">
+  <div class="milestone reveal" id="overview">
+    <div class="ms"><div class="ms-v">v0.1 — v0.2</div><div class="ms-t">能看图</div><div class="ms-d">图谱浏览、文件 diff、基础提交操作</div></div>
+    <div class="ms"><div class="ms-v">v0.3</div><div class="ms-t">能对比</div><div class="ms-d">多分支三点对比、远程管理、冲突处理</div></div>
+    <div class="ms"><div class="ms-v">v0.4</div><div class="ms-t">能日常用</div><div class="ms-d">一键同步、实时监听、安全二次确认</div></div>
+    <div class="ms now"><div class="ms-v">v1.0.0 · 现在</div><div class="ms-t">正式稳定版</div><div class="ms-d">三套界面方案定稿，能力收敛可用</div></div>
+  </div>
+</div>
+
+<!-- 界面方案 -->
+<section class="section" id="schemes">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">01</div>
+      <div>
+        <div class="sec-kicker">THREE UI SCHEMES · DARK / LIGHT</div>
+        <h2 class="sec-title">同一套能力，三种气质。</h2>
+        <p class="sec-lede">A 深岩 Slate 沉静克制，B 晨纸 Paper 温润通透，C 指挥舱 Deck 等宽方角、信息密度拉满。点击切换，下面这台样机使用的值就是 1.0 里 <span class="mono">uiSchemes.css</span> 的真实语义令牌。</p>
+      </div>
+    </div>
+    <div class="reveal">
+      <div class="specimen-top">
+        <div class="scheme-switch" role="group" aria-label="选择界面方案">
+          <button type="button" class="is-on" data-scheme="a" aria-pressed="true"><span class="swatch"></span>A 深岩</button>
+          <button type="button" data-scheme="b" aria-pressed="false"><span class="swatch"></span>B 晨纸</button>
+          <button type="button" data-scheme="c" aria-pressed="false"><span class="swatch"></span>C 指挥舱</button>
+        </div>
+        <div class="tone-switch" role="group" aria-label="选择深浅主题">
+          <button type="button" class="is-on" data-tone="dark" aria-pressed="true">深色</button>
+          <button type="button" data-tone="light" aria-pressed="false">浅色</button>
+        </div>
+        <div class="specimen-note" id="schemeNote">当前：A 深岩 Slate · 深色基线</div>
+      </div>
+
+      <div class="mock-frame" data-scheme="a">
+        <div class="mock" id="mock" data-scheme="a" data-tone="dark">
+          <div class="mock-title"><span>GitDock</span><span class="wc">— □ ×</span></div>
+          <!-- 仓库切换行 -->
+          <div class="m-hdr">
+            <span class="m-repo">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 8v8M8 6h5a5 5 0 0 1 5 5v-2"/></svg>
+              git-graph <span class="caret">▾</span>
+            </span>
+            <span class="m-hdr-right">
+              <span class="keep">⌕ 搜索 <kbd>Ctrl /</kbd></span>
+              <span class="keep">⌘ 命令面板 <kbd>Ctrl K</kbd></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2.8 2.8-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21h-4v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1L4.2 17l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3v-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8L4.2 7 7 4.2l.1.1a1.6 1.6 0 0 0 1.8.3A1.6 1.6 0 0 0 10 3.2V3h4v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1L19.8 7l-.1.1a1.6 1.6 0 0 0-.3 1.8 1.6 1.6 0 0 0 1.5 1H21v4h-.2a1.6 1.6 0 0 0-1.4 1Z"/></svg>
+            </span>
+          </div>
+          <!-- 分支 / 工作区 / 三态 -->
+          <div class="m-ctx">
+            <span>
+              <span class="m-branch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M6 7v10M8 5h4a6 6 0 0 1 6 6"/></svg>main</span>
+              <span class="m-badge">● 工作区 · 已修改 10 / 未跟踪 2</span>
+            </span>
+            <span class="m-modes"><span class="on">图谱</span><span>暂存区 <i class="n">12</i></span><span>对比</span></span>
+            <span class="m-pal"></span>
+          </div>
+          <div class="m-body">
+            <aside class="m-side">
+              <div class="m-filter">⌕ 过滤分支与标签... <kbd>Ctrl F</kbd></div>
+              <div class="m-group">
+                <h5><span class="arw">▾</span>本地分支 <em>1</em><span class="act">新建分支</span></h5>
+                <div class="m-ref on"><span class="shape"></span>main<span class="head">HEAD</span></div>
+              </div>
+              <div class="m-group">
+                <h5><span class="arw">▾</span>远程分支 <em>1</em><span class="act">管理远程</span></h5>
+                <div class="m-ref"><span class="shape remote"></span>origin/main</div>
+              </div>
+              <div class="m-group">
+                <h5><span class="arw">▸</span>标签 <em>28</em></h5>
+              </div>
+              <div class="m-group">
+                <h5><span class="arw">▸</span>Worktree <em>1</em><span class="act">新建 ↻</span></h5>
+              </div>
+            </aside>
+            <div class="m-main">
+              <!-- BASE / COMPARE 对比栏 -->
+              <div class="m-bar">
+                <span class="m-base">BASE <b>main</b> 0b838179 <i class="x">×</i></span>
+                <span class="m-ws">工作区</span>
+                <span class="m-swap">⇄</span>
+                <span class="m-cmp">COMPARE 未选择</span>
+                <span class="right">工作区</span>
+              </div>
+              <!-- 提交过滤栏 -->
+              <div class="m-filters">
+                <span class="fb on">当前分支相关</span><span class="fb">仅本地</span><span class="fb">全量</span>
+                <span class="fsel">引用过滤 <span class="arw">▾</span></span>
+                <span class="spacer mini"><b>仅主线</b> · 200 条 · 可继续加载 · 多选 ⤢</span>
+              </div>
+              <div class="m-workspace"><b>⌄ 工作区更改</b><span class="cnt">12 个文件，未暂存 10 未跟踪 2</span><span class="cta">进入暂存区 →</span></div>
+              <div class="m-list">
+                <div class="m-row sel">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3.5" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">修复：上游配置触发 generation 失效、快捷键展示与字号统一</span><span class="rb">HEAD → main</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/18 10:50</span><span class="hash">0b83817</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">重构：暂存区支持跨列拖拽与左右调宽（v1.6）</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/18 10:11</span><span class="hash">e7efc72b</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">重构：UI 重构定稿 v1.3（三套方案 / 图标统一 / 状态栏 fetch）</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/18 09:28</span><span class="hash">0822ba5f</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">修复：工作区指纹词不写入命令日志与调试终端</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/17 10:11</span><span class="hash">5ee7885b</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">修复：侧栏 Worktree 分区展开后节点不可见与行缩进对齐</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/17 10:11</span><span class="hash">d199925</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><path d="M8 0 V24 M8 12 H18" stroke="var(--lane-1)" fill="none"/><line x1="18" y1="0" x2="18" y2="24" stroke="var(--lane-2)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/><circle cx="18" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-2)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">发布：v0.4.0</span><span class="rb">origin/main</span><span class="rb tagg">v0.4.0</span><span class="note"># 新功能 · 删除操作支持制服…</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/16 15:24</span><span class="hash">a4dc78d</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">清理：移除未使用 h8n key shell Sync</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/16 15:20</span><span class="hash">eef7d3e</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">文档：同步 v0.4.0 发布基线与本轮变更摘要</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/16 15:15</span><span class="hash">2689546</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">功能：删除二次确认、精准切换提示、一键同步、工作区实时监听与项目配置复制…</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/16 15:12</span><span class="hash">7e5e674</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">修复：升级 serde_json 至 1.0.157 修复 R…</span><span class="rb tagg">v0.3.13</span><span class="note"># 发布：v0.3.13 · 单文件历史…</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/16 11:42</span><span class="hash">72d8e2c</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">发布：v0.3.13</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/16 11:20</span><span class="hash">c71521e</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">文档：同步 v0.3.13 发布基线与本轮变更摘要</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/16 11:17</span><span class="hash">0d10f1d</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="8" y1="0" x2="8" y2="24" stroke="var(--lane-1)"/><circle cx="8" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">文档与修复：调整验收口径、更新 P0 自动化验收记录并修复合并收尾问题</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/16 11:09</span><span class="hash">517e20f</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><path d="M8 0 V24 M8 17 H18" stroke="var(--lane-1)" fill="none"/><line x1="18" y1="0" x2="18" y2="24" stroke="var(--lane-2)"/><circle cx="8" cy="17" r="3" fill="var(--surface)" stroke="var(--lane-1)" stroke-width="2"/><circle cx="18" cy="17" r="3" fill="var(--surface)" stroke="var(--lane-2)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">合并：多 remote 管理与显式远程选择（ADR-0041）</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/16 10:53</span><span class="hash">2aef7a4</span>
+                </div>
+                <div class="m-row">
+                  <span class="arw">›</span>
+                  <span class="lane"><svg viewBox="0 0 24 24" preserveAspectRatio="none" aria-hidden="true"><line x1="18" y1="0" x2="18" y2="24" stroke="var(--lane-2)"/><circle cx="18" cy="12" r="3" fill="var(--surface)" stroke="var(--lane-2)" stroke-width="2"/></svg></span>
+                  <span class="msg"><span class="t">功能：多 remote 管理与显式远程选择（ADR-0041）</span></span>
+                  <span class="auth">zyTheGit</span><span class="date">2026/12/16 10:53</span><span class="hash">8af7b7b</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="m-sb">
+            <span class="l">
+              <button type="button" class="m-panel-toggle" id="sideToggle" aria-label="展开或收起左侧栏" title="展开 / 收起左侧栏" aria-pressed="true">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+              </button>
+              <span class="sync">⑂ main <span class="up">↑6</span> <span class="caret2">▾</span></span>
+            </span>
+            <span class="r"><span>git 2.83.0</span><span>Windows 2</span><span>windows-x86_64</span><span><i class="dot"></i>监听已开启</span><span>缓存 108%</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="specimen-caption">
+        <span id="capToken"><b>强调色</b> #6ba0ff</span>
+        <span id="capFont"><b>界面字体</b> Segoe UI Variable Text</span>
+        <span id="capRadius"><b>圆角</b> 10px / 6px</span>
+        <span><b>令牌来源</b> src/styles/uiSchemes.css</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 能力 -->
+<section class="section" id="capabilities">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">02</div>
+      <div>
+        <div class="sec-kicker">WHAT YOU CAN DO</div>
+        <h2 class="sec-title">从「看见」到「改完」，一个窗口。</h2>
+        <p class="sec-lede">只读浏览与写操作严格分离：Git 对象解析、遍历与 diff 只在读取层；写操作走白名单与 Gate，所有跨进程能力经受限 DTO 与 Tauri command 暴露。</p>
+      </div>
+    </div>
+    <div class="cap-grid">
+      <article class="cap reveal">
+        <div class="ci"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M8 5h4a6 6 0 0 1 6 6v-1M8 19h4a6 6 0 0 0 6-6"/></svg></div>
+        <div><h3>提交图谱与并排 diff</h3><p>分页图谱、8 色泳道、节点悬浮卡；文件 diff 按需加载语法高亮，工作区更改作为首行入口直达暂存区。</p><div class="tags"><span>分页缓存</span><span>Blame</span><span>单文件历史</span><span>Shiki</span></div></div>
+      </article>
+      <article class="cap reveal">
+        <div class="ci"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7M4 12h11M4 19h7M15 5l5 3-5 3M18 15v5M15 17h6"/></svg></div>
+        <div><h3>多分支对比</h3><p>任选两个引用，或在图谱里 Ctrl/Cmd + 点击两个提交。两点快照与三点 diff 自由切换，自动定位 merge-base。</p><div class="tags"><span>按提交 / 按文件</span><span>cherry-pick 等价识别</span><span>撞车预警</span><span>外部对比工具</span></div></div>
+      </article>
+      <article class="cap reveal">
+        <div class="ci"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5"/></svg></div>
+        <div><h3>暂存、提交与提交级操作</h3><p>文件级与 hunk 级暂存 / 取消 / 丢弃，提交与 amend；单条或批量 cherry-pick、revert、reset，Reflog 恢复视图只读。</p><div class="tags"><span>hunk 级</span><span>跨列拖拽</span><span>提交模板</span><span>批量序列</span></div></div>
+      </article>
+      <article class="cap reveal">
+        <div class="ci"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+        <div><h3>分支、标签、Stash 与 Worktree</h3><p>切换、创建、重命名、安全删除；轻量 / 附注标签；stash 保存与预览；worktree 列表、创建与标签页内打开。</p><div class="tags"><span>路径相交提示</span><span>远程跟踪检出</span><span>二次确认</span></div></div>
+      </article>
+      <article class="cap reveal">
+        <div class="ci"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 20h10M7 9l2 2-2 2M12 13h4"/></svg></div>
+        <div><h3>命令面板与内置终端</h3><p>Ctrl/Cmd+K 统一检索并执行高频操作；底部多标签面板内置 Shell 与 Git 命令日志，支持全屏、面板调宽与跨标签保活。</p><div class="tags"><span>Ctrl K</span><span>LazyGit / Shell</span><span>命令日志</span></div></div>
+      </article>
+      <article class="cap reveal">
+        <div class="ci"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></div>
+        <div><h3>远程同步与冲突处理</h3><p>fetch / pull / push 与首推设上游、prune、force-with-lease；merge / rebase 冲突用 Ours / Them / 标记已解决收尾，绝不自动 abort 或 skip。</p><div class="tags"><span>多 remote</span><span>一键同步</span><span>安全强推</span></div></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 1.0 亮点 -->
+<section class="section" id="stable">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">03</div>
+      <div>
+        <div class="sec-kicker">WHY 1.0 · STABLE RELEASE</div>
+        <h2 class="sec-title">1.0，意味着什么。</h2>
+        <p class="sec-lede">从 0.x 到 1.0，不是功能堆砌的终点，而是「可以放心天天用」的起点：界面交互定稿、写操作收紧、默认行为更保守。</p>
+      </div>
+    </div>
+    <div class="bigest-wrap">
+      <div class="bigest-side reveal">
+        <div class="ms-v mono" style="color:var(--hot);font-weight:700;letter-spacing:.1em">CURRENT RELEASE</div>
+        <div class="ver-big">v<em>1.0</em>.0</div>
+        <p>三套界面方案与深浅主题完成定稿并通过对比度门禁；45 个图标统一规格；写操作收敛到白名单与 Gate。能力范围清晰、边界明确。</p>
+        <div class="stability">
+          <div><b>48</b><span>类写操作</span></div>
+          <div><b>65</b><span>个 IPC 命令</span></div>
+          <div><b>3</b><span>套界面方案</span></div>
+          <div><b>2</b><span>种界面语言</span></div>
+        </div>
+        <div class="adr" style="margin-top:22px;font-family:var(--mono);font-size:11px;color:var(--ink-3);border-left:2px solid var(--hot);padding-left:14px;line-height:1.9">
+          正式支持：Windows 10/11 x64<br>
+          实验构建：Ubuntu 22.04 / macOS Apple Silicon<br>
+          界面规范：docs/design/ui-redesign-directions.md
+        </div>
+      </div>
+      <div class="change-list reveal">
+        <div class="change"><div class="n">01</div><div><h4>界面交互定稿</h4><p>A 深岩 / B 晨纸 / C 指挥舱三套方案落地，深浅主题跟随系统；语义令牌统一，全局对比度校验接入发版门禁。</p></div></div>
+        <div class="change"><div class="n">02</div><div><h4>写操作更保守</h4><p>危险操作补删除二次确认（含强制 / 远程）；切换分支仅在 dirty 路径相交时提示；冲突收尾绝不自动 abort 或 skip。</p></div></div>
+        <div class="change"><div class="n">03</div><div><h4>日常操作更顺手</h4><p>顶栏一键同步 / 推送、1 秒工作区指纹监听、暂存区清空自动关闭；项目级 Git 配置可批量复制到多个仓库。</p></div></div>
+        <div class="change"><div class="n">04</div><div><h4>一致性与可访问性</h4><p>45 个图标统一 viewBox 与描边规格；焦点态、高对比度与减少动效全方案覆盖；命令面板 Ctrl/Cmd+K 统一入口。</p></div></div>
+        <div class="change"><div class="n">05</div><div><h4>质量门禁全绿</h4><p>版本一致性、i18n、对比度、IPC 契约、行数上限、单元测试、构建、Rust fmt / clippy / test 全部通过后才发布。</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 平台 -->
+<section class="section" id="platforms">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-num">04</div>
+      <div>
+        <div class="sec-kicker">PLATFORM SUPPORT</div>
+        <h2 class="sec-title">在哪儿能用。</h2>
+        <p class="sec-lede">1.0 的正式支持目标是 Windows 10/11 x64；Linux 与 macOS 提供实验构建，等待原生实机验收后再提升支持级别。</p>
+      </div>
+    </div>
+    <div class="reveal">
+      <table class="plat-table">
+        <thead><tr><th>平台</th><th>安装包</th><th>状态</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>Windows 10/11 x64</td><td class="pkg">.exe (NSIS)</td><td><span class="status main">正式支持</span></td><td>未签名；SmartScreen 提示时选「更多信息」→「仍要运行」</td></tr>
+          <tr><td>Ubuntu 22.04 x86_64</td><td class="pkg">.deb</td><td><span class="status exp">实验构建</span></td><td>需原生环境验证 WebKitGTK 运行时依赖</td></tr>
+          <tr><td>macOS Apple Silicon</td><td class="pkg">.dmg</td><td><span class="status exp">实验构建</span></td><td>未签名；首次打开需右键「打开」或 xattr -cr</td></tr>
+        </tbody>
+      </table>
+      <p class="plat-note">系统需安装 <b>Git 2.30 以上</b>；版本更低时仍可浏览仓库，写操作会禁用。每次启动自动检查一次更新，状态栏出现「更新」入口；手动检查与跳过版本在「设置 → 关于」。</p>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="wrap">
+    <div class="foot-top">
+      <h2 class="foot-title">GitDock <em>1.0</em></h2>
+      <div class="foot-links">
+        <a href="https://github.com/zyTheGit/gitdock" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/zyTheGit/gitdock/releases" target="_blank" rel="noopener">下载 v1.0.0</a>
+        <a href="https://github.com/zyTheGit/gitdock/issues" target="_blank" rel="noopener">反馈问题</a>
+        <a href="#top">回到顶部 ↑</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>GITDOCK · v1.0.0 STABLE · 2026-12</span>
+      <span>TAURI 2 · REACT 18 · RUST WORKSPACE</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  // 方案配置：值来自 src/styles/uiSchemes.css，切换跟随真实基线主题
+  var SCHEMES = {
+    a:{name:'A 深岩 Slate',base:'dark',accent:{dark:'#6ba0ff',light:'#2b63dd'},font:'Segoe UI Variable Text',radius:'10px / 6px'},
+    b:{name:'B 晨纸 Paper',base:'light',accent:{dark:'#4cc5d1',light:'#0d7480'},font:'Segoe UI Variable Text',radius:'15px / 9px'},
+    c:{name:'C 指挥舱 Deck',base:'dark',accent:{dark:'#c9f26a',light:'#3f5c06'},font:'Cascadia Mono',radius:'7px / 4px'}
+  };
+  var mock = document.getElementById('mock');
+  var frame = document.querySelector('.mock-frame');
+  var note = document.getElementById('schemeNote');
+  var capToken = document.getElementById('capToken');
+  var capFont = document.getElementById('capFont');
+  var capRadius = document.getElementById('capRadius');
+  var schemeBtns = Array.prototype.slice.call(document.querySelectorAll('.scheme-switch button'));
+  var toneBtns = Array.prototype.slice.call(document.querySelectorAll('.tone-switch button'));
+  var current = 'a';
+
+  function setTone(tone){
+    mock.setAttribute('data-tone', tone);
+    toneBtns.forEach(function(b){
+      var on = b.getAttribute('data-tone') === tone;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    renderCaption();
+  }
+  function setScheme(scheme){
+    current = scheme;
+    mock.setAttribute('data-scheme', scheme);
+    frame.setAttribute('data-scheme', scheme);
+    schemeBtns.forEach(function(b){
+      var on = b.getAttribute('data-scheme') === scheme;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    // 切换方案时回到该方案的基线主题，与 uiSchemes.css 行为一致
+    setTone(SCHEMES[scheme].base);
+  }
+  function renderCaption(){
+    var s = SCHEMES[current];
+    var tone = mock.getAttribute('data-tone');
+    note.textContent = '当前：' + s.name + ' · ' + (tone === 'dark' ? '深色' : '浅色');
+    capToken.innerHTML = '<b>强调色</b> ' + s.accent[tone];
+    capFont.innerHTML = '<b>界面字体</b> ' + s.font;
+    capRadius.innerHTML = '<b>圆角</b> ' + s.radius;
+  }
+  schemeBtns.forEach(function(b){ b.addEventListener('click', function(){ setScheme(b.getAttribute('data-scheme')); }); });
+  toneBtns.forEach(function(b){ b.addEventListener('click', function(){ setTone(b.getAttribute('data-tone')); }); });
+  renderCaption();
+
+  // 左下角展开 / 收起左侧栏
+  var sideToggle = document.getElementById('sideToggle');
+  if (sideToggle){
+    sideToggle.addEventListener('click', function(){
+      var hidden = mock.classList.toggle('side-hidden');
+      sideToggle.setAttribute('aria-pressed', String(!hidden));
+    });
+  }
+
+  // 入场动效
+  var items = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, {threshold:0.08, rootMargin:'0px 0px -30px 0px'});
+    items.forEach(function(el){ io.observe(el); });
+  } else {
+    items.forEach(function(el){ el.classList.add('in'); });
+  }
+
+  // 导航高亮
+  var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
+  var targets = links.map(function(a){ return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+  if ('IntersectionObserver' in window && targets.length){
+    var navIo = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting){
+          links.forEach(function(a){ a.classList.toggle('is-on', a.getAttribute('href') === '#' + e.target.id); });
+        }
+      });
+    }, {rootMargin:'-45% 0px -50% 0px'});
+    targets.forEach(function(t){ navIo.observe(t); });
+  }
+})();
+</script>
+</body>
+</html>
