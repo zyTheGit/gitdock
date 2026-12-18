@@ -202,10 +202,7 @@
   z-index: 60;
 }
 
-/* 搜索弹框略高于视口中心，接近常见搜索框的位置。 */
-.search-backdrop {
-  padding-bottom: 10vh;
-}
+/* 提交搜索弹框与命令面板统一距顶位置，见 refinement.css 的 .search-backdrop 规则。 */
 
 .compare-modal,
 .settings-dialog {

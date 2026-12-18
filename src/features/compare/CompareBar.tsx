@@ -1,3 +1,4 @@
+import { Icon } from "../../assets/icons";
 import { useI18n } from "../../i18n";
 import { shortOid } from "../../shared/format";
 import { Modal } from "../../shared/Modal";
@@ -74,7 +75,7 @@ function Slot({
             onClick={onClear}
             aria-label={t("compare.clearSlot", { title })}
           >
-            <span aria-hidden="true">×</span>
+            <Icon name="close" />
           </button>
         )}
         <button
@@ -126,7 +127,7 @@ export function CompareBar({
         title={t("compare.swapSides")}
         aria-label={t("compare.swapSides")}
       >
-        <span aria-hidden="true">⇄</span>
+        <Icon name="swap" />
       </button>
       <Slot
         title={t("compare.slotCompare")}

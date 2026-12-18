@@ -4,10 +4,13 @@ import App from "./App";
 import { initI18n } from "./i18n";
 import { ipc } from "./shared/ipc";
 import { installNativeContextMenuGuard } from "./shared/nativeContextMenu";
+import { getThemePreference, getUiScheme } from "./shared/theme";
 import "./styles.css";
 
-const savedTheme = localStorage.getItem("gitdock.theme");
-if (savedTheme === "light" || savedTheme === "dark") {
+// 首帧前写入界面风格与主题覆盖：缺省风格 A，主题为 system 时不写 data-theme（跟随系统）。
+document.documentElement.dataset.uiScheme = getUiScheme();
+const savedTheme = getThemePreference();
+if (savedTheme !== "system") {
   document.documentElement.dataset.theme = savedTheme;
 }
 

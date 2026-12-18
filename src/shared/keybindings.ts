@@ -18,7 +18,8 @@ export type BindableAction =
   | "app.search"
   | "app.refresh"
   | "view.graph"
-  | "view.staging";
+  | "view.staging"
+  | "view.compare";
 
 export const BINDABLE_ACTIONS: readonly BindableAction[] = [
   "app.commandPalette",
@@ -30,10 +31,11 @@ export const BINDABLE_ACTIONS: readonly BindableAction[] = [
   "app.refresh",
   "view.graph",
   "view.staging",
+  "view.compare",
 ];
 
 export const DEFAULT_BINDINGS: Record<BindableAction, string> = {
-  "app.commandPalette": "Ctrl+Shift+p",
+  "app.commandPalette": "Ctrl+k",
   "terminal.toggle": "Ctrl+`",
   "zoom.in": "Ctrl+=",
   "zoom.out": "Ctrl+-",
@@ -42,6 +44,7 @@ export const DEFAULT_BINDINGS: Record<BindableAction, string> = {
   "app.refresh": "F5",
   "view.graph": "Alt+1",
   "view.staging": "Alt+2",
+  "view.compare": "Alt+3",
 };
 
 /**

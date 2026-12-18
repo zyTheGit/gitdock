@@ -10,6 +10,10 @@ const steps = [
   { name: '版本号一致性', command: 'node', args: ['scripts/version.mjs', '--check'] },
   // i18n 门禁：zh/en 资源同构、使用的 key 必须定义、硬编码中文扫描。
   { name: 'i18n 完整性', command: 'node', args: ['scripts/check-i18n.mjs'] },
+  // 设计令牌对比度：三套方案 × 深/浅共 6 组按 WCAG 2.1 校验文本/强调/语义/泳道色。
+  { name: '设计令牌对比度', command: 'node', args: ['scripts/check-contrast.mjs'] },
+  // 图标统一门禁：所有 SVG 图标共用 24×24 / 1.7 描边，禁止字符字形混排。
+  { name: '图标规格一致性', command: 'node', args: ['scripts/check-icons.mjs'] },
   // IPC 门禁：Tauri 命令名/实参写错只在运行时抛错，编译期完全无感。
   { name: 'IPC 契约', command: 'node', args: ['scripts/check-ipc-args.mjs'] },
   // 文件行数上限：对齐 AGENTS.md 的 600 行物理行硬规则。

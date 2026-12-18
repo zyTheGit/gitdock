@@ -42,6 +42,10 @@ import { branch } from "./branch";
 import { remote } from "./remote";
 import { tag } from "./tag";
 import { info } from "./info";
+import { close } from "./close";
+import { plus } from "./plus";
+import { swap } from "./swap";
+import { dock } from "./dock";
 
 /**
  * 应用内所有 SVG 图标的注册表。单个图标定义在同目录的独立文件中；图标统一
@@ -89,6 +93,10 @@ const ICONS = {
   remote,
   tag,
   info,
+  close,
+  plus,
+  swap,
+  dock,
 } satisfies Record<string, IconSpec>;
 
 export type IconName = keyof typeof ICONS;

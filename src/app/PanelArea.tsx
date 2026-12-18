@@ -68,7 +68,6 @@ export function PanelArea({
       terminalShortcut={terminalShortcut}
       onCollapse={panel.collapse}
       onTabChange={panel.selectTab}
-      onOpenTab={panel.openTab}
       terminalView={
         <>
           {terminals.map((slot) => {

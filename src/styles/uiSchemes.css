@@ -1,0 +1,452 @@
+/* 三套界面方案（A 深岩 Slate / B 晨纸 Paper / C 指挥舱 Deck）的语义令牌定义。
+ * 由根节点 data-ui-scheme + data-theme + prefers-color-scheme 组合选择；令牌契约见 docs/design/ui-redesign-v1-implementation.md。
+ *
+ * 选择器约定：
+ * - 缺省（无 data-ui-scheme 属性）等同 A，避免首帧闪错；
+ * - A / C 以深色为基线，prefers-color-scheme: light 且未强制 data-theme="dark" 时切浅色；
+ * - B 以浅色为基线，prefers-color-scheme: dark 且未强制 data-theme="light" 时切深色；
+ * - data-theme="light" | "dark" 强制覆盖，优先级高于基线与媒体查询。
+ * 组件不得写死浅/深色值，一律消费这里的语义令牌。 */
+
+/* =====================================================================
+ * 方向令牌：字体、密度、圆角
+ * ===================================================================== */
+
+/* A 深岩 Slate（缺省即 A） */
+:root:not([data-ui-scheme="b"]):not([data-ui-scheme="c"]),
+:root[data-ui-scheme="a"] {
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+  --row-h: 34px;
+  --row-fs: 13px;
+  --ref-h: 28px;
+  --btn-h: 28px;
+  --hdr-h: 40px;
+  --ctx-h: 36px;
+  --sb-h: 24px;
+  --drawer-h: 28px;
+  --pad-x: 14px;
+  --side-w: 222px;
+  --insp-w: 286px;
+  --stg-left-w: 286px;
+  --cmp-left-w: 276px;
+  --diff-lh: 20px;
+  --diff-fs: 11.5px;
+  --win-r: 12px;
+  --brand-r: 6px;
+  --lane-w: 1.6;
+  --r-sm: 5px;
+  --r-md: 6px;
+  --r-lg: 10px;
+}
+
+/* B 晨纸 Paper */
+:root[data-ui-scheme="b"] {
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
+  --row-h: 36px;
+  --row-fs: 13.5px;
+  --ref-h: 32px;
+  --btn-h: 30px;
+  --hdr-h: 46px;
+  --ctx-h: 42px;
+  --sb-h: 26px;
+  --drawer-h: 30px;
+  --pad-x: 18px;
+  --side-w: 226px;
+  --insp-w: 298px;
+  --stg-left-w: 290px;
+  --cmp-left-w: 282px;
+  --diff-lh: 21px;
+  --diff-fs: 11.5px;
+  --win-r: 16px;
+  --brand-r: 8px;
+  --lane-w: 1.75;
+  --r-sm: 7px;
+  --r-md: 9px;
+  --r-lg: 14px;
+}
+
+/* C 指挥舱 Deck */
+:root[data-ui-scheme="c"] {
+  --font-ui: "Cascadia Mono", "JetBrains Mono", "Sarasa Mono SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", Consolas, "Courier New", monospace;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", "Sarasa Mono SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", Consolas, monospace;
+  --row-h: 30px;
+  --row-fs: 12.5px;
+  --ref-h: 25px;
+  --btn-h: 26px;
+  --hdr-h: 34px;
+  --ctx-h: 32px;
+  --sb-h: 22px;
+  --drawer-h: 26px;
+  --pad-x: 12px;
+  --side-w: 216px;
+  --insp-w: 280px;
+  --stg-left-w: 280px;
+  --cmp-left-w: 270px;
+  --diff-lh: 19px;
+  --diff-fs: 11px;
+  --win-r: 6px;
+  --brand-r: 3px;
+  --lane-w: 1.6;
+  --r-sm: 3px;
+  --r-md: 4px;
+  --r-lg: 6px;
+}
+
+/* =====================================================================
+ * A 深岩 Slate：深色基线（缺省即 A）
+ * ===================================================================== */
+:root:not([data-ui-scheme="b"]):not([data-ui-scheme="c"]),
+:root[data-ui-scheme="a"] {
+  color-scheme: dark;
+  --canvas: #101216;
+  --surface: #16191f;
+  --surface-2: #1c2028;
+  --overlay: #222733;
+  --line: rgba(255, 255, 255, 0.075);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --text: #e9ecf2;
+  --text-2: #9aa3b2;
+  --text-3: #7f8898;
+  --accent: #6ba0ff;
+  --accent-ink: #061021;
+  --accent-soft: rgba(91, 147, 255, 0.15);
+  --accent-line: rgba(91, 147, 255, 0.45);
+  --add: #57cc94;
+  --add-bg: rgba(87, 204, 148, 0.13);
+  --del: #ff7d88;
+  --del-bg: rgba(255, 125, 136, 0.13);
+  --warn: #e8b453;
+  --warn-bg: rgba(232, 180, 83, 0.13);
+  --lane-1: #6ea8ff;
+  --lane-2: #f0a35e;
+  --lane-3: #62c99a;
+  --lane-4: #c79bf2;
+  --lane-5: #e8d46e;
+  --lane-6: #5fd3dc;
+  --lane-7: #f08fae;
+  --lane-8: #a5a6f5;
+  --row-hover: rgba(255, 255, 255, 0.04);
+  --sel-bg: linear-gradient(90deg, rgba(91, 147, 255, 0.18), rgba(91, 147, 255, 0.05) 62%, transparent);
+  --backdrop: rgba(4, 6, 10, 0.55);
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --focus-ring: rgba(91, 147, 255, 0.26);
+  --diff-bg: var(--surface);
+}
+
+/* A 跟随系统：浅色 */
+@media (prefers-color-scheme: light) {
+  :root:not([data-ui-scheme="b"]):not([data-ui-scheme="c"]):not([data-theme="dark"]),
+  :root[data-ui-scheme="a"]:not([data-theme="dark"]) {
+    color-scheme: light;
+    --canvas: #f3f4f7;
+    --surface: #ffffff;
+    --surface-2: #f1f3f7;
+    --overlay: #ffffff;
+    --line: #e3e6ed;
+    --line-strong: #cdd3de;
+    --text: #191c22;
+    --text-2: #566070;
+    --text-3: #667080;
+    --accent: #2b63dd;
+    --accent-ink: #ffffff;
+    --accent-soft: #e4ecfc;
+    --accent-line: #a9c3f5;
+    --add: #1a7f45;
+    --add-bg: #e3f4ea;
+    --del: #c2333f;
+    --del-bg: #fbe8ea;
+    --warn: #8a5a00;
+    --warn-bg: #fbf0dc;
+    --lane-1: #3f7bd9;
+    --lane-2: #c47a2e;
+    --lane-3: #3f9463;
+    --lane-4: #9a6fd0;
+    --lane-5: #a38a22;
+    --lane-6: #2f96a3;
+    --lane-7: #cc6489;
+    --lane-8: #7377d6;
+    --row-hover: rgba(20, 30, 50, 0.035);
+    --sel-bg: linear-gradient(90deg, rgba(43, 99, 221, 0.13), rgba(43, 99, 221, 0.04) 62%, transparent);
+    --backdrop: rgba(20, 26, 38, 0.35);
+    --shadow: 0 24px 64px rgba(20, 28, 45, 0.22);
+    --focus-ring: rgba(91, 147, 255, 0.26);
+    --diff-bg: var(--surface);
+  }
+}
+
+/* A 强制浅色 */
+:root:not([data-ui-scheme="b"]):not([data-ui-scheme="c"])[data-theme="light"],
+:root[data-ui-scheme="a"][data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f3f4f7;
+  --surface: #ffffff;
+  --surface-2: #f1f3f7;
+  --overlay: #ffffff;
+  --line: #e3e6ed;
+  --line-strong: #cdd3de;
+  --text: #191c22;
+  --text-2: #566070;
+  --text-3: #667080;
+  --accent: #2b63dd;
+  --accent-ink: #ffffff;
+  --accent-soft: #e4ecfc;
+  --accent-line: #a9c3f5;
+  --add: #1a7f45;
+  --add-bg: #e3f4ea;
+  --del: #c2333f;
+  --del-bg: #fbe8ea;
+  --warn: #8a5a00;
+  --warn-bg: #fbf0dc;
+  --lane-1: #3f7bd9;
+  --lane-2: #c47a2e;
+  --lane-3: #3f9463;
+  --lane-4: #9a6fd0;
+  --lane-5: #a38a22;
+  --lane-6: #2f96a3;
+  --lane-7: #cc6489;
+  --lane-8: #7377d6;
+  --row-hover: rgba(20, 30, 50, 0.035);
+  --sel-bg: linear-gradient(90deg, rgba(43, 99, 221, 0.13), rgba(43, 99, 221, 0.04) 62%, transparent);
+  --backdrop: rgba(20, 26, 38, 0.35);
+  --shadow: 0 24px 64px rgba(20, 28, 45, 0.22);
+  --focus-ring: rgba(91, 147, 255, 0.26);
+  --diff-bg: var(--surface);
+}
+
+/* =====================================================================
+ * B 晨纸 Paper：浅色基线
+ * ===================================================================== */
+:root[data-ui-scheme="b"] {
+  color-scheme: light;
+  --canvas: #f4f1ea;
+  --surface: #fffdf8;
+  --surface-2: #f6f2e9;
+  --overlay: #fffdf8;
+  --line: #e6e0d3;
+  --line-strong: #d2cab9;
+  --text: #24262b;
+  --text-2: #626871;
+  --text-3: #666d77;
+  --accent: #0d7480;
+  --accent-ink: #ffffff;
+  --accent-soft: #dff0f1;
+  --accent-line: #9ed0d5;
+  --add: #1b8048;
+  --add-bg: #e3f3e9;
+  --del: #bd3b3b;
+  --del-bg: #fbe9e6;
+  --warn: #8f6210;
+  --warn-bg: #faf0da;
+  --lane-1: #2f7fd0;
+  --lane-2: #c07430;
+  --lane-3: #3f9663;
+  --lane-4: #9a6fcf;
+  --lane-5: #9e8a2c;
+  --lane-6: #2a94a1;
+  --lane-7: #c8688b;
+  --lane-8: #7075d4;
+  --row-hover: rgba(36, 38, 43, 0.038);
+  --sel-bg: var(--surface);
+  --backdrop: rgba(40, 34, 24, 0.32);
+  --shadow: 0 4px 10px rgba(60, 48, 30, 0.06), 0 18px 44px rgba(60, 48, 30, 0.14);
+  --focus-ring: var(--accent-soft);
+  --diff-bg: var(--surface);
+}
+
+/* B 跟随系统：深色 */
+@media (prefers-color-scheme: dark) {
+  :root[data-ui-scheme="b"]:not([data-theme="light"]) {
+    color-scheme: dark;
+    --canvas: #0e131a;
+    --surface: #141b24;
+    --surface-2: #1a222d;
+    --overlay: #1c2531;
+    --line: #26303d;
+    --line-strong: #38465a;
+    --text: #e8edf3;
+    --text-2: #9aa7b8;
+    --text-3: #7d8b9d;
+    --accent: #4cc5d1;
+    --accent-ink: #04232a;
+    --accent-soft: rgba(76, 197, 209, 0.15);
+    --accent-line: rgba(76, 197, 209, 0.45);
+    --add: #58c98b;
+    --add-bg: rgba(88, 201, 139, 0.13);
+    --del: #f27878;
+    --del-bg: rgba(242, 120, 120, 0.13);
+    --warn: #e5b45a;
+    --warn-bg: rgba(229, 180, 90, 0.13);
+    --lane-1: #6ea8ff;
+    --lane-2: #f0a35e;
+    --lane-3: #62c99a;
+    --lane-4: #c79bf2;
+    --lane-5: #e8d46e;
+    --lane-6: #5fd3dc;
+    --lane-7: #f08fae;
+    --lane-8: #a5a6f5;
+    --row-hover: rgba(255, 255, 255, 0.04);
+    --sel-bg: var(--surface-2);
+    --backdrop: rgba(4, 7, 12, 0.55);
+    --shadow: 0 4px 10px rgba(0, 0, 0, 0.25), 0 24px 60px rgba(0, 0, 0, 0.55);
+    --focus-ring: var(--accent-soft);
+    --diff-bg: var(--surface);
+  }
+}
+
+/* B 强制深色 */
+:root[data-ui-scheme="b"][data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0e131a;
+  --surface: #141b24;
+  --surface-2: #1a222d;
+  --overlay: #1c2531;
+  --line: #26303d;
+  --line-strong: #38465a;
+  --text: #e8edf3;
+  --text-2: #9aa7b8;
+  --text-3: #7d8b9d;
+  --accent: #4cc5d1;
+  --accent-ink: #04232a;
+  --accent-soft: rgba(76, 197, 209, 0.15);
+  --accent-line: rgba(76, 197, 209, 0.45);
+  --add: #58c98b;
+  --add-bg: rgba(88, 201, 139, 0.13);
+  --del: #f27878;
+  --del-bg: rgba(242, 120, 120, 0.13);
+  --warn: #e5b45a;
+  --warn-bg: rgba(229, 180, 90, 0.13);
+  --lane-1: #6ea8ff;
+  --lane-2: #f0a35e;
+  --lane-3: #62c99a;
+  --lane-4: #c79bf2;
+  --lane-5: #e8d46e;
+  --lane-6: #5fd3dc;
+  --lane-7: #f08fae;
+  --lane-8: #a5a6f5;
+  --row-hover: rgba(255, 255, 255, 0.04);
+  --sel-bg: var(--surface-2);
+  --backdrop: rgba(4, 7, 12, 0.55);
+  --shadow: 0 4px 10px rgba(0, 0, 0, 0.25), 0 24px 60px rgba(0, 0, 0, 0.55);
+  --focus-ring: var(--accent-soft);
+  --diff-bg: var(--surface);
+}
+
+/* =====================================================================
+ * C 指挥舱 Deck：深色基线
+ * ===================================================================== */
+:root[data-ui-scheme="c"] {
+  color-scheme: dark;
+  --canvas: #0a0c0e;
+  --surface: #0f1215;
+  --surface-2: #14181c;
+  --overlay: #171c21;
+  --line: #222a31;
+  --line-strong: #34414c;
+  --text: #e8edf2;
+  --text-2: #96a2ae;
+  --text-3: #7a8794;
+  --accent: #c9f26a;
+  --accent-ink: #101603;
+  --accent-soft: rgba(201, 242, 106, 0.11);
+  --accent-line: rgba(201, 242, 106, 0.42);
+  --add: #62d68c;
+  --add-bg: rgba(98, 214, 140, 0.12);
+  --del: #ff777c;
+  --del-bg: rgba(255, 119, 124, 0.12);
+  --warn: #f0b455;
+  --warn-bg: rgba(240, 180, 85, 0.12);
+  --lane-1: #7fb2ff;
+  --lane-2: #f0a35e;
+  --lane-3: #5fd6a6;
+  --lane-4: #c79bf2;
+  --lane-5: #e8d46e;
+  --lane-6: #5fd3dc;
+  --lane-7: #f08fae;
+  --lane-8: #a5a6f5;
+  --row-hover: rgba(201, 242, 106, 0.045);
+  --sel-bg: rgba(201, 242, 106, 0.085);
+  --backdrop: rgba(2, 3, 4, 0.62);
+  --shadow: 0 22px 70px rgba(0, 0, 0, 0.72);
+  --focus-ring: rgba(201, 242, 106, 0.25);
+  --diff-bg: var(--surface);
+}
+
+/* C 跟随系统：浅色 */
+@media (prefers-color-scheme: light) {
+  :root[data-ui-scheme="c"]:not([data-theme="dark"]) {
+    color-scheme: light;
+    --canvas: #eff1ea;
+    --surface: #f9faf6;
+    --surface-2: #f1f3ec;
+    --overlay: #fdfdfb;
+    --line: #cfd5c7;
+    --line-strong: #b3bca6;
+    --text: #151a17;
+    --text-2: #55605a;
+    --text-3: #5f6b64;
+    --accent: #3f5c06;
+    --accent-ink: #ffffff;
+    --accent-soft: #e5ecd3;
+    --accent-line: #a9bd7e;
+    --add: #17693a;
+    --add-bg: #e2f1e5;
+    --del: #b3262e;
+    --del-bg: #f8e3e3;
+    --warn: #7d5600;
+    --warn-bg: #f6ecd6;
+    --lane-1: #2f6fc4;
+    --lane-2: #b86a22;
+    --lane-3: #2f8558;
+    --lane-4: #8858c4;
+    --lane-5: #8f7712;
+    --lane-6: #1e8794;
+    --lane-7: #b9527a;
+    --lane-8: #5b60c9;
+    --row-hover: rgba(30, 50, 10, 0.05);
+    --sel-bg: #e8efd4;
+    --backdrop: rgba(24, 30, 22, 0.3);
+    --shadow: 0 22px 60px rgba(30, 40, 22, 0.24);
+    --focus-ring: rgba(63, 92, 6, 0.22);
+    --diff-bg: var(--surface);
+  }
+}
+
+/* C 强制浅色 */
+:root[data-ui-scheme="c"][data-theme="light"] {
+  color-scheme: light;
+  --canvas: #eff1ea;
+  --surface: #f9faf6;
+  --surface-2: #f1f3ec;
+  --overlay: #fdfdfb;
+  --line: #cfd5c7;
+  --line-strong: #b3bca6;
+  --text: #151a17;
+  --text-2: #55605a;
+  --text-3: #5f6b64;
+  --accent: #3f5c06;
+  --accent-ink: #ffffff;
+  --accent-soft: #e5ecd3;
+  --accent-line: #a9bd7e;
+  --add: #17693a;
+  --add-bg: #e2f1e5;
+  --del: #b3262e;
+  --del-bg: #f8e3e3;
+  --warn: #7d5600;
+  --warn-bg: #f6ecd6;
+  --lane-1: #2f6fc4;
+  --lane-2: #b86a22;
+  --lane-3: #2f8558;
+  --lane-4: #8858c4;
+  --lane-5: #8f7712;
+  --lane-6: #1e8794;
+  --lane-7: #b9527a;
+  --lane-8: #5b60c9;
+  --row-hover: rgba(30, 50, 10, 0.05);
+  --sel-bg: #e8efd4;
+  --backdrop: rgba(24, 30, 22, 0.3);
+  --shadow: 0 22px 60px rgba(30, 40, 22, 0.24);
+  --focus-ring: rgba(63, 92, 6, 0.22);
+  --diff-bg: var(--surface);
+}

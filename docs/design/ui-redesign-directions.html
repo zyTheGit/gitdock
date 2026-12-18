@@ -1,0 +1,2729 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GitDock UI 重构定稿 · 三套界面方案 v1.3</title>
+<style>
+/* =====================================================================
+   PAGE — 提案页面（与三个方向无关的中性编辑设计）
+   ===================================================================== */
+:root{
+  --paper:#f1ede3;--paper-2:#e8e3d6;--ink:#17191d;--ink-2:#53575e;--ink-3:#7e828a;
+  --rule:rgba(23,25,29,.16);--rule-2:rgba(23,25,29,.08);--hot:#c44e27;
+  --serif:"Source Han Serif SC","Noto Serif SC","Songti SC",Georgia,"Times New Roman",serif;
+  --sans:"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0;color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;
+  background:radial-gradient(1000px 460px at 88% -8%,rgba(196,78,39,.10),transparent 62%),var(--paper);
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none;}
+.wrap{max-width:1320px;margin:0 auto;padding:0 32px;}
+.site-nav{position:sticky;top:0;z-index:60;background:rgba(241,237,227,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--rule);}
+.site-nav .wrap{display:flex;align-items:center;gap:26px;height:52px;}
+.nav-brand{font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:.02em;display:flex;align-items:center;gap:9px;white-space:nowrap;}
+.nav-brand i{width:8px;height:8px;border-radius:50%;background:var(--hot);display:inline-block;}
+.nav-links{display:flex;align-items:center;gap:4px;margin-left:auto;font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;}
+.nav-links a{padding:6px 11px;border-radius:999px;color:var(--ink-2);white-space:nowrap;transition:background .15s ease,color .15s ease;}
+.nav-links a:hover{color:var(--ink);background:rgba(23,25,29,.06);}
+.nav-links a.is-on{color:var(--paper);background:var(--ink);}
+.nav-ver{font-family:var(--mono);font-size:11px;color:var(--ink-3);border-left:1px solid var(--rule);padding-left:16px;margin-left:4px;white-space:nowrap;}
+
+.hero{padding:84px 0 54px;border-bottom:1px solid var(--rule);}
+.hero-eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.18em;color:var(--hot);margin-bottom:26px;font-weight:600;}
+.hero h1{font-family:var(--serif);font-weight:600;font-size:clamp(44px,6vw,82px);line-height:1.06;letter-spacing:-.012em;margin:0 0 28px;max-width:1050px;}
+.hero h1 em{font-style:normal;color:var(--hot);}
+.hero-lead{max-width:660px;font-size:16.5px;line-height:1.8;color:var(--ink-2);margin:0 0 42px;}
+.hero-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:900px;border-top:1px solid var(--rule);margin-bottom:40px;}
+.hero-meta div{padding:14px 24px 0 0;}
+.hero-meta b{display:block;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.14em;color:var(--ink-3);margin-bottom:6px;}
+.hero-meta span{font-size:13.5px;color:var(--ink);}
+.hero-index{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:960px;}
+.hero-card{display:flex;align-items:baseline;gap:12px;padding:16px 18px;border:1px solid var(--rule);border-radius:12px;background:rgba(255,255,255,.28);transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease;}
+.hero-card:hover{background:var(--ink);color:var(--paper);border-color:var(--ink);transform:translateY(-2px);}
+.hc-letter{font-family:var(--serif);font-size:26px;font-weight:600;line-height:1;color:var(--hot);}
+.hero-card:hover .hc-letter{color:#f08a62;}
+.hc-body{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.hc-name{font-weight:650;font-size:14px;letter-spacing:.01em;}
+.hc-desc{font-size:12px;color:var(--ink-2);}
+.hero-card:hover .hc-desc{color:rgba(241,237,227,.7);}
+.hc-arrow{margin-left:auto;font-family:var(--mono);font-size:13px;opacity:.5;}
+
+.principles{padding:34px 0 36px;border-bottom:1px solid var(--rule);}
+.principles-h{display:flex;align-items:baseline;gap:14px;margin-bottom:20px;}
+.principles-h b{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--hot);font-weight:600;}
+.principles-h span{font-size:13px;color:var(--ink-2);}
+.principles-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--rule-2);}
+.principle{padding:16px 22px 4px 0;}
+.principle + .principle{padding-left:22px;border-left:1px solid var(--rule-2);}
+.principle h3{margin:0 0 8px;font-size:14px;font-weight:650;display:flex;align-items:center;gap:8px;}
+.principle h3 span{font-family:var(--mono);font-size:10.5px;color:var(--hot);font-weight:600;}
+.principle p{margin:0;font-size:12.5px;line-height:1.72;color:var(--ink-2);}
+
+.dir-section{padding:76px 0 66px;border-bottom:1px solid var(--rule);scroll-margin-top:52px;}
+.dir-head{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:26px;margin-bottom:8px;}
+.dir-index{font-family:var(--serif);font-size:104px;font-weight:600;line-height:.82;color:var(--hot);letter-spacing:-.02em;}
+.dir-kicker{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--ink-3);margin-bottom:10px;font-weight:600;}
+.dir-title{margin:0 0 10px;font-family:var(--serif);font-size:clamp(32px,3.6vw,48px);font-weight:600;line-height:1.05;letter-spacing:-.01em;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;}
+.dir-title span{font-family:var(--sans);font-size:15px;font-weight:500;color:var(--ink-2);letter-spacing:.04em;}
+.dir-tagline{margin:0;font-size:15.5px;color:var(--ink-2);line-height:1.6;}
+.dir-keywords{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;padding-bottom:6px;}
+.dir-keywords span{font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:4px 11px;border:1px solid var(--rule);border-radius:999px;color:var(--ink-2);white-space:nowrap;}
+
+.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:30px 0 10px;}
+.stage-note{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11.5px;color:var(--ink-2);letter-spacing:.01em;}
+.stage-note::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--hot);flex:none;}
+.theme-switch{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--rule);border-radius:999px;background:rgba(255,255,255,.4);}
+.theme-switch button{appearance:none;border:0;background:transparent;height:26px;padding:0 13px;border-radius:999px;font-family:var(--sans);font-size:12px;color:var(--ink-2);cursor:pointer;transition:background .15s ease,color .15s ease;}
+.theme-switch button.is-on{background:var(--ink);color:var(--paper);font-weight:600;}
+.stage-frame{border:1px solid var(--rule);border-radius:16px;padding:14px;transition:background .2s ease;}
+.stage-frame.tone-a{background:#171a20;border-color:#171a20;}
+.stage-frame.tone-b{background:#e6dfcf;border-color:#dbd3c0;}
+.stage-frame.tone-c{background:#0a0c0e;border-color:#0a0c0e;}
+.stage{position:relative;width:100%;overflow:hidden;border-radius:10px;}
+.stage-inner{width:1240px;transform-origin:top left;}
+
+.spec-grid{display:grid;grid-template-columns:1.2fr 1.05fr 1fr .95fr;gap:0;margin-top:28px;border-top:1px solid var(--rule);}
+.spec-card{padding:18px 22px 4px 0;min-width:0;}
+.spec-card + .spec-card{padding-left:22px;border-left:1px solid var(--rule-2);}
+.spec-card:last-child{padding-right:0;}
+.spec-card h3{margin:0 0 12px;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.15em;color:var(--ink-3);text-transform:uppercase;}
+.spec-card p{margin:0 0 10px;font-size:13px;line-height:1.72;color:var(--ink);}
+.spec-card ul{margin:0;padding:0;list-style:none;font-size:12.5px;line-height:1.72;color:var(--ink-2);}
+.spec-card li{position:relative;padding-left:13px;}
+.spec-card li::before{content:"–";position:absolute;left:0;color:var(--hot);}
+.spec-card li + li{margin-top:3px;}
+.spec-note{margin:12px 0 0;font-size:11.5px;line-height:1.65;color:var(--ink-3);}
+.swatches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;}
+.sw{display:flex;align-items:center;gap:7px;min-width:0;font-family:var(--mono);font-size:10.5px;color:var(--ink-3);}
+.sw i{width:18px;height:18px;border-radius:5px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);}
+.sw b{font-weight:600;color:var(--ink);font-size:10.5px;}
+.sw span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* 横向对比 */
+.cmp-section{padding:76px 0 60px;border-bottom:1px solid var(--rule);scroll-margin-top:52px;}
+.sec-kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--hot);font-weight:600;margin-bottom:14px;}
+.cmp-section h2,.next h2{font-family:var(--serif);font-size:clamp(30px,3.4vw,44px);font-weight:600;line-height:1.12;letter-spacing:-.01em;margin:0 0 14px;}
+.cmp-intro{margin:0 0 30px;max-width:680px;font-size:15px;line-height:1.75;color:var(--ink-2);}
+#settings-design code{font-family:var(--mono);font-size:.88em;padding:1px 5px;border-radius:4px;background:rgba(23,25,29,.06);color:var(--ink);}
+.table-wrap{overflow-x:auto;border-top:1px solid var(--ink);}
+.cmp-table{width:100%;min-width:820px;border-collapse:collapse;font-size:13.5px;}
+.cmp-table th,.cmp-table td{text-align:left;vertical-align:top;padding:13px 16px;border-bottom:1px solid var(--rule);}
+.cmp-table thead th{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--ink-2);font-weight:600;padding-top:12px;padding-bottom:12px;white-space:nowrap;}
+.cmp-table thead th b{color:var(--ink);font-weight:700;}
+.cmp-table tbody th{font-weight:650;font-size:13px;white-space:nowrap;width:150px;color:var(--ink);}
+.cmp-table td{color:var(--ink-2);line-height:1.6;}
+.cmp-table td b{color:var(--ink);font-weight:600;}
+.cmp-table td.col-a{background:rgba(91,147,255,.055);}
+.cmp-table td.col-b{background:rgba(13,116,128,.055);}
+.cmp-table td.col-c{background:rgba(160,196,60,.09);}
+.cmp-table .star{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--hot);border:1px solid currentColor;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:1px;white-space:nowrap;}
+
+.next{padding:64px 0 48px;}
+.next-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:44px;margin-top:26px;}
+.next-card{border-top:1px solid var(--ink);padding-top:18px;}
+.next-card h3{margin:0 0 10px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--ink-3);font-weight:600;text-transform:uppercase;}
+.next-card p{margin:0 0 12px;font-size:14px;line-height:1.78;color:var(--ink-2);}
+.next-card p strong{color:var(--ink);font-weight:650;}
+.next-steps{list-style:none;margin:0;padding:0;counter-reset:step;}
+.next-steps li{position:relative;padding:0 0 14px 38px;font-size:13.5px;line-height:1.7;color:var(--ink-2);counter-increment:step;}
+.next-steps li::before{content:counter(step,decimal-leading-zero);position:absolute;left:0;top:1px;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--hot);}
+.next-steps li b{color:var(--ink);font-weight:650;}
+.next-steps li:last-child{padding-bottom:0;}
+.site-foot{border-top:1px solid var(--rule);padding:22px 0 40px;}
+.site-foot .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.02em;}
+
+@media (max-width:1080px){
+  .spec-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .spec-card{padding:18px 20px 10px 0;}
+  .spec-card + .spec-card{padding-left:0;border-left:0;}
+  .spec-card:nth-child(even){padding-left:20px;border-left:1px solid var(--rule-2);}
+  .principles-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .principle:nth-child(3){padding-left:0;border-left:0;}
+  .principle:nth-child(n+3){padding-top:20px;}
+  .hero-index{grid-template-columns:1fr;}
+  .next-grid{grid-template-columns:1fr;gap:28px;}
+.dir-head{grid-template-columns:auto 1fr;}
+  .dir-keywords{grid-column:1 / -1;justify-content:flex-start;padding-bottom:0;}
+  .nav-ver{display:none;}
+}
+@media (max-width:720px){
+  .wrap{padding:0 18px;}
+  .hero{padding:56px 0 40px;}
+  .hero-meta{grid-template-columns:1fr;}
+  .hero-meta div{padding-bottom:12px;}
+  .principles-grid{grid-template-columns:1fr;}
+  .principle{padding-left:0 !important;border-left:0 !important;padding-bottom:14px;}
+  .spec-grid{grid-template-columns:1fr;}
+  .spec-card{padding-left:0 !important;border-left:0 !important;}
+  .nav-links a{padding:6px 8px;}
+  .dir-index{font-size:68px;}
+  .stage-bar{flex-direction:column;align-items:flex-start;gap:10px;}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto;}
+  *,*::before,*::after{transition:none !important;animation:none !important;}
+}
+
+/* =====================================================================
+   APP MOCK — 共享结构（1240 × 740 设计画布）
+   ===================================================================== */
+.app{
+  --font-ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  --font-mono:"Cascadia Mono","JetBrains Mono",Consolas,monospace;
+  width:1240px;height:740px;display:flex;flex-direction:column;position:relative;overflow:hidden;
+  background:var(--canvas);color:var(--text);font-family:var(--font-ui);font-size:13px;line-height:1.4;
+  border-radius:var(--win-r,10px);user-select:none;text-align:left;letter-spacing:0;
+}
+.app *{box-sizing:border-box;}
+.app button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit;letter-spacing:inherit;}
+.app svg{display:block;flex:none;}
+.app .grow{flex:1 1 auto;min-width:0;min-height:0;}
+.app .add{color:var(--add);}
+.app .del{color:var(--del);}
+.app kbd{font-family:var(--font-mono);font-size:10px;line-height:1;padding:3px 5px;border-radius:4px;border:1px solid var(--line-strong);background:var(--surface-2);color:var(--text-2);white-space:nowrap;}
+.app .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--text-3);flex:none;}
+.app .dot.ok{background:var(--add);}
+.app .dot.warn{background:var(--warn);}
+.app .mono{font-family:var(--font-mono);}
+
+/* header */
+.hdr{height:var(--hdr-h,40px);flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 0 0 var(--pad-x,14px);background:var(--surface);border-bottom:1px solid var(--line);}
+/* v1.1：窗口条不再放应用内品牌标识（图标 + 产品名由系统窗口标题栏承担，避免重复）；
+   产品图标统一为 I.dock（src-tauri/icons 由 scripts/gen-icon.mjs 生成）。 */
+.hdr-left{display:flex;align-items:center;gap:10px;min-width:0;}
+.repo-switch{display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 7px;border-radius:var(--r-md,6px);color:var(--text-2);font-weight:550;font-size:13px;border:1px solid transparent;white-space:nowrap;}
+.repo-switch:hover{background:var(--surface-2);border-color:var(--line);}
+.repo-switch .chev{color:var(--text-3);font-size:10px;}
+.repo-tabs{display:flex;align-items:center;gap:4px;margin-left:2px;min-width:0;}
+.repo-tab{display:inline-flex;align-items:center;gap:7px;height:27px;padding:0 10px;border-radius:var(--r-sm,5px);color:var(--text-2);font-size:12.5px;white-space:nowrap;}
+.repo-tab .x{color:var(--text-3);font-size:13px;line-height:1;}
+.repo-tab:hover{background:var(--surface-2);color:var(--text);}
+.repo-tab.is-on{background:var(--surface-2);color:var(--text);border:1px solid var(--line);font-weight:550;}
+.tab-add{width:26px;height:26px;border-radius:var(--r-sm,5px);color:var(--text-3);display:grid;place-items:center;font-size:15px;flex:none;}
+.tab-add:hover{background:var(--surface-2);color:var(--text);}
+.hdr-right{display:flex;align-items:center;gap:6px;flex:none;}
+.sync-chip{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 8px;border-radius:999px;font-family:var(--font-mono);font-size:11px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--line);margin-right:2px;}
+.sync-chip .up{color:var(--accent);}
+.hdr-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:var(--r-md,6px);color:var(--text-2);font-size:12.5px;white-space:nowrap;}
+.hdr-btn:hover{background:var(--surface-2);color:var(--text);}
+.hdr-btn.icon-only{width:28px;padding:0;justify-content:center;}
+.hdr-btn .kb{background:transparent;border-color:var(--line);}
+.win-ctl{display:flex;align-items:center;margin-left:8px;color:var(--text-3);font-size:11px;flex:none;}
+.win-ctl span{display:grid;place-items:center;width:34px;height:var(--hdr-h,40px);}
+
+/* context / mode bar */
+.ctxbar{height:var(--ctx-h,36px);flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 var(--pad-x,14px);background:var(--canvas);border-bottom:1px solid var(--line);}
+.ctx-left{display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;}
+.ctx-branch{color:var(--text);font-weight:650;font-size:12.5px;}
+.ctx-track{color:var(--text-3);font-size:11.5px;}
+.ctx-sep{width:1px;height:12px;background:var(--line-strong);margin:0 2px;flex:none;}
+.ctx-changes{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-2);}
+.modes{display:inline-flex;align-items:center;gap:2px;}
+.mode-btn{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 12px;border-radius:var(--r-sm,6px);font-size:12.5px;color:var(--text-2);font-weight:500;white-space:nowrap;}
+.mode-btn:hover{color:var(--text);background:var(--surface-2);}
+.mode-btn.is-on{background:var(--accent-soft);color:var(--accent);font-weight:650;}
+.mode-count{font-family:var(--font-mono);font-size:10px;padding:1px 5px;border-radius:999px;background:var(--surface-2);color:var(--text-2);line-height:1.3;}
+.mode-btn.is-on .mode-count{background:var(--accent);color:var(--accent-ink);}
+.mnum{display:none;}
+.ctx-right{display:flex;justify-content:flex-end;align-items:center;min-width:0;}
+.palette-btn{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 8px;border-radius:var(--r-md,6px);font-size:12px;color:var(--text-2);border:1px solid transparent;white-space:nowrap;}
+.palette-btn:hover{background:var(--surface-2);border-color:var(--line);color:var(--text);}
+
+/* body grid + views */
+.body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--side-w,222px) minmax(0,1fr) var(--insp-w,286px);}
+.app[data-mode="staging"] .body,.app[data-mode="compare"] .body{grid-template-columns:var(--side-w,222px) minmax(0,1fr);}
+.app[data-mode="graph"] .v-staging,.app[data-mode="graph"] .v-compare,
+.app[data-mode="staging"] .v-graph,.app[data-mode="staging"] .insp,.app[data-mode="staging"] .v-compare,
+.app[data-mode="compare"] .v-graph,.app[data-mode="compare"] .insp,.app[data-mode="compare"] .v-staging{display:none;}
+.side{min-height:0;display:flex;flex-direction:column;gap:2px;padding:var(--side-pad,12px) 10px 10px;background:var(--surface);border-right:1px solid var(--line);overflow:hidden;}
+.v-graph{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--canvas);}
+.v-staging,.v-compare{grid-column:2 / -1;min-width:0;min-height:0;display:flex;}
+.insp{min-width:0;min-height:0;background:var(--surface);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;}
+
+/* sidebar */
+.side-filter{display:flex;align-items:center;gap:7px;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-md,6px);color:var(--text-3);font-size:12px;background:var(--surface-2);margin-bottom:10px;flex:none;}
+.side-filter span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;}
+.side-filter kbd{margin-left:auto;background:transparent;border-color:var(--line);}
+.sgroup{flex:none;margin-bottom:8px;}
+.sgroup-h{display:flex;align-items:center;gap:6px;height:24px;padding:0 6px;color:var(--text-3);font-size:11px;letter-spacing:.03em;white-space:nowrap;}
+.sgroup-h .tw{font-size:8px;width:8px;display:inline-block;transform:translateY(-1px);flex:none;}
+.sgroup-h .sgroup-t{font-weight:600;}
+.sgroup-n{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);}
+.sgroup-h .link{margin-left:auto;color:var(--accent);font-size:11px;padding:2px 5px;border-radius:4px;}
+.sgroup-h .link:hover{background:var(--accent-soft);}
+.ref{display:flex;align-items:center;gap:8px;height:var(--ref-h,28px);padding:0 8px;border-radius:var(--r-sm,6px);color:var(--text);font-size:12.5px;white-space:nowrap;cursor:pointer;position:relative;flex:none;}
+.ref:hover{background:var(--surface-2);}
+.ref .ref-name{overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.ref.is-on{background:var(--accent-soft);font-weight:600;}
+.ref.is-on .ref-name{color:var(--accent);}
+.ref-ico{width:12px;height:12px;flex:none;color:var(--text-3);display:grid;place-items:center;}
+.ref-ico::before{content:"";display:block;width:7px;height:7px;border-radius:50%;border:1.5px solid currentColor;}
+.ref-ico.remote::before{border-radius:2px;transform:rotate(45deg) scale(.82);}
+.ref-ico.tag::before{border-radius:2px 2px 2px 0;transform:rotate(-45deg) scale(.82);}
+.ref-ico.wt::before{border-radius:2px;border-style:dashed;}
+/* v1.2：侧栏 Worktree 行左右布局——左侧虚线方框图标位（与分支 / 远程 / 标签同规格），
+   与首行文字视觉居中对齐；右侧两行 = 分支名 + 完整路径，路径与分支名左对齐。
+   v1.3：图标 margin-top 1px → 3px，与首行含徽章时的文字视觉中心 / 虚线方框重心对齐（不再贴顶偏上）。 */
+.ref.wt-item{height:auto;min-height:var(--ref-h,28px);align-items:flex-start;padding-top:3px;padding-bottom:3px;gap:8px;}
+.ref.wt-item .ref-ico{margin-top:3px;}
+.wt-body{display:flex;flex:1;min-width:0;flex-direction:column;gap:1px;}
+.wt-body .wt-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:600;color:var(--text);}
+.wt-body .wt-path{min-width:0;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:11px;line-height:1.3;color:var(--text-3);}
+.dir-c .wt-body .wt-name,.dir-c .wt-body .wt-path{font-family:var(--font-mono);font-size:11.5px;}
+.ref-tag{font-family:var(--font-mono);font-size:9px;padding:2px 5px;border-radius:4px;background:var(--accent);color:var(--accent-ink);margin-left:auto;font-weight:700;letter-spacing:.02em;line-height:1.2;}
+.side-foot{margin-top:auto;padding:10px 8px 2px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--text-2);flex:none;}
+.fact{display:flex;justify-content:space-between;gap:10px;min-width:0;}
+.fact span{color:var(--text-3);flex:none;}
+.fact b{font-weight:500;font-family:var(--font-mono);font-size:10.5px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+
+/* graph toolbar */
+.gtool{height:var(--gtool-h,40px);flex:none;display:flex;align-items:center;gap:6px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--canvas);}
+.seg{display:inline-flex;align-items:center;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-md,6px);padding:2px;gap:2px;flex:none;}
+.seg button{height:24px;padding:0 10px;border-radius:calc(var(--r-md,6px) - 2px);font-size:12px;color:var(--text-2);white-space:nowrap;}
+.seg button.is-on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.18);font-weight:600;}
+.seg.mini button{height:22px;padding:0 8px;font-size:11px;}
+.seg.mini{padding:1px;}
+.ghost-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:var(--r-md,6px);font-size:12px;color:var(--text-2);white-space:nowrap;flex:none;}
+.ghost-btn:hover{background:var(--surface-2);color:var(--text);}
+.gmeta{margin-left:auto;font-size:11.5px;color:var(--text-3);white-space:nowrap;}
+
+/* working tree pseudo-row */
+.wt-row{flex:none;display:flex;align-items:center;gap:10px;min-height:var(--wt-h,44px);padding:0 14px;border-bottom:1px dashed var(--line-strong);cursor:pointer;position:relative;}
+.wt-row:hover{background:var(--row-hover);}
+.wt-rail{width:22px;display:grid;place-items:center;flex:none;color:var(--text-3);}
+.wt-text{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap;}
+.wt-text b{font-size:12.5px;font-weight:650;color:var(--text);}
+.wt-sub{font-size:11.5px;color:var(--text-3);}
+.wt-stat{display:inline-flex;gap:8px;font-family:var(--font-mono);font-size:11.5px;margin-left:6px;flex:none;}
+.wt-cta{margin-left:auto;font-size:12px;color:var(--accent);font-weight:650;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;flex:none;}
+.wt-cta .arr{transition:transform .15s ease;display:inline-block;}
+.wt-row:hover .wt-cta .arr{transform:translateX(2px);}
+
+/* commit rows + lanes */
+.rows{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;padding-top:var(--rows-pt,2px);}
+.lanes{position:absolute;left:0;top:var(--rows-pt,2px);pointer-events:none;overflow:visible;z-index:2;}
+.lanes path{fill:none;stroke-width:var(--lane-w,1.6);stroke-linecap:round;}
+.node{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--node-c,var(--lane-1));box-shadow:0 0 0 2.5px var(--node-ring,var(--canvas));transform:translate(-50%,-50%);pointer-events:none;z-index:3;}
+.node.merge{width:10px;height:10px;background:var(--canvas);border:2px solid var(--node-c,var(--lane-1));}
+.crow{display:flex;align-items:center;width:100%;height:var(--row-h,34px);position:relative;padding-right:12px;color:var(--text);z-index:1;}
+.crow:hover{background:var(--row-hover);}
+.crow.is-selected{background:var(--sel-bg);}
+.crow.is-selected::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:2px;border-radius:2px;background:var(--accent);}
+.gcell{width:46px;flex:none;height:100%;}
+.cmsg{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;padding-right:12px;}
+.ctext{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--row-fs,13px);}
+.crow.is-selected .ctext{font-weight:600;}
+.cauthor{width:88px;flex:none;font-size:11.5px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px;}
+.ctime{width:78px;flex:none;font-size:11.5px;color:var(--text-3);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.chash{width:56px;flex:none;font-family:var(--font-mono);font-size:11px;color:var(--text-3);text-align:right;white-space:nowrap;}
+.rows-end{padding:14px 0 0 46px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);letter-spacing:.06em;opacity:.7;}
+
+/* ref badges */
+.bd{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:999px;font-size:10.5px;font-weight:650;line-height:1;white-space:nowrap;flex:none;}
+.bd.branch{background:var(--accent-soft);color:var(--accent);}
+.bd.head{background:var(--accent);color:var(--accent-ink);}
+.bd.remote{color:var(--text-2);box-shadow:inset 0 0 0 1px var(--line-strong);}
+.bd.tag{background:var(--warn-bg);color:var(--warn);}
+
+/* inspector */
+.insp-head{padding:14px 16px 12px;border-bottom:1px solid var(--line);flex:none;}
+.insp-top{display:flex;align-items:center;gap:4px;margin-bottom:8px;}
+.insp-hash{font-family:var(--font-mono);font-size:11.5px;color:var(--accent);font-weight:600;letter-spacing:.02em;}
+.icon-btn{width:24px;height:24px;border-radius:var(--r-sm,5px);display:inline-grid;place-items:center;color:var(--text-3);flex:none;}
+.icon-btn:hover{background:var(--surface-2);color:var(--text);}
+.insp-subject{margin:0 0 9px;font-size:14.5px;font-weight:650;line-height:1.42;color:var(--text);letter-spacing:-.005em;}
+.insp-by{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-2);margin-bottom:10px;}
+.avatar{width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:10.5px;font-weight:700;flex:none;font-family:var(--font-mono);}
+.insp-by .sep{color:var(--text-3);}
+.insp-body{margin:0 0 11px;font-size:12.5px;line-height:1.65;color:var(--text-2);}
+.insp-stats{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:11.5px;margin-bottom:12px;color:var(--text-2);}
+.insp-stats .sep{color:var(--text-3);}
+.insp-actions{display:flex;gap:6px;flex-wrap:wrap;}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--btn-h,28px);padding:0 12px;border-radius:var(--r-md,6px);border:1px solid var(--line-strong);background:var(--surface-2);color:var(--text);font-size:12px;font-weight:550;white-space:nowrap;flex:none;}
+.btn:hover{border-color:var(--text-3);}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--accent-ink);font-weight:650;}
+.btn.primary:hover{filter:brightness(1.06);border-color:transparent;}
+.btn.sm{height:26px;padding:0 10px;font-size:11.5px;}
+.btn kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.7;padding:2px 4px;font-size:9px;}
+.insp-files{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;}
+.insp-files-h{display:flex;align-items:center;gap:7px;padding:10px 16px 6px;font-size:11px;color:var(--text-3);letter-spacing:.04em;flex:none;}
+.insp-files-h b{font-weight:600;color:var(--text-2);}
+.pane-n{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);}
+.ifrow{display:flex;align-items:center;gap:8px;height:27px;padding:0 16px;font-size:12px;color:var(--text-2);flex:none;}
+.ifrow:hover{background:var(--surface-2);}
+.ifname{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono);font-size:11px;color:var(--text);}
+.ifstat{font-family:var(--font-mono);font-size:10.5px;display:inline-flex;gap:6px;flex:none;}
+.fstat{font-family:var(--font-mono);font-size:10.5px;font-weight:700;width:14px;flex:none;text-align:center;}
+.st-m{color:var(--warn);}
+.st-a{color:var(--add);}
+.st-d{color:var(--del);}
+.st-r{color:var(--accent);}
+
+/* staging view */
+.v-staging{background:var(--canvas);}
+.stg-left{width:var(--stg-left-w,286px);flex:none;display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);min-height:0;}
+.pane-h{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-bottom:1px solid var(--line);font-size:12.5px;flex:none;}
+.pane-h b{font-weight:650;}
+.stg-group{flex:none;}
+.stg-group-h{display:flex;align-items:center;gap:6px;height:28px;padding:0 12px;font-size:11px;color:var(--text-3);}
+.frow{display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;cursor:pointer;font-size:12px;position:relative;color:var(--text);}
+.frow:hover{background:var(--surface-2);}
+.frow.is-on{background:var(--accent-soft);}
+.frow.is-on .fname{color:var(--accent);font-weight:600;}
+.frow.is-on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent);}
+.fname{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;min-width:0;}
+.fstat-num{display:inline-flex;gap:6px;font-family:var(--font-mono);font-size:10.5px;flex:none;}
+.stg-hint{margin-top:auto;padding:9px 12px;border-top:1px solid var(--line);font-size:11px;color:var(--text-3);display:flex;align-items:center;gap:6px;flex:none;white-space:nowrap;}
+.stg-right{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;min-height:0;background:var(--canvas);}
+.composer{padding:12px 14px 10px;border-bottom:1px solid var(--line);flex:none;background:var(--surface);}
+.composer-box{border:1px solid var(--line-strong);border-radius:var(--r-lg,8px);background:var(--canvas);overflow:hidden;}
+.composer-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--focus-ring,var(--accent-soft));}
+.composer textarea{display:block;width:100%;resize:none;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:13px;line-height:1.55;padding:10px 12px 4px;}
+.composer-foot{display:flex;align-items:center;gap:8px;padding:6px 8px 8px 12px;font-size:11.5px;color:var(--text-3);white-space:nowrap;}
+.cz b{color:var(--text-2);font-weight:600;}
+.cc{font-family:var(--font-mono);font-size:10.5px;}
+.diff-head{display:flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-bottom:1px solid var(--line);font-size:12px;flex:none;background:var(--surface);white-space:nowrap;min-width:0;}
+.diff-head b{font-family:var(--font-mono);font-size:11.5px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.diff-stat{display:inline-flex;gap:6px;font-family:var(--font-mono);font-size:11px;flex:none;}
+.diffbody{flex:1 1 auto;min-height:0;overflow:hidden;background:var(--diff-bg,var(--surface));font-family:var(--font-mono);font-size:var(--diff-fs,11.5px);line-height:var(--diff-lh,20px);color:var(--text);}
+.uline{display:flex;height:var(--diff-lh,20px);white-space:pre;}
+.uline .ln{width:38px;flex:none;text-align:right;padding-right:8px;color:var(--text-3);opacity:.75;}
+.uline .sign{width:18px;flex:none;text-align:center;color:var(--text-3);}
+.uline .code{flex:1 1 auto;overflow:hidden;}
+.uline.hunk{background:var(--surface-2);color:var(--text-2);}
+.uline.hunk .code{padding-left:2px;}
+.uline.add{background:var(--add-bg);}
+.uline.add .sign{color:var(--add);}
+.uline.del{background:var(--del-bg);}
+.uline.del .sign{color:var(--del);}
+.sline{display:grid;grid-template-columns:36px 1fr 36px 1fr;min-height:var(--diff-lh,21px);line-height:var(--diff-lh,21px);}
+.sline .ln{text-align:right;padding-right:8px;color:var(--text-3);opacity:.7;font-size:10.5px;background:var(--surface-2);}
+.sline .cell{padding:0 10px;white-space:pre;overflow:hidden;border-left:1px solid var(--line);}
+.sline.add .cell.r{background:var(--add-bg);}
+.sline.del .cell.l{background:var(--del-bg);}
+.sline.mod .cell.l{background:var(--del-bg);}
+.sline.mod .cell.r{background:var(--add-bg);}
+.sline .cell.empty{background:var(--surface-2);opacity:.5;}
+
+/* compare view */
+.v-compare{flex-direction:column;background:var(--canvas);}
+.cmp-bar{display:flex;align-items:center;gap:8px;height:46px;flex:none;padding:0 14px;border-bottom:1px solid var(--line);background:var(--surface);min-width:0;}
+.slot{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:var(--r-md,6px);border:1px solid var(--line);background:var(--canvas);font-size:12px;white-space:nowrap;flex:none;}
+.slot-k{font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;color:var(--text-3);font-weight:700;}
+.slot b{font-weight:600;color:var(--text);font-size:12.5px;}
+.slot .hash{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);}
+.swap{width:28px;height:28px;border-radius:var(--r-md,6px);border:1px solid var(--line);display:grid;place-items:center;color:var(--text-2);background:var(--surface-2);flex:none;font-size:13px;}
+.cmp-cols{flex:1 1 auto;min-height:0;display:flex;}
+.cmp-files{width:var(--cmp-left-w,276px);flex:none;display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);min-height:0;}
+.cmp-files-h{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;font-size:12px;flex:none;white-space:nowrap;}
+.cmp-files-h b{font-weight:650;font-size:12.5px;}
+.cmp-sum{display:inline-flex;gap:6px;font-family:var(--font-mono);font-size:10.5px;}
+.chips{display:flex;gap:4px;padding:0 12px 8px;flex:none;}
+.chip{height:22px;padding:0 8px;border-radius:var(--r-sm,5px);font-size:11px;color:var(--text-2);border:1px solid transparent;font-family:var(--font-mono);flex:none;}
+.chip:hover{background:var(--surface-2);}
+.chip.is-on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line);font-weight:700;}
+.cmp-list{flex:1 1 auto;min-height:0;overflow:hidden;border-top:1px solid var(--line);padding-top:4px;}
+.cmp-diff{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;background:var(--surface);min-height:0;}
+
+/* bottom drawer + statusbar */
+.drawer{height:var(--drawer-h,28px);flex:none;display:flex;align-items:center;border-top:1px solid var(--line);background:var(--surface);}
+.drawer-tabs{display:flex;align-items:center;gap:2px;height:100%;padding:0 var(--pad-x,12px);width:100%;}
+.dt{display:inline-flex;align-items:center;gap:5px;height:100%;padding:0 10px;font-size:11.5px;color:var(--text-3);border-bottom:2px solid transparent;white-space:nowrap;}
+.dt.is-on{color:var(--text);border-bottom-color:var(--accent);font-weight:600;}
+.drawer-hint{margin-left:auto;font-size:10.5px;color:var(--text-3);margin-right:8px;white-space:nowrap;}
+.statusbar{height:var(--sb-h,24px);flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 var(--pad-x,14px);background:var(--surface);border-top:1px solid var(--line);font-size:11px;color:var(--text-3);white-space:nowrap;}
+.sb-l,.sb-r{display:flex;align-items:center;gap:14px;min-width:0;}
+.sb-item{display:inline-flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;}
+/* v1.3：状态栏常驻 fetch 图标按钮，与终端开关同族，点击手动刷新远程跟踪分支。 */
+.sb-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:18px;flex:none;padding:0;border:1px solid transparent;border-radius:var(--r-sm,5px);background:transparent;color:var(--text-3);cursor:pointer;}
+.sb-icon-btn:hover{background:var(--surface-2);color:var(--text);}
+.sb-icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+
+/* overlay: command palette + toast */
+.overlay{position:absolute;inset:0;z-index:20;background:var(--backdrop);display:flex;justify-content:center;align-items:flex-start;padding-top:92px;}
+.overlay[hidden]{display:none;}
+.palette{width:560px;max-width:calc(100% - 60px);background:var(--overlay);border:1px solid var(--line-strong);border-radius:var(--r-lg,10px);box-shadow:var(--shadow);overflow:hidden;font-size:13px;}
+.pal-input{display:flex;align-items:center;gap:9px;height:46px;padding:0 14px;border-bottom:1px solid var(--line);color:var(--text-3);}
+.pal-input input{flex:1 1 auto;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:13.5px;min-width:0;}
+.pal-input input::placeholder{color:var(--text-3);}
+.pal-group{padding:9px 14px 4px;font-size:10.5px;color:var(--text-3);letter-spacing:.06em;}
+.pal-list{padding:0 6px 6px;max-height:336px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;}
+.pal-item{display:flex;align-items:center;gap:10px;height:34px;padding:0 9px;border-radius:var(--r-sm,6px);font-size:12.5px;color:var(--text);cursor:pointer;white-space:nowrap;}
+.pal-item:hover,.pal-item.is-on{background:var(--accent-soft);}
+.pal-item .pi{width:16px;text-align:center;color:var(--text-3);font-size:12px;flex:none;}
+.pal-item.is-on .pi{color:var(--accent);}
+.pal-item .pl{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;}
+.pal-item kbd{background:transparent;border-color:var(--line);}
+.pal-empty{padding:18px 12px 22px;text-align:center;font-size:12px;color:var(--text-3);}
+.pal-foot{display:flex;align-items:center;gap:14px;height:32px;padding:0 14px;border-top:1px solid var(--line);font-size:10.5px;color:var(--text-3);}
+.pal-foot kbd{margin-right:4px;}
+.toast{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);background:var(--overlay);border:1px solid var(--line-strong);color:var(--text);font-size:12px;padding:7px 14px;border-radius:999px;box-shadow:var(--shadow);z-index:30;white-space:nowrap;}
+.toast[hidden]{display:none;}
+
+/* =====================================================================
+   SETTINGS SHEET — 设置页（在应用窗口内展开的整页设置面板）
+   ===================================================================== */
+.settings-layer{position:absolute;inset:0;z-index:25;display:flex;align-items:center;justify-content:center;padding:18px;background:var(--backdrop);}
+.settings-layer[hidden]{display:none;}
+.settings-sheet{width:100%;height:100%;display:flex;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-lg,10px);box-shadow:var(--shadow);overflow:hidden;font-size:12.5px;text-align:left;}
+.set-rail{width:226px;flex:none;display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);padding:16px 10px 12px;min-height:0;}
+.set-rail-head{padding:2px 8px 12px;display:flex;flex-direction:column;gap:2px;flex:none;}
+.set-rail-head b{font-size:15px;font-weight:650;color:var(--text);letter-spacing:.01em;}
+.set-rail-head span{font-family:var(--font-mono);font-size:10px;color:var(--text-3);letter-spacing:.03em;}
+.set-search{display:flex;align-items:center;gap:7px;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-md,6px);background:var(--surface-2);color:var(--text-3);margin:0 2px 10px;flex:none;}
+.set-search input{flex:1 1 auto;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:12px;color:var(--text);padding:0;}
+.set-search input::placeholder{color:var(--text-3);}
+.set-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--focus-ring,var(--accent-soft));}
+.set-nav{display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:auto;padding:0 2px;counter-reset:setsec;}
+.set-nav button{display:flex;align-items:center;gap:9px;height:32px;padding:0 9px;border-radius:var(--r-sm,6px);font-size:12.5px;color:var(--text-2);position:relative;flex:none;white-space:nowrap;transition:background 120ms ease,color 120ms ease;}
+.set-nav button:hover{background:var(--row-hover);color:var(--text);}
+.set-nav button.is-on{background:var(--accent-soft);color:var(--accent);font-weight:650;}
+.set-nav button.is-on::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--accent);}
+.set-nav button[hidden]{display:none;}
+.set-nav .sni{width:16px;height:16px;display:grid;place-items:center;flex:none;color:var(--text-3);}
+.set-nav button.is-on .sni{color:var(--accent);}
+.set-nav .snl{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;text-align:left;}
+.set-nav .snn{font-family:var(--font-mono);font-size:9.5px;line-height:1;color:var(--text-3);background:var(--surface-2);padding:3px 5px;border-radius:999px;flex:none;}
+.set-nav button.is-on .snn{background:var(--surface);color:var(--accent);}
+.set-nav-empty{padding:10px 8px;font-size:11.5px;color:var(--text-3);}
+.set-nav-empty[hidden]{display:none;}
+.set-rail-foot{margin-top:auto;padding:10px 8px 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 12px;font-size:10.5px;color:var(--text-3);flex:none;}
+.set-rail-foot span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;}
+
+.set-main{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--canvas);}
+.set-head{display:flex;align-items:flex-start;gap:16px;padding:16px 20px 14px;border-bottom:1px solid var(--line);flex:none;background:var(--canvas);}
+.set-head-t{min-width:0;flex:1 1 auto;}
+.set-head h2{margin:0 0 3px;font-size:17px;font-weight:650;letter-spacing:-.005em;color:var(--text);line-height:1.3;}
+.set-head p{margin:0;font-size:11.5px;line-height:1.55;color:var(--text-3);}
+.set-close{width:28px;height:28px;border-radius:var(--r-md,6px);display:grid;place-items:center;color:var(--text-3);flex:none;}
+.set-close:hover{background:var(--surface-2);color:var(--text);}
+.set-close:focus-visible,.set-nav button:focus-visible,.tp:focus-visible,.tgl:focus-visible,.ghost-sm:focus-visible,.add-tool:focus-visible,.stepper button:focus-visible,.set-more summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.set-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 20px 20px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;}
+.set-panel{display:flex;flex-direction:column;gap:12px;}
+.set-panel[hidden]{display:none;}
+
+.scard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,10px);overflow:hidden;flex:none;}
+.scard-h{padding:9px 16px 8px;font-size:10.5px;font-weight:600;letter-spacing:.06em;color:var(--text-3);border-bottom:1px solid var(--line);}
+.srow{display:flex;align-items:center;gap:24px;padding:12px 16px;justify-content:space-between;}
+.srow + .srow{border-top:1px solid var(--line);}
+.srow-col{flex-direction:column;align-items:stretch;gap:11px;}
+.srow-l{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:3px;}
+.srow-l b{font-size:12.5px;font-weight:600;color:var(--text);line-height:1.4;}
+.srow-l span{font-size:11.5px;line-height:1.58;color:var(--text-3);}
+.srow-r{flex:none;display:flex;align-items:center;gap:8px;justify-content:flex-end;}
+.snote{font-size:11.5px;line-height:1.65;color:var(--text-3);padding:0 2px;}
+.snote code,.set-panel code{font-family:var(--font-mono);font-size:10.5px;padding:1px 4px;border-radius:4px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);}
+
+/* controls */
+.tgl{width:36px;height:20px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line-strong);position:relative;flex:none;transition:background 140ms ease,border-color 140ms ease;}
+.tgl i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--text-3);transition:transform 140ms ease,background 140ms ease;}
+.tgl.is-on{background:var(--accent);border-color:transparent;}
+.tgl.is-on i{transform:translateX(16px);background:var(--accent-ink);}
+.ssel,.sinput{height:30px;border:1px solid var(--line-strong);border-radius:var(--r-md,6px);background:var(--surface);color:var(--text);font:inherit;font-size:12px;padding:0 9px;outline:0;min-width:0;}
+.ssel{padding-right:26px;appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--text-3) 50%),linear-gradient(135deg,var(--text-3) 50%,transparent 50%);background-position:calc(100% - 14px) 12px,calc(100% - 9px) 12px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;}
+.sinput::placeholder{color:var(--text-3);}
+.sinput:focus,.ssel:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--focus-ring,var(--accent-soft));}
+.sinput.mono{font-family:var(--font-mono);font-size:11px;}
+.path-field{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;}
+.path-field .sinput{flex:1 1 auto;width:auto;min-width:0;}
+.srow-r .path-field{width:336px;flex:none;}
+.stepper{display:inline-flex;align-items:center;height:30px;border:1px solid var(--line-strong);border-radius:var(--r-md,6px);background:var(--surface);overflow:hidden;}
+.stepper button{height:100%;width:28px;display:grid;place-items:center;color:var(--text-2);font-size:13px;flex:none;}
+.stepper button:hover{background:var(--surface-2);color:var(--text);}
+.stepper .stepper-val{width:auto;min-width:54px;padding:0 8px;font-family:var(--font-mono);font-size:11.5px;color:var(--text);border-left:1px solid var(--line);border-right:1px solid var(--line);background:transparent;}
+.stepper .stepper-val:hover{background:var(--surface-2);}
+
+/* theme picker */
+.theme-pick{display:flex;gap:10px;flex-wrap:wrap;}
+.tp{display:flex;flex-direction:column;align-items:center;gap:7px;padding:9px 12px 8px;border:1px solid var(--line);border-radius:var(--r-md,6px);background:var(--canvas);flex:none;transition:border-color 120ms ease,background 120ms ease;}
+.tp:hover{border-color:var(--line-strong);}
+.tp.is-on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px var(--focus-ring,var(--accent-soft));}
+.tp-name{font-size:11.5px;color:var(--text-2);font-weight:550;line-height:1;}
+.tp.is-on .tp-name{color:var(--accent);font-weight:650;}
+.tp-prev{position:relative;display:block;width:74px;height:44px;border-radius:calc(var(--r-md,6px) - 1px);border:1px solid var(--line-strong);overflow:hidden;flex:none;}
+.tp-prev::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;}
+.tp-prev::after{content:"";position:absolute;left:0;top:9px;bottom:0;width:19px;}
+.tp-prev i,.tp-prev b,.tp-prev u{position:absolute;left:25px;height:3px;border-radius:2px;}
+.tp-prev i{top:14px;width:22px;}
+.tp-prev b{top:21px;width:36px;}
+.tp-prev u{top:28px;width:28px;}
+.tp-light{background:#f3f4f7;}
+.tp-light::before{background:#ffffff;border-bottom:1px solid #e3e6ed;}
+.tp-light::after{background:#ffffff;border-right:1px solid #e3e6ed;}
+.tp-light i{background:#2b63dd;}
+.tp-light b,.tp-light u{background:#c8cedb;}
+.tp-dark{background:#101216;}
+.tp-dark::before{background:#1c2028;}
+.tp-dark::after{background:#16191f;}
+.tp-dark i{background:#6ba0ff;}
+.tp-dark b,.tp-dark u{background:#3a4252;}
+.tp-sys{background:linear-gradient(90deg,#f3f4f7 0 50%,#101216 50% 100%);}
+.tp-sys::before{background:linear-gradient(90deg,#ffffff 0 50%,#1c2028 50% 100%);}
+.tp-sys::after{background:linear-gradient(90deg,#ffffff 0 50%,#16191f 50% 100%);}
+.tp-sys i{background:linear-gradient(90deg,#2b63dd 0 50%,#6ba0ff 50% 100%);}
+.tp-sys b,.tp-sys u{background:linear-gradient(90deg,#c8cedb 0 50%,#3a4252 50% 100%);}
+
+/* keybindings */
+.kbrow{display:flex;align-items:center;gap:14px;padding:7px 16px;min-height:38px;}
+.kbrow + .kbrow{border-top:1px solid var(--line);}
+.kbrow.is-capturing{background:var(--accent-soft);}
+.kbl{flex:1 1 auto;min-width:0;font-size:12.5px;color:var(--text);}
+.kbr{display:flex;align-items:center;gap:8px;flex:none;}
+.kbkeys{display:inline-flex;gap:3px;align-items:center;min-height:18px;}
+.kb-cap{font-size:11px;color:var(--accent);font-weight:600;}
+.ghost-sm{height:24px;padding:0 8px;border-radius:var(--r-sm,5px);font-size:11px;color:var(--text-2);border:1px solid transparent;flex:none;}
+.ghost-sm:hover{background:var(--surface-2);color:var(--text);border-color:var(--line);}
+.set-more{border:1px solid var(--line);border-radius:var(--r-lg,10px);background:var(--surface);flex:none;}
+.set-more summary{display:flex;align-items:center;gap:8px;padding:10px 16px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text-2);list-style:none;user-select:none;}
+.set-more summary::-webkit-details-marker{display:none;}
+.set-more summary::before{content:"▸";font-size:10px;color:var(--text-3);width:9px;}
+.set-more[open] summary::before{content:"▾";}
+.set-more summary .pane-n{margin-left:auto;font-weight:400;}
+.fixed-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;padding:2px 16px 12px;border-top:1px solid var(--line);}
+.fxrow{display:flex;align-items:flex-start;gap:8px;padding:5px 0;font-size:11.5px;color:var(--text-2);line-height:1.5;}
+.fxk{display:inline-flex;gap:3px;flex:none;min-width:84px;flex-wrap:wrap;}
+
+/* external tools */
+.tool-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,10px);padding:12px 14px 10px;display:flex;flex-direction:column;gap:10px;flex:none;}
+.tool-h{display:flex;align-items:center;gap:8px;min-width:0;}
+.tool-h b{font-size:12.5px;font-weight:650;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tool-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none;}
+.tool-dot.off{background:var(--line-strong);}
+.hdr-btn.is-on{background:var(--accent-soft);color:var(--accent);}
+.tool-def{font-family:var(--font-mono);font-size:9.5px;line-height:1;padding:3px 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700;letter-spacing:.02em;flex:none;}
+.link-danger{font-size:11px;color:var(--text-3);padding:3px 6px;border-radius:4px;flex:none;}
+.link-danger:hover{color:var(--del);background:var(--del-bg);}
+.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;}
+.tfield{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.tfield-wide{grid-column:1 / -1;}
+.tfield > span:first-child{font-size:10.5px;color:var(--text-3);letter-spacing:.02em;}
+.tool-f{display:flex;align-items:center;border-top:1px dashed var(--line);padding-top:8px;}
+.check{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-2);cursor:pointer;}
+.check input{accent-color:var(--accent);margin:0;width:13px;height:13px;}
+.add-tool{height:36px;border:1px dashed var(--line-strong);border-radius:var(--r-lg,10px);color:var(--text-2);font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px;flex:none;}
+.add-tool:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);}
+
+/* git config */
+.gc-bar{display:flex;align-items:center;gap:10px;flex:none;min-width:0;}
+.gc-cmd{font-family:var(--font-mono);font-size:10.5px;color:var(--text-2);background:var(--surface);border:1px solid var(--line);padding:3px 8px;border-radius:var(--r-sm,5px);white-space:nowrap;flex:none;}
+.gc-scope-note{font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.gcrow{display:flex;align-items:center;gap:20px;padding:10px 16px;justify-content:space-between;}
+.gcrow + .gcrow{border-top:1px solid var(--line);}
+.gc-l{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:2px;}
+.gc-t{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+.gc-t b{font-size:12.5px;font-weight:600;color:var(--text);}
+.gc-key{font-family:var(--font-mono);font-size:10px;color:var(--text-3);}
+.gc-d{font-size:11.5px;line-height:1.55;color:var(--text-3);}
+.gc-d em{font-style:normal;color:var(--text-2);}
+.gc-r{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px;}
+.gc-r .sinput{width:186px;}
+.gc-r .ssel{width:196px;}
+.eff{display:inline-flex;align-items:center;gap:5px;height:18px;padding:0 7px;border-radius:999px;font-size:10px;white-space:nowrap;font-weight:600;line-height:1;flex:none;}
+.eff i{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none;}
+.eff-on{background:var(--accent-soft);color:var(--accent);}
+.eff-off{color:var(--text-3);box-shadow:inset 0 0 0 1px var(--line-strong);font-weight:550;}
+
+/* about */
+.about-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,10px);padding:16px;display:flex;flex-direction:column;gap:14px;flex:none;}
+.about-hero{display:flex;align-items:center;gap:11px;min-width:0;}
+.about-mark{width:36px;height:36px;border-radius:var(--brand-r,6px);background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none;}
+.about-mark svg{width:18px;height:18px;}
+.about-id{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.about-id b{font-size:15px;font-weight:650;color:var(--text);letter-spacing:.01em;}
+.about-id span{font-size:10.5px;color:var(--text-3);font-family:var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ver-chip{font-family:var(--font-mono);font-size:10.5px;line-height:1;padding:4px 7px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);flex:none;}
+.about-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid var(--line);padding-top:12px;}
+.about-grid div{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.about-grid span{font-size:10.5px;color:var(--text-3);letter-spacing:.03em;}
+.about-grid b{font-size:12px;font-weight:600;color:var(--text);}
+
+.set-foot{flex:none;border-top:1px solid var(--line);background:var(--surface);padding:10px 20px;display:flex;align-items:center;min-height:50px;}
+.set-foot-in{display:flex;align-items:center;gap:8px;width:100%;min-width:0;}
+.set-foot-in[hidden]{display:none;}
+.set-hint{font-size:11px;line-height:1.45;color:var(--text-3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* =====================================================================
+   DIRECTION A — 深岩 Slate
+   ===================================================================== */
+.dir-a{
+  --win-r:12px;--hdr-h:40px;--ctx-h:36px;--sb-h:24px;--drawer-h:28px;--pad-x:14px;
+  --side-w:222px;--insp-w:286px;--row-h:34px;--row-fs:13px;--ref-h:28px;--gtool-h:40px;--wt-h:44px;--btn-h:28px;
+  --stg-left-w:286px;--cmp-left-w:276px;
+  --font-ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  --r-sm:5px;--r-md:6px;--r-lg:10px;--brand-r:6px;--lane-w:1.6;
+  --focus-ring:rgba(91,147,255,.26);--diff-lh:20px;--diff-fs:11.5px;
+  border:1px solid var(--line);
+}
+.dir-a[data-theme="dark"]{
+  --canvas:#101216;--surface:#16191f;--surface-2:#1c2028;--overlay:#222733;
+  --line:rgba(255,255,255,.075);--line-strong:rgba(255,255,255,.14);
+  --text:#e9ecf2;--text-2:#9aa3b2;--text-3:#7f8898;
+  --accent:#6ba0ff;--accent-ink:#061021;--accent-soft:rgba(91,147,255,.15);--accent-line:rgba(91,147,255,.45);
+  --add:#57cc94;--add-bg:rgba(87,204,148,.13);--del:#ff7d88;--del-bg:rgba(255,125,136,.13);
+  --warn:#e8b453;--warn-bg:rgba(232,180,83,.13);
+  --lane-1:#6ea8ff;--lane-2:#f0a35e;--lane-3:#62c99a;--lane-4:#c79bf2;--lane-5:#e8d46e;--lane-6:#5fd3dc;--lane-7:#f08fae;--lane-8:#a5a6f5;
+  --row-hover:rgba(255,255,255,.04);
+  --sel-bg:linear-gradient(90deg,rgba(91,147,255,.18),rgba(91,147,255,.05) 62%,transparent);
+  --backdrop:rgba(4,6,10,.55);--shadow:0 24px 64px rgba(0,0,0,.6);--diff-bg:var(--surface);
+}
+.dir-a[data-theme="light"]{
+  --canvas:#f3f4f7;--surface:#ffffff;--surface-2:#f1f3f7;--overlay:#ffffff;
+  --line:#e3e6ed;--line-strong:#cdd3de;
+  --text:#191c22;--text-2:#566070;--text-3:#667080;
+  --accent:#2b63dd;--accent-ink:#ffffff;--accent-soft:#e4ecfc;--accent-line:#a9c3f5;
+  --add:#1a7f45;--add-bg:#e3f4ea;--del:#c2333f;--del-bg:#fbe8ea;
+  --warn:#8a5a00;--warn-bg:#fbf0dc;
+  --lane-1:#3f7bd9;--lane-2:#c47a2e;--lane-3:#3f9463;--lane-4:#9a6fd0;--lane-5:#a38a22;--lane-6:#2f96a3;--lane-7:#cc6489;--lane-8:#7377d6;
+  --row-hover:rgba(20,30,50,.035);
+  --sel-bg:linear-gradient(90deg,rgba(43,99,221,.13),rgba(43,99,221,.04) 62%,transparent);
+  --backdrop:rgba(20,26,38,.35);--shadow:0 24px 64px rgba(20,28,45,.22);--diff-bg:var(--surface);
+}
+.dir-a .win-ctl span:last-child:hover{color:var(--del);}
+.dir-a .ifname{direction:ltr;}
+/* settings · A：贴边、低对比描边，标题即层级 */
+.dir-a .set-rail{background:var(--surface);}
+.dir-a .scard-h{background:var(--surface-2);}
+.dir-a .settings-sheet{border-radius:12px;}
+.dir-a .eff-on{background:var(--accent-soft);}
+
+/* =====================================================================
+   DIRECTION B — 晨纸 Paper
+   ===================================================================== */
+.dir-b{
+  --win-r:16px;--hdr-h:46px;--ctx-h:42px;--sb-h:26px;--drawer-h:30px;--pad-x:18px;
+  --side-w:226px;--insp-w:298px;--row-h:36px;--row-fs:13.5px;--ref-h:32px;--gtool-h:44px;--wt-h:54px;--btn-h:30px;
+  --stg-left-w:290px;--cmp-left-w:282px;
+  --font-ui:"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --r-sm:7px;--r-md:9px;--r-lg:14px;--brand-r:8px;--lane-w:1.75;
+  --focus-ring:var(--accent-soft);--diff-lh:21px;--diff-fs:11.5px;
+}
+.dir-b[data-theme="light"]{
+  --canvas:#f4f1ea;--surface:#fffdf8;--surface-2:#f6f2e9;--overlay:#fffdf8;
+  --line:#e6e0d3;--line-strong:#d2cab9;
+  --text:#24262b;--text-2:#626871;--text-3:#69707a;
+  --accent:#0d7480;--accent-ink:#ffffff;--accent-soft:#dff0f1;--accent-line:#9ed0d5;
+  --add:#1b8048;--add-bg:#e3f3e9;--del:#bd3b3b;--del-bg:#fbe9e6;
+  --warn:#8f6210;--warn-bg:#faf0da;
+  --lane-1:#2f7fd0;--lane-2:#c67a34;--lane-3:#3f9663;--lane-4:#9a6fcf;--lane-5:#9e8a2c;--lane-6:#2a94a1;--lane-7:#c8688b;--lane-8:#7075d4;
+  --row-hover:rgba(36,38,43,.038);
+  --sel-bg:var(--surface);
+  --backdrop:rgba(40,34,24,.32);
+  --shadow:0 4px 10px rgba(60,48,30,.06),0 18px 44px rgba(60,48,30,.14);
+  --diff-bg:var(--surface);
+}
+.dir-b[data-theme="dark"]{
+  --canvas:#0e131a;--surface:#141b24;--surface-2:#1a222d;--overlay:#1c2531;
+  --line:#26303d;--line-strong:#38465a;
+  --text:#e8edf3;--text-2:#9aa7b8;--text-3:#7d8b9d;
+  --accent:#4cc5d1;--accent-ink:#04232a;--accent-soft:rgba(76,197,209,.15);--accent-line:rgba(76,197,209,.45);
+  --add:#58c98b;--add-bg:rgba(88,201,139,.13);--del:#f27878;--del-bg:rgba(242,120,120,.13);
+  --warn:#e5b45a;--warn-bg:rgba(229,180,90,.13);
+  --lane-1:#6ea8ff;--lane-2:#f0a35e;--lane-3:#62c99a;--lane-4:#c79bf2;--lane-5:#e8d46e;--lane-6:#5fd3dc;--lane-7:#f08fae;--lane-8:#a5a6f5;
+  --row-hover:rgba(255,255,255,.04);
+  --sel-bg:var(--surface-2);
+  --backdrop:rgba(4,7,12,.55);
+  --shadow:0 4px 10px rgba(0,0,0,.25),0 24px 60px rgba(0,0,0,.55);
+  --diff-bg:var(--surface);
+}
+.dir-b .hdr{background:var(--surface);border-bottom:0;}
+.dir-b .ctxbar{background:var(--surface);border-bottom:1px solid var(--line);}
+.dir-b .ctx-changes{color:var(--text-2);}
+.dir-b .modes{background:var(--surface-2);padding:3px;border-radius:12px;border:1px solid var(--line);gap:2px;}
+.dir-b .mode-btn{height:28px;border-radius:9px;padding:0 14px;}
+.dir-b .mode-btn:hover{background:transparent;}
+.dir-b .mode-btn.is-on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(60,48,30,.14);}
+.dir-b .seg{border-radius:10px;background:var(--surface-2);}
+.dir-b .seg button{border-radius:7px;}
+.dir-b .seg button.is-on{background:var(--surface);box-shadow:0 1px 2px rgba(60,48,30,.14);}
+.dir-b .side{background:transparent;border-right:0;padding:14px 10px 10px 16px;}
+.dir-b .side-filter{background:var(--surface);border-radius:10px;height:32px;}
+.dir-b .ref{border-radius:8px;}
+.dir-b .ref:hover{background:var(--surface-2);}
+.dir-b .ref.is-on{background:var(--surface);box-shadow:0 1px 2px rgba(60,48,30,.08),0 0 0 1px var(--line);}
+.dir-b .ref.is-on .ref-name{color:var(--text);}
+.dir-b .ref.is-on .ref-ico{color:var(--accent);}
+.dir-b .ref-tag{border-radius:6px;background:var(--accent-soft);color:var(--accent);}
+.dir-b .side-foot{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px 12px;margin-top:auto;}
+.dir-b .v-graph{background:transparent;padding-left:2px;}
+.dir-b .gtool{background:transparent;border-bottom:0;padding:0 12px 0 8px;}
+.dir-b .wt-row{margin:0 12px 8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(60,48,30,.05);padding:0 16px;min-height:54px;gap:12px;}
+.dir-b .wt-row:hover{border-color:var(--accent-line);}
+.dir-b .wt-rail{color:var(--accent);}
+.dir-b .wt-cta{height:26px;padding:0 10px;border-radius:8px;background:var(--accent-soft);}
+.dir-b .rows{--rows-pt:6px;}
+.dir-b .rows-end{display:none;}
+.dir-b .crow{border-radius:10px;}
+.dir-b .crow.is-selected{box-shadow:inset 0 0 0 1px var(--accent-line);}
+.dir-b .crow.is-selected::before{left:3px;top:8px;bottom:8px;width:3px;border-radius:3px;}
+.dir-b .crow.is-selected .ctext{font-weight:600;}
+.dir-b .bd{border-radius:6px;height:19px;padding:0 7px;}
+.dir-b .insp{margin:12px 12px 12px 0;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);background:var(--surface);}
+.dir-b .insp-head{padding:16px 18px 14px;}
+.dir-b .insp-subject{font-size:15.5px;line-height:1.45;}
+.dir-b .insp-body{font-size:13px;}
+.dir-b .ifrow{height:30px;padding:0 18px;}
+.dir-b .insp-files-h{padding:10px 18px 6px;}
+.dir-b .btn{border-radius:9px;}
+.dir-b .drawer{background:var(--surface);}
+.dir-b .statusbar{background:transparent;border-top:0;}
+.dir-b .v-staging,.dir-b .v-compare{background:var(--canvas);}
+.dir-b .stg-left{background:transparent;border-right:0;padding-left:4px;}
+.dir-b .pane-h{border-bottom:0;}
+.dir-b .frow{border-radius:8px;margin:0 8px;padding:0 10px;}
+.dir-b .frow.is-on::before{left:0;top:5px;bottom:5px;width:3px;border-radius:3px;}
+.dir-b .frow.is-on{box-shadow:0 1px 2px rgba(60,48,30,.06),0 0 0 1px var(--line);}
+.dir-b .stg-hint{border-top:0;margin:0 12px;padding:9px 4px 12px;}
+.dir-b .composer{background:transparent;border-bottom:0;padding:14px 16px 8px;}
+.dir-b .composer-box{background:var(--surface);border-color:var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(60,48,30,.05);}
+.dir-b .stg-right .diff-head{background:transparent;border-bottom:0;padding:0 16px;}
+.dir-b .stg-right .diffbody{margin:0 16px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);}
+.dir-b .stg-right .diffbody .uline:first-child{border-radius:12px 12px 0 0;}
+.dir-b .cmp-bar{background:transparent;border-bottom:0;height:48px;padding:0 14px 0 12px;}
+.dir-b .cmp-files{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:0 0 12px 12px;overflow:hidden;}
+.dir-b .cmp-diff{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:0 12px 12px 10px;overflow:hidden;}
+.dir-b .cmp-diff .diff-head{background:transparent;border-bottom:0;}
+.dir-b .cmp-diff .diffbody{border-top:1px solid var(--line);}
+.dir-b .slot{background:var(--surface);border-radius:10px;}
+.dir-b .swap{border-radius:10px;}
+.dir-b .ghost-btn{border-radius:9px;}
+.dir-b .vs-code{font-family:var(--font-mono);}
+/* settings · B：暖纸主区 + 白卡片 + 宽松行距 */
+.dir-b .settings-sheet{background:var(--canvas);border-radius:16px;}
+.dir-b .set-rail{width:238px;background:var(--surface);padding:18px 12px 14px;}
+.dir-b .set-rail-head{padding:2px 8px 14px;}
+.dir-b .set-rail-head b{font-size:16px;}
+.dir-b .set-rail-foot{border-top:1px dashed var(--line);}
+.dir-b .set-search{height:32px;border-radius:10px;background:var(--surface);border-color:var(--line);}
+.dir-b .set-nav button{height:34px;border-radius:9px;font-size:13px;}
+.dir-b .set-nav button.is-on{box-shadow:0 1px 2px rgba(60,48,30,.08);}
+.dir-b .set-nav button.is-on::before{display:none;}
+.dir-b .set-main{background:var(--canvas);}
+.dir-b .set-head{background:transparent;border-bottom:0;padding:20px 24px 10px;}
+.dir-b .set-head h2{font-size:19px;}
+.dir-b .set-scroll{padding:8px 24px 22px;gap:14px;}
+.dir-b .scard,.dir-b .tool-card,.dir-b .about-card,.dir-b .set-more{box-shadow:0 1px 2px rgba(60,48,30,.05);border-color:var(--line);}
+.dir-b .scard{border-radius:14px;}
+.dir-b .tool-card,.dir-b .about-card{border-radius:14px;}
+.dir-b .set-foot{background:var(--surface);border-top:1px solid var(--line);padding:11px 24px;}
+.dir-b .eff-on{background:var(--accent-soft);}
+.dir-b .add-tool{border-radius:12px;background:var(--surface);}
+.dir-b .tgl{border-radius:999px;}
+
+/* =====================================================================
+   DIRECTION C — 指挥舱 Deck
+   ===================================================================== */
+.dir-c{
+  --win-r:6px;--hdr-h:34px;--ctx-h:32px;--sb-h:22px;--drawer-h:26px;--pad-x:12px;
+  --side-w:216px;--insp-w:280px;--row-h:30px;--row-fs:12.5px;--ref-h:25px;--gtool-h:34px;--wt-h:34px;--btn-h:26px;
+  --stg-left-w:280px;--cmp-left-w:270px;
+  --font-ui:"Cascadia Mono","JetBrains Mono","Sarasa Mono SC",Consolas,"Courier New",monospace;
+  --r-sm:3px;--r-md:4px;--r-lg:6px;--brand-r:3px;--lane-w:1.6;
+  --diff-lh:19px;--diff-fs:11px;
+}
+.dir-c[data-theme="dark"]{
+  --canvas:#0a0c0e;--surface:#0f1215;--surface-2:#14181c;--overlay:#171c21;
+  --line:#222a31;--line-strong:#34414c;
+  --text:#e8edf2;--text-2:#96a2ae;--text-3:#7a8794;
+  --accent:#c9f26a;--accent-ink:#101603;--accent-soft:rgba(201,242,106,.11);--accent-line:rgba(201,242,106,.42);
+  --add:#62d68c;--add-bg:rgba(98,214,140,.12);--del:#ff777c;--del-bg:rgba(255,119,124,.12);
+  --warn:#f0b455;--warn-bg:rgba(240,180,85,.12);
+  --lane-1:#7fb2ff;--lane-2:#f0a35e;--lane-3:#5fd6a6;--lane-4:#c79bf2;--lane-5:#e8d46e;--lane-6:#5fd3dc;--lane-7:#f08fae;--lane-8:#a5a6f5;
+  --row-hover:rgba(201,242,106,.045);
+  --sel-bg:rgba(201,242,106,.085);
+  --backdrop:rgba(2,3,4,.62);--shadow:0 22px 70px rgba(0,0,0,.72);--diff-bg:var(--surface);
+  --focus-ring:rgba(201,242,106,.25);
+}
+.dir-c[data-theme="light"]{
+  --canvas:#eff1ea;--surface:#f9faf6;--surface-2:#f1f3ec;--overlay:#fdfdfb;
+  --line:#cfd5c7;--line-strong:#b3bca6;
+  --text:#151a17;--text-2:#55605a;--text-3:#5f6b64;
+  --accent:#3f5c06;--accent-ink:#ffffff;--accent-soft:#e5ecd3;--accent-line:#a9bd7e;
+  --add:#17693a;--add-bg:#e2f1e5;--del:#b3262e;--del-bg:#f8e3e3;
+  --warn:#7d5600;--warn-bg:#f6ecd6;
+  --lane-1:#2f6fc4;--lane-2:#b86a22;--lane-3:#2f8558;--lane-4:#8858c4;--lane-5:#8f7712;--lane-6:#1e8794;--lane-7:#b9527a;--lane-8:#5b60c9;
+  --row-hover:rgba(30,50,10,.05);
+  --sel-bg:#e8efd4;
+  --backdrop:rgba(24,30,22,.3);--shadow:0 22px 60px rgba(30,40,22,.24);--diff-bg:var(--surface);
+  --focus-ring:rgba(63,92,6,.22);
+}
+.dir-c{border:1px solid var(--line-strong);}
+.dir-c .hdr{background:var(--canvas);border-bottom:1px solid var(--line-strong);padding-right:0;}
+.dir-c .repo-switch{font-weight:500;border-radius:3px;}
+.dir-c .repo-tab{border-radius:3px;}
+.dir-c .repo-tab.is-on{background:var(--surface-2);border-color:var(--line-strong);}
+.dir-c .hdr-btn,.dir-c .tab-add,.dir-c .icon-btn{border-radius:3px;}
+.dir-c .sync-chip{border-radius:3px;background:transparent;border-color:var(--line-strong);}
+.dir-c .ctxbar{background:var(--surface);border-bottom:1px solid var(--line-strong);padding:0;}
+.dir-c .ctx-left{padding-left:12px;}
+.dir-c .ctx-right{padding-right:12px;}
+.dir-c .mnum{display:inline;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-right:5px;}
+.dir-c .modes{align-self:stretch;align-items:stretch;gap:0;height:100%;}
+.dir-c .mode-btn{height:100%;border-radius:0;padding:0 14px;border-bottom:2px solid transparent;font-size:12px;gap:5px;}
+.dir-c .mode-btn:hover{background:var(--row-hover);}
+.dir-c .mode-btn.is-on{background:var(--accent-soft);color:var(--accent);border-bottom-color:var(--accent);}
+.dir-c .mode-btn.is-on .mnum{color:var(--accent);}
+.dir-c .mode-count{border-radius:2px;}
+.dir-c .palette-btn{border-radius:3px;}
+.dir-c .side{background:var(--canvas);padding:10px 8px 8px;}
+.dir-c .side-filter{border-radius:3px;background:var(--surface);height:28px;}
+.dir-c .ref{border-radius:2px;font-family:var(--font-mono);}
+.dir-c .ref:hover{background:var(--surface-2);}
+.dir-c .ref.is-on{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent);}
+.dir-c .ref.is-on .ref-name{color:var(--accent);font-weight:600;}
+.dir-c .ref-tag{border-radius:2px;background:transparent;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent-line);}
+.dir-c .sgroup{margin-bottom:6px;}
+.dir-c .sgroup-h{font-family:var(--font-mono);font-size:10.5px;}
+.dir-c .sgroup-h .tw{display:none;}
+/* v1.1：分区标题去掉 `-- ` 前缀，三套方案的侧栏分区标题保持一致。 */
+.dir-c .side-foot{border-top:1px dashed var(--line-strong);}
+.dir-c .gtool{background:var(--canvas);border-bottom:1px dashed var(--line-strong);}
+.dir-c .seg{background:transparent;border-radius:3px;padding:0;gap:0;border:1px solid var(--line-strong);}
+.dir-c .seg button{border-radius:0;height:22px;font-family:var(--font-mono);font-size:11px;border-right:1px solid var(--line);box-shadow:none;}
+.dir-c .seg button:last-child{border-right:0;}
+.dir-c .seg button.is-on{background:var(--accent);color:var(--accent-ink);box-shadow:none;}
+.dir-c .ghost-btn{font-family:var(--font-mono);font-size:11px;border:1px solid var(--line);border-radius:3px;height:24px;}
+.dir-c .gmeta{font-size:10.5px;}
+.dir-c .wt-row{border-bottom:1px dashed var(--line-strong);gap:8px;}
+.dir-c .wt-text b{font-family:var(--font-mono);font-size:12px;}
+.dir-c .wt-sub{font-size:10.5px;}
+.dir-c .wt-cta{font-family:var(--font-mono);font-size:11px;}
+.dir-c .wt-rail svg{width:15px;height:15px;}
+.dir-c .crow{border-left:0;}
+.dir-c .crow.is-selected::before{width:3px;top:0;bottom:0;border-radius:0;}
+.dir-c .ctext{font-family:var(--font-mono);font-size:12px;}
+.dir-c .cauthor,.dir-c .ctime{font-size:10.5px;}
+.dir-c .chash{font-size:10.5px;}
+.dir-c .bd{background:transparent !important;box-shadow:none !important;padding:0 1px;height:auto;border-radius:0;font-family:var(--font-mono);font-weight:600;font-size:11px;color:var(--text-2);}
+.dir-c .bd::before{content:"[";}
+.dir-c .bd::after{content:"]";}
+.dir-c .bd.branch{color:var(--accent);}
+.dir-c .bd.head{background:var(--accent) !important;color:var(--accent-ink) !important;padding:1px 5px;border-radius:2px;}
+.dir-c .bd.head::before,.dir-c .bd.head::after{content:"";}
+.dir-c .bd.tag{color:var(--warn);}
+.dir-c .bd.remote{color:var(--text-2);}
+.dir-c .rows-end{font-size:10px;}
+.dir-c .insp{background:var(--surface);border-left:1px solid var(--line-strong);}
+.dir-c .insp-head{padding:12px 14px 10px;border-bottom:1px dashed var(--line-strong);}
+.dir-c .insp-subject{font-size:13px;line-height:1.5;}
+.dir-c .insp-hash{color:var(--accent);}
+.dir-c .insp-body{font-size:11.5px;line-height:1.7;}
+.dir-c .avatar{border-radius:3px;}
+.dir-c .btn{border-radius:3px;font-family:var(--font-mono);font-size:11.5px;}
+.dir-c .insp-files-h{font-family:var(--font-mono);}
+.dir-c .insp-files-h b{font-weight:500;}
+.dir-c .ifrow{height:25px;font-family:var(--font-mono);font-size:11px;}
+.dir-c .ifname{font-size:10.5px;}
+.dir-c .pane-h{border-bottom:1px dashed var(--line-strong);}
+.dir-c .stg-left{background:var(--surface);border-right:1px solid var(--line-strong);}
+.dir-c .stg-right{background:var(--surface);}
+.dir-c .composer{background:var(--canvas);border-bottom:1px dashed var(--line-strong);}
+.dir-c .composer-box{border-radius:4px;background:var(--surface);}
+.dir-c .composer textarea{font-family:var(--font-mono);font-size:12.5px;}
+.dir-c .diff-head{background:var(--surface);}
+.dir-c .v-compare{background:var(--canvas);}
+.dir-c .cmp-bar{background:var(--surface);border-bottom:1px solid var(--line-strong);}
+.dir-c .slot{border-radius:3px;background:var(--canvas);}
+.dir-c .swap{border-radius:3px;}
+.dir-c .cmp-files{background:var(--surface);border-right:1px solid var(--line-strong);}
+.dir-c .cmp-diff{background:var(--surface);}
+.dir-c .chip{border-radius:2px;}
+.dir-c .drawer{background:var(--canvas);border-top:1px solid var(--line-strong);}
+.dir-c .statusbar{background:var(--surface);border-top:1px solid var(--line-strong);padding-left:0;}
+.dir-c .sb-l{gap:12px;}
+.dir-c .sb-l .sb-item:first-child .dot{display:none;}
+.dir-c .sb-l .sb-item:first-child{background:var(--accent);color:var(--accent-ink);height:100%;padding:0 8px;font-weight:700;letter-spacing:.02em;}
+.dir-c .palette{border-radius:6px;}
+.dir-c .pal-input input{font-family:var(--font-mono);}
+.dir-c .pal-item{border-radius:2px;}
+.dir-c .toast{border-radius:4px;font-family:var(--font-mono);font-size:11.5px;}
+.dir-c .win-ctl span{width:32px;}
+/* settings · C：等宽、方角、编号导航与虚线分区 */
+.dir-c .settings-sheet{border-radius:6px;border-color:var(--line-strong);}
+.dir-c .set-rail{width:220px;background:var(--canvas);border-right:1px solid var(--line-strong);padding:14px 8px 10px;}
+.dir-c .set-rail-head b{font-family:var(--font-mono);font-size:13px;}
+.dir-c .set-rail-head b::before{content:"// ";color:var(--accent);}
+.dir-c .set-search{height:28px;border-radius:3px;background:var(--surface);border-color:var(--line-strong);}
+.dir-c .set-search input{font-family:var(--font-mono);font-size:11px;}
+.dir-c .set-nav button{height:28px;border-radius:2px;font-family:var(--font-mono);font-size:11.5px;gap:8px;padding:0 8px 0 6px;}
+.dir-c .set-nav button.is-on{box-shadow:inset 3px 0 0 var(--accent);}
+.dir-c .set-nav button.is-on::before{content:none;}
+.dir-c .set-nav .sni{display:none;}
+.dir-c .set-nav button::before{counter-increment:setsec;content:counter(setsec,decimal-leading-zero);position:static;width:auto;height:auto;top:auto;bottom:auto;left:auto;background:none;border-radius:0;font-family:var(--font-mono);font-size:9.5px;color:var(--text-3);flex:none;letter-spacing:.02em;}
+.dir-c .set-nav button.is-on::before{content:counter(setsec,decimal-leading-zero);color:var(--accent);font-weight:700;}
+.dir-c .set-nav .snn{border-radius:2px;background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong);}
+.dir-c .set-rail-foot{border-top:1px dashed var(--line-strong);font-family:var(--font-mono);font-size:10px;}
+.dir-c .set-head{background:var(--canvas);border-bottom:1px dashed var(--line-strong);padding:14px 18px 12px;}
+.dir-c .set-head h2{font-family:var(--font-mono);font-size:15px;letter-spacing:.01em;}
+.dir-c .set-head h2::before{content:"# ";color:var(--accent);}
+.dir-c .set-head p{font-family:var(--font-mono);font-size:10.5px;line-height:1.6;}
+.dir-c .set-scroll{padding:14px 18px 18px;gap:10px;}
+.dir-c .scard,.dir-c .tool-card,.dir-c .about-card,.dir-c .set-more{border-radius:4px;border-color:var(--line-strong);background:var(--surface);}
+.dir-c .scard-h{font-family:var(--font-mono);font-size:10px;border-bottom:1px dashed var(--line-strong);}
+.dir-c .scard-h::before{content:"-- ";color:var(--line-strong);}
+.dir-c .srow + .srow,.dir-c .gcrow + .gcrow,.dir-c .kbrow + .kbrow{border-top:1px dashed var(--line-strong);}
+.dir-c .srow-l b,.dir-c .kbl,.dir-c .gc-t b,.dir-c .tool-h b{font-family:var(--font-mono);font-size:11.5px;letter-spacing:0;}
+.dir-c .srow-l span,.dir-c .gc-d,.dir-c .snote,.dir-c .set-hint,.dir-c .fxrow{font-family:var(--font-mono);font-size:10.5px;line-height:1.65;}
+.dir-c .scard,.dir-c .srow-l b{font-weight:500;}
+.dir-c .ssel,.dir-c .sinput,.dir-c .stepper,.dir-c .add-tool,.dir-c .ghost-sm{border-radius:3px;font-family:var(--font-mono);font-size:11px;}
+.dir-c .tp,.dir-c .tp-prev{border-radius:2px;}
+.dir-c .tgl{border-radius:2px;width:32px;}
+.dir-c .tgl i{border-radius:1px;}
+.dir-c .tgl.is-on i{transform:translateX(12px);}
+.dir-c .eff,.dir-c .ver-chip,.dir-c .tool-def{border-radius:2px;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.02em;}
+.dir-c .about-mark{border-radius:3px;}
+.dir-c .about-id b{font-family:var(--font-mono);font-size:14px;letter-spacing:.02em;}
+.dir-c .about-grid b{font-family:var(--font-mono);font-size:11px;font-weight:500;}
+.dir-c .set-foot{background:var(--surface);border-top:1px dashed var(--line-strong);padding:9px 18px;}
+.dir-c .link-danger{border-radius:2px;font-family:var(--font-mono);font-size:10.5px;}
+.dir-c .fixed-grid{border-top:1px dashed var(--line-strong);}
+.dir-c .tool-f{border-top:1px dashed var(--line-strong);}
+</style>
+</head>
+<body>
+
+<nav class="site-nav" aria-label="页面导航">
+  <div class="wrap">
+    <a class="nav-brand" href="#top"><i></i>GitDock · UI 重构定稿</a>
+    <div class="nav-links">
+      <a href="#principles">设计前提</a>
+      <a href="#dir-a">A 深岩</a>
+      <a href="#dir-b">B 晨纸</a>
+      <a href="#dir-c">C 指挥舱</a>
+      <a href="#settings-design">设置页</a>
+      <a href="#compare">横向对比</a>
+    </div>
+    <span class="nav-ver">v1.3 · 三套定稿</span>
+  </div>
+</nav>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-eyebrow">UI DESIGN FINAL · GITDOCK 0.4 · 2026-12</div>
+      <h1>三套方案，<em>同一种</em> GitDock。</h1>
+      <p class="hero-lead">A / B / C 三套界面已全部定稿：在不动任何产品逻辑的前提下，它们共用同一套信息架构、同一份仓库数据与同一组高频操作，差异只在密度、表面语言、字体与强调色。下面每一屏都是可交互的原型：切换图谱 / 暂存区 / 对比视图、点选提交行、打开命令面板、点右上角齿轮进入设置页、切换深浅主题。</p>
+      <div class="hero-meta">
+        <div><b>设计范围</b><span>全应用 · 图谱 / 暂存 / 对比 / 设置页 / 命令面板 / 面板</span></div>
+        <div><b>阅读方式</b><span>自上而下依次查看 A → B → C，再看设置页小节与横向对比</span></div>
+        <div><b>当前状态</b><span>已定稿 v1.3 · A / B / C 三套并行定稿，可按产品策略择一或组合落地</span></div>
+      </div>
+      <div class="hero-index">
+        <a class="hero-card" href="#dir-a"><span class="hc-letter">A</span><span class="hc-body"><span class="hc-name">深岩 Slate</span><span class="hc-desc">深色专业工具的精致化，迁移成本最低</span></span><span class="hc-arrow">↓</span></a>
+        <a class="hero-card" href="#dir-b"><span class="hc-letter">B</span><span class="hc-body"><span class="hc-name">晨纸 Paper</span><span class="hc-desc">浅色纸感与留白，亲和、易读、差异化</span></span><span class="hc-arrow">↓</span></a>
+        <a class="hero-card" href="#dir-c"><span class="hc-letter">C</span><span class="hc-body"><span class="hc-name">指挥舱 Deck</span><span class="hc-desc">等宽字体与键位提示的键盘驾驶舱</span></span><span class="hc-arrow">↓</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="principles" id="principles">
+    <div class="wrap">
+      <div class="principles-h"><b>DESIGN PREMISE</b><span>四个不随方向变化的前提——它们来自 Git 桌面客户端的既有使用习惯</span></div>
+      <div class="principles-grid">
+        <div class="principle">
+          <h3><span>01</span>位置感</h3>
+          <p>顶栏只做两件事：找仓库、找动作。当前分支、当前视图、选中提交在同一视线内——模式切换居中，状态栏只留环境信息，同一信息不在两处重复。</p>
+        </div>
+        <div class="principle">
+          <h3><span>02</span>改动优先</h3>
+          <p>未提交的工作区成为图谱首行的正式条目：显示文件数与增删行，一键进入暂存；暂存页把提交信息框放在第一屏，提交按钮常驻可见。</p>
+        </div>
+        <div class="principle">
+          <h3><span>03</span>密度可读</h3>
+          <p>行高按方向在 30–38px 间取舍，正文不小于 12.5px、元信息不小于 10.5px；主按钮文字与底色对比度全部 ≥ 4.5:1，焦点态保留 2px 可见描边。</p>
+        </div>
+        <div class="principle">
+          <h3><span>04</span>键盘先手</h3>
+          <p>无论选哪个方向，命令面板（Ctrl+K）、视图切换、暂存 / 提交快捷键保持一致——视觉语言可以换，肌肉记忆不换。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DIRECTION A ============ -->
+  <section class="dir-section" id="dir-a" data-dir="a">
+    <div class="wrap">
+      <header class="dir-head">
+        <div class="dir-index">A</div>
+        <div>
+          <div class="dir-kicker">方向 A · 深色优先 · 低迁移风险</div>
+          <h2 class="dir-title">深岩 <span>Slate</span></h2>
+          <p class="dir-tagline">熟悉的 GitDock，但每一层信息都各归其位。</p>
+        </div>
+        <div class="dir-keywords"><span>冷静</span><span>精密</span><span>高密度</span></div>
+      </header>
+
+      <div class="stage-bar">
+        <div class="stage-note">交互原型 · 点选提交行更新右侧详情 · 切换视图与主题 · 点右上角齿轮（或 Ctrl+,）打开设置页</div>
+        <div class="theme-switch" data-switch="a" role="group" aria-label="切换方向 A 主题">
+          <button type="button" data-theme-set="dark" class="is-on">深色</button>
+          <button type="button" data-theme-set="light">浅色</button>
+        </div>
+      </div>
+      <div class="stage-frame tone-a">
+        <div class="stage" data-stage="a"><div class="stage-inner"></div></div>
+      </div>
+
+      <div class="spec-grid">
+        <article class="spec-card">
+          <h3>设计基调</h3>
+          <p>保留现有用户最熟悉的深色工作面与紧凑密度，把"重做"集中在层级上：三行顶栏压成 40px 窗口条 + 36px 上下文条；侧栏只留引用与仓库事实；提交详情从下方抽屉改为右侧常驻检查器，选中即见。</p>
+          <ul>
+            <li>三级表面（canvas / surface / overlay）取代到处描边</li>
+            <li>分隔线只用 7.5% 白，靠留白而不是线来分组</li>
+            <li>主按钮改为亮蓝底墨字，强调色只给当前项与主操作</li>
+            <li>设置页：应用内整页浮层，左栏分区 + 卡片分组表单 + 常驻底部操作条</li>
+          </ul>
+        </article>
+        <article class="spec-card">
+          <h3>色彩令牌 · 深色主推</h3>
+          <div class="swatches">
+            <div class="sw"><i style="background:#101216"></i><b>#101216</b><span>canvas</span></div>
+            <div class="sw"><i style="background:#16191f"></i><b>#16191F</b><span>surface</span></div>
+            <div class="sw"><i style="background:#e9ecf2"></i><b>#E9ECF2</b><span>text</span></div>
+            <div class="sw"><i style="background:#9aa3b2"></i><b>#9AA3B2</b><span>text-2</span></div>
+            <div class="sw"><i style="background:#6ba0ff"></i><b>#6BA0FF</b><span>accent</span></div>
+            <div class="sw"><i style="background:#57cc94"></i><b>#57CC94</b><span>add</span></div>
+            <div class="sw"><i style="background:#ff7d88"></i><b>#FF7D88</b><span>del</span></div>
+            <div class="sw"><i style="background:#e8b453"></i><b>#E8B453</b><span>warn</span></div>
+          </div>
+          <p class="spec-note">对比度（深色）：正文 14.9:1 · 次级 6.9:1 · 强调 6.8:1 · 主按钮 7.3:1。浅色为对等派生，正文 17.1:1、强调 5.3:1。</p>
+        </article>
+        <article class="spec-card">
+          <h3>字体 · 形状 · 动效</h3>
+          <ul>
+            <li>界面：Segoe UI Variable / 微软雅黑；等宽：Cascadia Mono</li>
+            <li>基准 13px，元信息 11.5px，提交行高 34px</li>
+            <li>圆角 5 / 6 / 10px；窗口圆角 12px</li>
+            <li>过渡 120–160ms ease-out，只用于 hover 与选中反馈</li>
+            <li>焦点环 2px accent + 26% 同色光晕</li>
+          </ul>
+        </article>
+        <article class="spec-card">
+          <h3>取舍与适配</h3>
+          <p><b>适合</b>：现有用户平滑升级、每天长时间操作的重度场景。</p>
+          <p><b>代价</b>：视觉惊喜有限，整体仍偏"专业工具"；蓝色系在同类产品中较常见，品牌辨识度中等。</p>
+          <p><b>迁移成本</b>：最低。布局位置基本延续，主要工作是令牌重排与层级修正。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DIRECTION B ============ -->
+  <section class="dir-section" id="dir-b" data-dir="b">
+    <div class="wrap">
+      <header class="dir-head">
+        <div class="dir-index">B</div>
+        <div>
+          <div class="dir-kicker">方向 B · 浅色优先 · 亲和易读</div>
+          <h2 class="dir-title">晨纸 <span>Paper</span></h2>
+          <p class="dir-tagline">把 Git 从「终端里的黑盒」变成一张看得清的桌面。</p>
+        </div>
+        <div class="dir-keywords"><span>留白</span><span>柔和</span><span>纸感</span></div>
+      </header>
+
+      <div class="stage-bar">
+        <div class="stage-note">交互原型 · 默认浅色主题 · 可切到深色核对"对等设计" · 点齿轮或 Ctrl+, 打开设置页</div>
+        <div class="theme-switch" data-switch="b" role="group" aria-label="切换方向 B 主题">
+          <button type="button" data-theme-set="dark">深色</button>
+          <button type="button" data-theme-set="light" class="is-on">浅色</button>
+        </div>
+      </div>
+      <div class="stage-frame tone-b">
+        <div class="stage" data-stage="b"><div class="stage-inner"></div></div>
+      </div>
+
+      <div class="spec-grid">
+        <article class="spec-card">
+          <h3>设计基调</h3>
+          <p>以暖纸色画布与白色卡片替代整面深底，用间距和圆角而不是边框来划分区域；右侧提交详情是一张悬浮卡片，图谱保留更完整的横向呼吸。行高放宽到 36px、提交标题 13.5px，长时间读 diff 不刺眼。</p>
+          <ul>
+            <li>顶栏 88px 一体化白色区域：仓库、标签页、同步状态各归一处</li>
+            <li>工作区更改是一张独立卡片，不用虚线拼贴</li>
+            <li>深色主题是独立校色的午夜蓝，而不是简单反色</li>
+            <li>设置页：暖纸底 + 白色卡片表单，主题选项带迷你窗口预览</li>
+          </ul>
+        </article>
+        <article class="spec-card">
+          <h3>色彩令牌 · 浅色主推</h3>
+          <div class="swatches">
+            <div class="sw"><i style="background:#f4f1ea"></i><b>#F4F1EA</b><span>canvas</span></div>
+            <div class="sw"><i style="background:#fffdf8"></i><b>#FFFDF8</b><span>surface</span></div>
+            <div class="sw"><i style="background:#24262b"></i><b>#24262B</b><span>text</span></div>
+            <div class="sw"><i style="background:#626871"></i><b>#626871</b><span>text-2</span></div>
+            <div class="sw"><i style="background:#0d7480"></i><b>#0D7480</b><span>accent</span></div>
+            <div class="sw"><i style="background:#1b8048"></i><b>#1B8048</b><span>add</span></div>
+            <div class="sw"><i style="background:#bd3b3b"></i><b>#BD3B3B</b><span>del</span></div>
+            <div class="sw"><i style="background:#8f6210"></i><b>#8F6210</b><span>warn</span></div>
+          </div>
+          <p class="spec-note">对比度（浅色）：正文 14.9:1 · 次级 5.5:1 · 强调 5.4:1 · 主按钮白字 5.5:1。深色主题正文 14.7:1、强调 8.4:1。</p>
+        </article>
+        <article class="spec-card">
+          <h3>字体 · 形状 · 动效</h3>
+          <ul>
+            <li>界面：Segoe UI Variable / 苹方 / 微软雅黑；等宽：Cascadia Mono</li>
+            <li>基准 13.5px，详情标题 15.5px，元信息 12px，行高 36px</li>
+            <li>圆角 7 / 9 / 14px；详情卡片与工作区卡片圆角 12–14px</li>
+            <li>两级阴影：贴地 1px 细影 + 悬浮大扩散；过渡 160ms ease</li>
+            <li>焦点环用强调色 1px 描边 + 柔和光晕</li>
+          </ul>
+        </article>
+        <article class="spec-card">
+          <h3>取舍与适配</h3>
+          <p><b>适合</b>：面向更广泛的开发者、强调"美观易用"与第一印象；白天办公和长时间阅读 diff 更轻松。</p>
+          <p><b>代价</b>：同屏信息量比 A 少约 10–15%，重度用户可能希望有紧凑密度选项；改动面最大，卡片布局需要组件级调整。</p>
+          <p><b>迁移成本</b>：中。浅色是现有产品的"第二主题"升格为主角，需要重新校色并补齐深色对等令牌。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DIRECTION C ============ -->
+  <section class="dir-section" id="dir-c" data-dir="c">
+    <div class="wrap">
+      <header class="dir-head">
+        <div class="dir-index">C</div>
+        <div>
+          <div class="dir-kicker">方向 C · 深色优先 · 键盘流 / 硬核</div>
+          <h2 class="dir-title">指挥舱 <span>Deck</span></h2>
+          <p class="dir-tagline">像 Lazygit 一样快，像原生应用一样清晰。</p>
+        </div>
+        <div class="dir-keywords"><span>等宽</span><span>高对比</span><span>键盘优先</span></div>
+      </header>
+
+      <div class="stage-bar">
+        <div class="stage-note">交互原型 · 统一等宽字体 · 视图切换带 1/2/3 数字键位提示 · 点齿轮或 Ctrl+, 打开设置页（编号左栏）</div>
+        <div class="theme-switch" data-switch="c" role="group" aria-label="切换方向 C 主题">
+          <button type="button" data-theme-set="dark" class="is-on">深色</button>
+          <button type="button" data-theme-set="light">浅色</button>
+        </div>
+      </div>
+      <div class="stage-frame tone-c">
+        <div class="stage" data-stage="c"><div class="stage-inner"></div></div>
+      </div>
+
+      <div class="spec-grid">
+        <article class="spec-card">
+          <h3>设计基调</h3>
+          <p>全界面等宽字体与方角描边，信息按"仪表盘"排布：视图切换带 1 / 2 / 3 数字键位提示，分支列表用等宽缩进，引用徽标写成 <code>[main]</code> 方括号形式，状态栏左端用强调色块钉住当前分支。</p>
+          <ul>
+            <li>荧光黄绿只出现在焦点、选中行与主按钮，其余全部中性灰阶</li>
+            <li>圆角收缩到 3–4px，靠 1px 描边和虚线分区建立结构</li>
+            <li>动效只做 90ms 颜色切换，不做位移，减少干扰</li>
+            <li>设置页：等宽编号左栏（01–07）+ 虚线分区 + 方角控件</li>
+          </ul>
+        </article>
+        <article class="spec-card">
+          <h3>色彩令牌 · 深色主推</h3>
+          <div class="swatches">
+            <div class="sw"><i style="background:#0a0c0e"></i><b>#0A0C0E</b><span>canvas</span></div>
+            <div class="sw"><i style="background:#0f1215"></i><b>#0F1215</b><span>surface</span></div>
+            <div class="sw"><i style="background:#e8edf2"></i><b>#E8EDF2</b><span>text</span></div>
+            <div class="sw"><i style="background:#96a2ae"></i><b>#96A2AE</b><span>text-2</span></div>
+            <div class="sw"><i style="background:#c9f26a"></i><b>#C9F26A</b><span>accent</span></div>
+            <div class="sw"><i style="background:#62d68c"></i><b>#62D68C</b><span>add</span></div>
+            <div class="sw"><i style="background:#ff777c"></i><b>#FF777C</b><span>del</span></div>
+            <div class="sw"><i style="background:#f0b455"></i><b>#F0B455</b><span>warn</span></div>
+          </div>
+          <p class="spec-note">对比度（深色）：正文 15.9:1 · 次级 7.2:1 · 强调 14.7:1 · 主按钮 14.4:1。浅色为苔绿强调，正文 16.8:1、强调 7.3:1。</p>
+        </article>
+        <article class="spec-card">
+          <h3>字体 · 形状 · 动效</h3>
+          <ul>
+            <li>全 UI：Cascadia Mono / JetBrains Mono（中文回退等宽黑体）</li>
+            <li>基准 12.5px，元信息 10.5–11px，提交行高 30px</li>
+            <li>圆角 3 / 4 / 6px；窗口圆角 6px，虚线分隔</li>
+            <li>仅 90ms 颜色切换，无位移、无缩放</li>
+            <li>焦点与选中同时用颜色 + 纹理（左侧实心条 / 方括号）双重编码</li>
+          </ul>
+        </article>
+        <article class="spec-card">
+          <h3>取舍与适配</h3>
+          <p><b>适合</b>：把 GitDock 当键盘驾驶舱的重度用户，追求单屏最大信息量与零延迟感。</p>
+          <p><b>代价</b>：等宽中文字符串的阅读速度略低于比例字体；对普通用户有"门槛感"；需要配套完善快捷键文档与帮助面板。</p>
+          <p><b>迁移成本</b>：中。主要是样式层重写，布局结构与 A 接近，但组件尺寸和密度需要整体下调。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS PAGE ============ -->
+  <section class="cmp-section" id="settings-design">
+    <div class="wrap">
+      <div class="sec-kicker">SETTINGS PAGE · 设置页重设计</div>
+      <h2>设置页：从弹窗表单到一眼能扫的配置页</h2>
+      <p class="cmp-intro">现有 <code>SettingsDialog</code> 已具备 7 个分区（启动 / 外观 / 快捷键 / 终端 / 对比工具 / Git 配置 / 关于），问题不在功能缺口，而在层级：原生控件平铺、保存规则靠底部按钮切换来暗示、Git 配置的长说明与生效来源混排。新设置页保留全部分区、字段与保存语义，把它重排为「分区栏 + 标题区 + 分组卡片 + 常驻操作条」；在原型中点击顶栏齿轮或按 <code>Ctrl+,</code> 即可进入，三个方向各自用自己的令牌与形状语言呈现同一套交互。</p>
+      <div class="table-wrap">
+        <table class="cmp-table" style="min-width:1060px">
+          <thead>
+            <tr>
+              <th scope="col">维度</th>
+              <th scope="col">现状（SettingsDialog）</th>
+              <th scope="col">重设计</th>
+              <th scope="col" class="col-a"><b>A</b> 深岩</th>
+              <th scope="col" class="col-b"><b>B</b> 晨纸</th>
+              <th scope="col" class="col-c"><b>C</b> 指挥舱</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">容器</th>
+              <td>模态对话框盖住工作区；标题 + 副标题挤在一行</td>
+              <td>应用窗口内的整页浮层（四周留 18px 边缘，圆角 + 阴影）：保留"设置是弹层"的心智，同时获得整页宽度与稳定操作条</td>
+              <td class="col-a">12px 圆角、低对比描边</td>
+              <td class="col-b">16px 圆角、暖纸主区 + 白卡片</td>
+              <td class="col-c">6px 方角、虚线分区与等宽标题</td>
+            </tr>
+            <tr>
+              <th scope="row">分区导航</th>
+              <td>图标 + 文字按钮，激活态只有底色；无计数、无搜索</td>
+              <td>保留 7 个分区与原有顺序；激活态用「底色 + 左侧强调条」双重编码；对比工具带计数徽标；顶部新增分区搜索（过滤导航，Enter 直达首项）</td>
+              <td class="col-a">2px 左条 + accent-soft 底</td>
+              <td class="col-b">9px 药丸滑块 + 轻投影</td>
+              <td class="col-c">隐藏图标，改为 01–07 等宽编号 + 3px 左条</td>
+            </tr>
+            <tr>
+              <th scope="row">设置行与控件</th>
+              <td>checkbox / 原生 select / 文本框直接排在分区里，主标题与说明字号差很小</td>
+              <td>统一「设置行」：左侧标题 + 说明，右侧控件；组内用细分隔线，组外放进卡片。布尔 = 开关（<code>role="switch"</code>）；枚举 = 下拉或分段；缩放 = − / 100% / + 步进器；路径 = 等宽输入 + 浏览…</td>
+              <td class="col-a" colspan="3" style="text-align:center;font-family:var(--mono);font-size:11.5px;letter-spacing:.04em">三方向共用同一 DOM 与控件语义，仅令牌、圆角、字体不同</td>
+            </tr>
+            <tr>
+              <th scope="row">保存语义</th>
+              <td>底部按钮在「取消 / 保存」与「完成」间切换，规则靠文案暗示；Git 配置另有保存到用户级 / 仓库级</td>
+              <td>底部操作条随分区切换，左侧常驻写出该分区的保存语义：草稿类（启动 / 终端 / 对比工具）＝ 取消 + 保存；立即生效类（外观 / 快捷键 / 关于）＝ 仅完成；Git 配置 = 重新读取 + 保存到当前层，切到项目级时按钮同步变为「保存到仓库级」</td>
+              <td class="col-a" colspan="3" style="text-align:center;font-family:var(--mono);font-size:11.5px;letter-spacing:.04em">同一套文案与按钮顺序，三个方向不改变交互含义</td>
+            </tr>
+            <tr>
+              <th scope="row">主题选择</th>
+              <td>下拉框三选一，选择前看不到效果</td>
+              <td>三张带迷你窗口预览的选项卡：跟随系统（明暗对半）、浅色、深色；点选即切换当前原型的真实主题，并与页面顶部主题开关联动</td>
+              <td class="col-a">卡片浅底 + 强调描边</td>
+              <td class="col-b">暖纸底 + 白卡片 + 细描边</td>
+              <td class="col-c">方角缩略图 + 等宽标签</td>
+            </tr>
+            <tr>
+              <th scope="row">快捷键</th>
+              <td>9 项可改动作 + 固定键位长列表平铺在同一屏</td>
+              <td>可改动作行：动作名 + 键帽 + 「修改」；点击进入录制态（行底色变化 + 「按下新组合…」），按 Esc 取消；固定键位收进 <code>&lt;details&gt;</code> 折叠区，按可改 / 固定分离，底部提供「全部恢复默认」</td>
+              <td class="col-a">行内键帽 chip + 2px 焦点环</td>
+              <td class="col-b">卡片内轻分隔 + 柔和底色</td>
+              <td class="col-c">等宽键帽 + 虚线上分隔 + 方角录制底色</td>
+            </tr>
+            <tr>
+              <th scope="row">Git 配置</th>
+              <td>作用域 tab + 多段提示 + 每项说明与生效来源徽标，说明文字密集</td>
+              <td>顶部作用域分段（用户级 / 项目级）+ 等宽命令（<code>git config --global</code> / <code>--local</code>）+ 生效顺序说明；每项一行：名称 + 键名 + 说明，右侧为控件与状态徽标（生效自 用户级 / 未设置）</td>
+              <td class="col-a">圆形状态徽标 + 浅底表单</td>
+              <td class="col-b">卡片行 + 白底控件 + 软阴影</td>
+              <td class="col-c">方角徽标 + 等宽控件 + 键名弱化</td>
+            </tr>
+            <tr>
+              <th scope="row">关于</th>
+              <td>dl 信息 + 更新按钮 + 反馈按钮平铺在分区内</td>
+              <td>品牌头部（图标 + 版本 + 技术栈）+ 版本 / 平台 / Git 三栏网格；更新卡（「已是最新」状态 → 检查中… → 结果 + 自动检查开关）；反馈卡（反馈问题 / 复制版本信息）</td>
+              <td class="col-a">品牌底块 + 蓝底墨字图标</td>
+              <td class="col-b">卡片化三层信息 + 轻阴影</td>
+              <td class="col-c">等宽三栏 + 方角版本芯片</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="spec-note" style="margin-top:14px">原型可操作点：齿轮 / <code>Ctrl+,</code> 打开或关闭设置；<code>Esc</code> 或点击遮罩关闭；分区搜索实时过滤导航；主题选项卡切换真实主题并与顶部主题开关联动；缩放步进器同步更新状态栏；快捷键「修改」进入录制态后可按下任意 Ctrl / Alt 组合；Git 配置切换作用域同步命令、说明与保存按钮文案；「检查更新」模拟检查中到最新状态；保存 / 取消 / 浏览 / 添加工具等写入类动作以 toast 示意。设置项命名与说明对齐 <code>src/features/settings/*</code> 与 <code>src/i18n/locales/zh-CN/settings.ts</code>，未新增设置字段。</p>
+    </div>
+  </section>
+
+  <!-- ============ COMPARISON ============ -->
+  <section class="cmp-section" id="compare">
+    <div class="wrap">
+      <div class="sec-kicker">SIDE BY SIDE</div>
+      <h2>横向对比与落地分工</h2>
+      <p class="cmp-intro">A / B / C 三套方案均已定稿，共享同一套信息架构与交互骨架（提交行、工作区条目、右侧检查器、三种视图、命令面板），差别集中在密度、表面语言、字体与强调色。落地时可以三选一作为默认外观，也可以在同一代码库用根节点主题块并存三套、按需切换；不建议混用两套强调色或两种字体体系。</p>
+      <div class="table-wrap">
+        <table class="cmp-table">
+          <thead>
+            <tr>
+              <th scope="col">维度</th>
+              <th scope="col" class="col-a"><b>A</b> 深岩 Slate</th>
+              <th scope="col" class="col-b"><b>B</b> 晨纸 Paper</th>
+              <th scope="col" class="col-c"><b>C</b> 指挥舱 Deck</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">第一印象</th><td class="col-a">沉稳、精密，像成熟桌面工具</td><td class="col-b">清爽、亲和，有呼吸感</td><td class="col-c">极客、锐利，有速度感</td></tr>
+            <tr><th scope="row">信息密度</th><td class="col-a">高 · 行高 34px</td><td class="col-b">中 · 行高 36px</td><td class="col-c">最高 · 行高 30px</td></tr>
+            <tr><th scope="row">新用户上手成本</th><td class="col-a">低，蓝 = 可点，符合惯例</td><td class="col-b">最低，留白与卡片主动引导</td><td class="col-c">偏高，等宽与键位需要学习</td></tr>
+            <tr><th scope="row">现有用户迁移成本</th><td class="col-a">最低，位置与肌肉记忆延续</td><td class="col-b">中，布局位置变化较多</td><td class="col-c">中，键位提示需补全</td></tr>
+            <tr><th scope="row">深浅主题对等性</th><td class="col-a">深为主，浅为完整派生</td><td class="col-b">浅为主，深为独立校色</td><td class="col-c">深为主，浅为完整派生</td></tr>
+            <tr><th scope="row">键盘效率</th><td class="col-a">高，命令面板 + 快捷键</td><td class="col-b">高，同 A</td><td class="col-c">极高，数字键切视图 + 键位常驻</td></tr>
+            <tr><th scope="row">品牌辨识度</th><td class="col-a">中，蓝色系较常见</td><td class="col-b">高，暖纸 + 海蓝绿差异明显</td><td class="col-c">极高，荧光黄绿 + 等宽</td></tr>
+            <tr><th scope="row">改造工作量</th><td class="col-a">中，令牌重排 + 布局调整</td><td class="col-b">高，布局与组件形态变化大</td><td class="col-c">中，以样式层重写为主</td></tr>
+            <tr>
+              <th scope="row">定稿角色</th>
+              <td class="col-a"><b>默认主推</b><span class="star">定稿</span></td>
+              <td class="col-b"><b>差异化之选</b><span class="star">定稿</span></td>
+              <td class="col-c"><b>紧凑 / 键盘流之选</b><span class="star">定稿</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="next">
+    <div class="wrap">
+      <div class="sec-kicker">FINAL DELIVERY &amp; ROADMAP</div>
+      <h2>定稿结论与落地路径</h2>
+      <div class="next-grid">
+        <div class="next-card">
+          <h3>定稿结论</h3>
+          <p><strong>A / B / C 三套全部定稿，均为正式交付方案。</strong>三套不是"选一个、弃两个"的备选稿：它们共享同一信息架构、组件命名与交互契约，落地时先在代码中实现一次共用骨架，再由主题块切换密度、表面、字体与强调色。</p>
+          <p><strong>A 深岩作为默认主推基线。</strong>迁移成本最低，直接解决顶栏信息重复、对比页噪音过高、提交详情与图谱争注意力三个确定问题；无论最终上线几套，都建议先以 A 验证骨架与令牌层。</p>
+          <p><strong>B 晨纸是差异化方案，C 指挥舱是紧凑 / 键盘流方案。</strong>B 提供暖纸 + 海蓝绿的辨识度，落地时必须连同深色对等主题一起交付；C 需要同时实现 <code>1 / 2 / 3</code> 视图切换快捷键与快捷键帮助，不能只保留视觉编号。</p>
+        </div>
+        <div class="next-card">
+          <h3>落地路径（设计已定稿，代码尚未改动）</h3>
+          <ol class="next-steps">
+            <li><b>令牌与主题块</b>：按 §9.1 映射写入 <code>src/styles/tokens.css</code>，三套方案以根节点属性切换令牌块；同时补齐浅色、高对比度与 <code>prefers-reduced-motion</code> 约束。</li>
+            <li><b>共用骨架与基础组件</b>：顶栏 / 上下文条、引用侧栏、检查器、视图切换、按钮、分段控件、<code>&lt;kbd&gt;</code>、徽标、命令面板与 toast。</li>
+            <li><b>主视图</b>：图谱（含泳道几何约束）→ 暂存区 → 对比视图，按 A 先行验证后复用至 B / C。</li>
+            <li><b>外围</b>：设置页（按 §5.4 替换容器与共享行组件）、底部面板、状态栏；补齐空态 / 加载 / 错误 / 冲突态的共用设计。</li>
+            <li><b>回归与验收</b>：每阶段跑 <code>npm run check</code>；逐套检查深浅主题对比度、键盘路径、窄窗与 100%–150% 缩放。</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <span>GitDock · UI 重构定稿 v1.3 · UI Designer · 2026-12-17</span>
+      <span>v1.3：窗口条去除终端按钮（终端入口收进底部状态栏）· 底部左下角分支旁新增常驻 fetch 图标按钮（手动刷新远程跟踪分支）· Worktree 图标下移至与首行文字视觉居中 · 原型同步</span>
+      <span>v1.2：Worktree 行改左右布局（左虚线方框图标位与分支名顶部对齐，分支名 / 完整路径同起点两行、路径显示完整）· 原型同步实际实现</span>
+      <span>v1.1：窗口条去除应用内品牌标识 · 产品图标统一 I.dock · 侧栏分区标题去 `-- ` 前缀 · 管理远程弹窗 600px</span>
+      <span>原型按 1240 × 740 设计并等比缩放 · A / B / C 三套定稿 · 未改动 src/ 源码</span>
+    </div>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+     Icons（16px 线性图标，全部 currentColor）
+     ------------------------------------------------------------------ */
+  var I = {
+    dock: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="3.8" r="1.9"/><path d="M8 5.7v6.1M4.4 9.6 8 12.1l3.6-2.5"/></svg>',
+    search: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.2"/><path d="m10.4 10.4 3 3"/></svg>',
+    term: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2"/><path d="m4.6 6.4 2 1.8-2 1.8M8.4 10h3"/></svg>',
+    gear: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2.3"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></svg>',
+    branch: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="5.5" r="1.8"/><path d="M4.5 5.3v5.4M4.5 8.6c0-2 2-1.6 3.3-1.6 1.6 0 3.7-.4 3.7-1.9"/></svg>',
+    copy: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5.4" y="5.4" width="8" height="8" rx="1.6"/><path d="M10.6 5.4V4a1.6 1.6 0 0 0-1.6-1.6H4A1.6 1.6 0 0 0 2.4 4v5a1.6 1.6 0 0 0 1.6 1.6h1.4"/></svg>',
+    more: '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.5" cy="8" r="1.2"/></svg>',
+    filter: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3"/></svg>',
+    wt: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="4.2" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.6 2.6"/><circle cx="9" cy="9" r="1.6" fill="currentColor" opacity=".55"/></svg>',
+    repo: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.2c0-1 .8-1.7 1.7-1.7h7.6c1 0 1.7.8 1.7 1.7v9.1H4.2c-1 0-1.7-.7-1.7-1.7V4.2Z"/><path d="M2.5 11.6c0-1 .8-1.7 1.7-1.7h9.3"/></svg>',
+    power: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 2.2v6"/><path d="M4.7 4.2a4.9 4.9 0 1 0 6.6 0"/></svg>',
+    sun: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.9v1.4M8 12.7v1.4M1.9 8h1.4M12.7 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1"/></svg>',
+    keyboard: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.6" y="4.2" width="12.8" height="7.6" rx="1.6"/><path d="M4 6.7h.01M6.4 6.7h.01M8.8 6.7h.01M11.2 6.7h.01M4.8 9.4h6.4"/></svg>',
+    split: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="3" width="12.4" height="10" rx="1.6"/><path d="M8 3v10"/></svg>',
+    sliders: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 5.2h5.4M10.6 5.2H14M2 10.8h2.4M7.6 10.8H14"/><circle cx="9.2" cy="5.2" r="1.5"/><circle cx="6.4" cy="10.8" r="1.5"/></svg>',
+    info: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.9"/><path d="M8 7.4v4M8 4.9h.01"/></svg>',
+    close: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m3.8 3.8 8.4 8.4M12.2 3.8l-8.4 8.4"/></svg>',
+    refresh: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.6v3h-3"/></svg>',
+    plus: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>'
+  };
+
+  /* ------------------------------------------------------------------
+     Data — 模拟仓库 git-graph 的真实内容
+     ------------------------------------------------------------------ */
+  var COMMITS = [
+    { oid: 'a1f3c9e', lane: 0, msg: 'feat: 分支对比支持两点/三点快照切换', refs: [{ k: 'branch', l: 'main' }, { k: 'head', l: 'HEAD' }], author: 'zyTheGit', time: '今天 09:42', add: 84, del: 27, nfiles: 4, parents: 1,
+      body: '新增快照模式切换与等价提交识别；CompareBar 同时展示左侧独有、右侧独有与两侧均改的统计，并可从撞车项直接筛选。',
+      files: [['M', 'src/styles/compare.css', 18, 4], ['A', 'src/features/compare/useSnapshotMode.ts', 42, 0], ['M', 'src/i18n/locales/zh-CN/compare.ts', 6, 2], ['M', 'src/styles/compareCommits.css', 18, 21]] },
+    { oid: 'b7e2d41', lane: 0, merge: true, msg: 'merge: 合并 feature/compare-3dot 到 main', refs: [], author: 'zyTheGit', time: '今天 09:31', add: 0, del: 0, nfiles: 3, parents: 2,
+      body: '合并分支 feature/compare-3dot（2 个提交）。冲突文件 0，自动合并成功。',
+      files: [['M', 'src/features/compare/CompareBar.tsx', 0, 0], ['M', 'src/styles/compare.css', 0, 0], ['M', 'src/i18n/locales/zh-CN/compare.ts', 0, 0]] },
+    { oid: 'c4d9a07', lane: 0, msg: 'fix: 切回标签后清理已不存在的选中提交', refs: [{ k: 'remote', l: 'origin/main' }], author: 'lin.yu', time: '昨天 21:18', add: 12, del: 5, nfiles: 1, parents: 1,
+      body: '切换仓库标签时，若选中的提交已不在新一页图谱中，则清空选中并复位焦点目标，避免悬浮卡指向不存在的行。',
+      files: [['M', 'src/app/useRepoTabState.ts', 12, 5]] },
+    { oid: '7c21b0d', lane: 1, msg: 'feat: 对比结果按提交 / 按文件双视图切换', refs: [{ k: 'branch', l: 'feature/compare-3dot' }], author: 'lin.yu', time: '昨天 18:04', add: 96, del: 31, nfiles: 5, parents: 1,
+      body: '新增按提交视图：以提交为行展示两侧等价（cherry-pick）关系，支持隐藏等价项与撞车筛选。',
+      files: [['A', 'src/features/compare/CompareByCommit.tsx', 64, 0], ['M', 'src/features/compare/CompareView.tsx', 16, 9], ['M', 'src/styles/compare.css', 10, 14], ['M', 'src/styles/compareCommits.css', 6, 8]] },
+    { oid: 'e93a5f8', lane: 0, msg: 'chore: 发布 v0.4.0，更新版本声明与交接基线', refs: [{ k: 'tag', l: 'v0.4.0' }], author: 'zyTheGit', time: '12月14日', add: 48, del: 12, nfiles: 3, parents: 1,
+      body: '版本号统一由 npm run bump 修改；同步交接文档中的发布基线与变更摘要。',
+      files: [['M', 'package.json', 1, 1], ['M', 'docs/05-交接文档.md', 42, 9], ['M', 'src-tauri/tauri.conf.json', 1, 1]] },
+    { oid: '3f8b2c1', lane: 2, msg: 'fix: 修复刷新并发时旧 generation 覆盖新快照', refs: [{ k: 'branch', l: 'fix/refresh-race' }], author: 'lin.yu', time: '12月13日', add: 22, del: 9, nfiles: 2, parents: 1,
+      body: '刷新请求按 generation 排序，晚到的旧快照直接丢弃，避免 UI 数据回退。',
+      files: [['M', 'src/features/repository/useRepositorySession.ts', 14, 6], ['M', 'src/app/useRepositorySession.ts', 8, 3]] },
+    { oid: '9d0e6ab', lane: 0, msg: 'refactor: 拆分 graph-layout 为纯函数模块', refs: [], author: 'zyTheGit', time: '12月12日', add: 210, del: 140, nfiles: 6, parents: 1,
+      body: 'graph-layout 只接收 GraphPage 并返回可渲染增量，不访问文件系统、不执行 Git、不读时钟。',
+      files: [['M', 'crates/graph-layout/src/lib.rs', 88, 64], ['A', 'crates/graph-layout/src/lanes.rs', 64, 0], ['M', 'crates/git-read/src/graph.rs', 12, 18]] },
+    { oid: '2c7d4e0', lane: 0, msg: 'feat: 命令面板支持提交与分支的即时检索', refs: [], author: 'lin.yu', time: '12月11日', add: 36, del: 8, nfiles: 2, parents: 1,
+      body: '命令面板统一检索操作、最近提交与分支；选中提交后在当前图谱定位并滚动到可见区域。',
+      files: [['M', 'src/features/commands/CommandPalette.tsx', 28, 6], ['M', 'src/app/useAppActionCatalog.ts', 8, 2]] },
+    { oid: '5a1c7de', lane: 0, msg: 'docs: 补充 ADR-0032 每标签终端常驻说明', refs: [], author: 'zyTheGit', time: '12月11日', add: 34, del: 2, nfiles: 1, parents: 1,
+      body: '记录每个仓库标签常驻独立终端会话的决策、生命周期与资源回收方式。',
+      files: [['M', 'docs/adr/0032-per-tab-terminal.md', 34, 2]] },
+    { oid: 'f18a3b6', lane: 0, msg: 'test: 补齐对比视图等价提交识别用例', refs: [], author: 'lin.yu', time: '12月10日', add: 74, del: 0, nfiles: 1, parents: 1,
+      body: '覆盖 cherry-pick 等价识别、撞车筛选与隐藏等价项三类场景。',
+      files: [['A', 'src/features/compare/equivalent.test.ts', 74, 0]] },
+    { oid: '6e2f9c3', lane: 0, msg: 'fix: 窄窗下引用侧栏折叠为弹出层', refs: [], author: 'zyTheGit', time: '12月09日', add: 18, del: 7, nfiles: 1, parents: 1,
+      body: '窗口宽度不足时，侧栏引用改为顶栏弹出层，避免挤压图谱与详情区域。',
+      files: [['M', 'src/app/RefsPopover.tsx', 18, 7]] },
+    { oid: 'd94b0aa', lane: 0, msg: 'style: 统一对话框圆角与焦点描边', refs: [], author: 'zyTheGit', time: '12月08日', add: 26, del: 14, nfiles: 4, parents: 1,
+      body: '对话框、输入框与按钮统一圆角层级，并补齐键盘焦点可见描边。',
+      files: [['M', 'src/styles/dialogs.css', 10, 6], ['M', 'src/styles/controls.css', 8, 4], ['M', 'src/styles/tokens.css', 6, 3], ['M', 'src/shared/Modal.tsx', 2, 1]] },
+    { oid: '0b6c2f4', lane: 0, msg: 'init: 初始化 GitDock 仓库', refs: [{ k: 'tag', l: 'v0.3.2' }], author: 'zyTheGit', time: '11月20日', add: 120, del: 0, nfiles: 12, parents: 0,
+      body: '搭建 Tauri 2 + React 18 + Rust workspace 基础骨架。',
+      files: [['A', 'Cargo.toml', 18, 0], ['A', 'package.json', 32, 0], ['A', 'src-tauri/src/main.rs', 26, 0]] }
+  ];
+
+  var STG_FILES = [
+    { k: 'compare', st: 'M', name: 'src/styles/compare.css', add: 5, del: 3, group: 'staged' },
+    { k: 'lanes', st: 'M', name: 'src/features/graph/GraphRow.tsx', add: 3, del: 3, group: 'unstaged' },
+    { k: 'adr', st: 'A', name: 'docs/adr/0033-ui-tokens.md', add: 12, del: 0, group: 'unstaged' }
+  ];
+
+  var STG_DIFFS = {
+    compare: { oldStart: 208, newStart: 208, hunk: '@@ -208,10 +208,12 @@ .compare-files', lines: [
+      ['ctx', '.compare-files {'],
+      ['ctx', '  display: flex;'],
+      ['ctx', '  flex-direction: column;'],
+      ['del', '  gap: 4px;'],
+      ['add', '  gap: 2px;'],
+      ['del', '  background: var(--bg-panel);'],
+      ['add', '  background: var(--surface);'],
+      ['add', '  border-radius: var(--radius);'],
+      ['ctx', '  padding: 8px;'],
+      ['ctx', '}'],
+      ['ctx', '.frow {'],
+      ['del', '  padding: 4px 8px;'],
+      ['add', '  padding: 6px 10px;'],
+      ['add', '  border-radius: calc(var(--radius) - 2px);'],
+      ['ctx', '}']
+    ] },
+    lanes: { oldStart: 18, newStart: 18, hunk: '@@ -18,8 +18,8 @@ export function GraphRow', lines: [
+      ['ctx', '  <button'],
+      ['ctx', '    className={cx("crow", selected && "is-selected")}'],
+      ['ctx', '    onClick={() => onSelect(commit.oid)}'],
+      ['ctx', '  >'],
+      ['del', '    <GraphCell commit={commit} width={40} />'],
+      ['add', '    <GraphCell commit={commit} width={46} />'],
+      ['ctx', '    <span className="cmsg">'],
+      ['del', '      <RefBadges refs={commit.refs} />'],
+      ['del', '      <span className="ctext">{commit.subject}</span>'],
+      ['add', '      <span className="ctext">{commit.subject}</span>'],
+      ['add', '      <RefBadges refs={commit.refs} />'],
+      ['ctx', '    </span>'],
+      ['ctx', '  </button>']
+    ] },
+    adr: { oldStart: 0, newStart: 1, hunk: '@@ -0,0 +1,12 @@', lines: [
+      ['add', '# ADR-0033：界面视觉令牌与三套方案定稿'],
+      ['add', ''],
+      ['add', '状态：提议中'],
+      ['add', ''],
+      ['add', '## 背景'],
+      ['add', '现有 tokens.css 以深色为默认，浅色跟随系统；'],
+      ['add', '但缺少层级表面、焦点环与动效令牌。'],
+      ['add', ''],
+      ['add', '## 决策'],
+      ['add', '1. 组件只消费语义令牌，不写死浅/深两套颜色。'],
+      ['add', '2. 主按钮文字与强调色对比度 ≥ 4.5:1。'],
+      ['add', '3. 提交行、引用项保持 ≥ 30px 的点击高度。']
+    ] }
+  };
+
+  var CMP_FILES = [
+    { k: 'ci', st: 'M', name: '.github/workflows/ci.yml', add: 12, del: 4 },
+    { k: 'cmpcss', st: 'M', name: 'src/styles/compare.css', add: 48, del: 12 },
+    { k: 'hook', st: 'M', name: 'src/features/compare/useCompare.ts', add: 31, del: 9 },
+    { k: 'summary', st: 'A', name: 'src/features/compare/CompareSummary.tsx', add: 92, del: 0 },
+    { k: 'legacy', st: 'D', name: 'src/features/compare/legacy/CompareBar.tsx', add: 0, del: 64 },
+    { k: 'i18n', st: 'M', name: 'src/i18n/locales/zh-CN/compare.ts', add: 12, del: 3 }
+  ];
+
+  var CMP_DIFFS = {
+    ci: { oldStart: 10, newStart: 10, rows: [
+      ['ctx', 'name: CI', 'name: CI'],
+      ['ctx', 'on:', 'on:'],
+      ['ctx', '  push:', '  push:'],
+      ['ctx', '    branches: [main]', '    branches: [main]'],
+      ['add', null, '  pull_request:'],
+      ['ctx', 'jobs:', 'jobs:'],
+      ['ctx', '  verify:', '  verify:'],
+      ['mod', '    runs-on: ubuntu-latest', '    runs-on: windows-latest'],
+      ['ctx', '    steps:', '    steps:'],
+      ['ctx', '      - uses: actions/checkout@v4', '      - uses: actions/checkout@v4'],
+      ['ctx', '      - run: npm ci', '      - run: npm ci'],
+      ['add', null, '      - run: npm run check'],
+      ['ctx', '      - run: npm run build', '      - run: npm run build']
+    ] },
+    cmpcss: { oldStart: 208, newStart: 208, rows: [
+      ['ctx', '.compare-files {', '.compare-files {'],
+      ['ctx', '  display: flex;', '  display: flex;'],
+      ['mod', '  gap: 4px;', '  gap: 2px;'],
+      ['mod', '  background: var(--bg-panel);', '  background: var(--surface);'],
+      ['add', null, '  border-radius: var(--radius);'],
+      ['ctx', '}', '}'],
+      ['ctx', '.frow {', '.frow {'],
+      ['mod', '  padding: 4px 8px;', '  padding: 6px 10px;'],
+      ['add', null, '  border-radius: calc(var(--radius) - 2px);'],
+      ['ctx', '}', '}']
+    ] },
+    hook: { oldStart: 24, newStart: 24, rows: [
+      ['ctx', 'const generation = repo?.generation ?? 0;', 'const generation = repo?.generation ?? 0;'],
+      ['mod', 'const compare = useCompareResult(base, compareOid, generation);', 'const compare = useCompareResult({ base, compare: compareOid, generation, twoDot });'],
+      ['ctx', 'const slots = useCompareSlots(repo, repoId);', 'const slots = useCompareSlots(repo, repoId);'],
+      ['add', null, 'const blocks = useMemo(() => groupEquivalent(compare), [compare]);'],
+      ['ctx', 'return { slots, compare };', 'return { slots, compare, blocks };']
+    ] },
+    summary: { oldStart: 1, newStart: 1, rows: [
+      ['add', null, 'export function CompareSummary(props: SummaryProps) {'],
+      ['add', null, '  const { onlyLeft, onlyRight, bothChanged } = props.blocks;'],
+      ['add', null, '  return ('],
+      ['add', null, '    <div className="cmp-summary">'],
+      ['add', null, '      <Stat label={t("compare.onlyLeft")} value={onlyLeft} />'],
+      ['add', null, '      <Stat label={t("compare.onlyRight")} value={onlyRight} />'],
+      ['add', null, '      <Stat label={t("compare.bothChanged")} tone="warn" value={bothChanged} />'],
+      ['add', null, '    </div>'],
+      ['add', null, '  );'],
+      ['add', null, '}']
+    ] },
+    legacy: { oldStart: 1, newStart: 1, rows: [
+      ['del', 'export function CompareBar() {', null],
+      ['del', '  const { base, compare } = useCompareSlots();', null],
+      ['del', '  return (', null],
+      ['del', '    <div className="compare-bar">', null],
+      ['del', '      <Slot side="base" value={base} />', null],
+      ['del', '      <SwapButton />', null],
+      ['del', '      <Slot side="compare" value={compare} />', null],
+      ['del', '    </div>', null],
+      ['del', '  );', null],
+      ['del', '}', null]
+    ] },
+    i18n: { oldStart: 12, newStart: 12, rows: [
+      ['ctx', '  compare: {', '  compare: {'],
+      ['add', null, '    bothChanged: "两侧均改",'],
+      ['ctx', '    onlyLeft: "仅左侧有",', '    onlyLeft: "仅左侧有",'],
+      ['add', null, '    hideEquivalent: "隐藏等价提交",'],
+      ['ctx', '    onlyRight: "仅右侧有",', '    onlyRight: "仅右侧有",'],
+      ['del', '    identical: "完全一致",', null],
+      ['del', '    same: "内容相同",', null],
+      ['add', null, '    equivalent: "等价提交（cherry-pick）",'],
+      ['ctx', '  },', '  },']
+    ] }
+  };
+
+  var PALETTE = [
+    { g: '操作', icon: '＋', label: '暂存全部更改', key: 'Ctrl Shift A', act: 'mode:staging' },
+    { g: '操作', icon: '✓', label: '提交更改（填写提交信息后）', key: 'Ctrl ↵', act: '' },
+    { g: '操作', icon: '↓', label: '抓取所有远程', key: 'Ctrl Shift F', act: '' },
+    { g: '操作', icon: '↑', label: '推送 main 到 origin', key: '', act: '' },
+    { g: '操作', icon: '⑂', label: '新建分支…', key: 'Ctrl Shift B', act: '' },
+    { g: '操作', icon: '⇄', label: '选择分支进行对比…', key: '', act: 'mode:compare' },
+    { g: '操作', icon: '⚙', label: '打开设置', key: 'Ctrl ,', act: 'settings' },
+    { g: '操作', icon: '▤', label: '切换底部面板：终端', key: 'Ctrl `', act: '' },
+    { g: '最近提交', icon: '●', label: 'a1f3c9e · feat: 分支对比支持两点/三点快照切换', key: '', act: 'select:0' },
+    { g: '最近提交', icon: '●', label: 'c4d9a07 · fix: 切回标签后清理已不存在的选中提交', key: '', act: 'select:2' },
+    { g: '最近提交', icon: '●', label: '7c21b0d · feat: 对比结果按提交 / 按文件双视图切换', key: '', act: 'select:3' },
+    { g: '分支', icon: '⎇', label: 'feature/compare-3dot', key: '', act: '' },
+    { g: '分支', icon: '⎇', label: 'fix/refresh-race', key: '', act: '' }
+  ];
+
+  var DIR_CFG = {
+    a: { rowH: 34, rowTop: 2, theme: 'dark' },
+    b: { rowH: 36, rowTop: 6, theme: 'light' },
+    c: { rowH: 30, rowTop: 2, theme: 'dark' }
+  };
+
+  /* ------------------------------------------------------------------
+     Helpers
+     ------------------------------------------------------------------ */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c];
+    });
+  }
+  function statHtml(add, del) {
+    var out = '';
+    if (add) out += '<span class="add">+' + add + '</span>';
+    if (del) out += '<span class="del">−' + del + '</span>';
+    return out;
+  }
+  function fstatClass(st) { return 'fstat st-' + st.toLowerCase(); }
+
+  /* ------------------------------------------------------------------
+     Settings page — 数据、模板与小组件（在应用窗口内展开的整页设置）
+     ------------------------------------------------------------------ */
+  var SET_SECTIONS = [
+    { k: 'startup', label: '启动', ico: 'power', title: '启动', desc: '决定 GitDock 启动时还原什么，以及是否自动感知仓库变化。' },
+    { k: 'appearance', label: '外观', ico: 'sun', title: '外观', desc: '配色主题、界面语言与缩放；本分区修改立即生效。' },
+    { k: 'keybindings', label: '快捷键', ico: 'keyboard', title: '快捷键', desc: '修改高频动作的键位组合，并查看不可改键的固定键位。' },
+    { k: 'terminal', label: '终端', ico: 'term', title: '终端', desc: '指定 LazyGit 可执行文件；底部终端始终在当前仓库目录中运行。' },
+    { k: 'tools', label: '对比工具', ico: 'split', n: 2, title: '对比工具', desc: '配置打开文件或目录差异的外部程序，按参数数组直接启动、不经过 shell。' },
+    { k: 'git-config', label: 'Git 配置', ico: 'sliders', title: 'Git 配置', desc: '按用户级 / 项目级读写常用配置，并标明实际生效值的来源层。' },
+    { k: 'about', label: '关于', ico: 'info', title: '关于', desc: '版本、运行环境、更新检查与问题反馈。' }
+  ];
+
+  var KB_DEFAULTS = [
+    ['打开命令面板', 'Ctrl K'],
+    ['展开 / 收起终端', 'Ctrl `'],
+    ['界面放大一档', 'Ctrl ='],
+    ['界面缩小一档', 'Ctrl -'],
+    ['界面恢复 100%', 'Ctrl 0'],
+    ['打开提交搜索', 'Ctrl F'],
+    ['手动刷新仓库', 'F5'],
+    ['切换到图谱视图', 'Ctrl 1'],
+    ['切换到暂存区视图', 'Ctrl 2']
+  ];
+
+  var FIXED_KB = [
+    ['Esc', '逐层退出：取消待替换的槽位 → 退出搜索 → 退出对比'],
+    ['Enter', '确认仓库切换器 / 搜索输入框里的高亮项'],
+    ['↑ ↓', '图谱列表聚焦时上下移动选中提交'],
+    ['Ctrl ,', '打开设置（入口在顶栏齿轮按钮）'],
+    ['Ctrl 点击', '把提交放进对比双槽，第二次点击换到另一个槽位'],
+    ['Shift 点击', '按当前视图顺序批量选择提交区间'],
+    ['/', '非输入框聚焦时打开提交搜索'],
+    ['Ctrl PgUp PgDn', '切换底部面板的上一个 / 下一个标签']
+  ];
+
+  function keysHtml(spec) {
+    return String(spec).split(' ').map(function (k) { return '<kbd>' + esc(k) + '</kbd>'; }).join('');
+  }
+  function swRow(title, desc, on) {
+    return '<div class="srow">' +
+      '<div class="srow-l"><b>' + title + '</b><span>' + desc + '</span></div>' +
+      '<div class="srow-r"><button type="button" class="tgl' + (on ? ' is-on' : '') + '" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + title + '"><i></i></button></div>' +
+    '</div>';
+  }
+  function tpBtn(key, label, cls) {
+    return '<button type="button" class="tp" data-set-theme="' + key + '" role="radio" aria-checked="false">' +
+      '<span class="tp-prev ' + cls + '"><i></i><b></b><u></u></span><span class="tp-name">' + label + '</span></button>';
+  }
+  function kbRow(i, label, spec) {
+    return '<div class="kbrow" data-kb="' + i + '" data-keys="' + spec + '">' +
+      '<span class="kbl">' + label + '</span>' +
+      '<span class="kbr"><span class="kbkeys">' + keysHtml(spec) + '</span>' +
+      '<button type="button" class="ghost-sm" data-kb-edit>修改</button></span>' +
+    '</div>';
+  }
+  function gcRow(label, key, desc, control, badge) {
+    return '<div class="gcrow">' +
+      '<div class="gc-l"><div class="gc-t"><b>' + label + '</b><code class="gc-key">' + key + '</code></div>' +
+      '<div class="gc-d">' + desc + '</div></div>' +
+      '<div class="gc-r">' + control + badge + '</div>' +
+    '</div>';
+  }
+  function footBlock(k, html, show) {
+    return '<div class="set-foot-in" data-sec-foot="' + k + '"' + (show ? '' : ' hidden') + '>' + html + '</div>';
+  }
+
+  function settingsPanels() {
+    var kb = KB_DEFAULTS.map(function (it, i) { return kbRow(i, it[0], it[1]); }).join('');
+    var fixed = FIXED_KB.map(function (f) {
+      return '<div class="fxrow"><span class="fxk">' + keysHtml(f[0]) + '</span><span>' + f[1] + '</span></div>';
+    }).join('');
+
+    var toolFields = function (name, exe, args, isDefault) {
+      return '<div class="tool-card">' +
+        '<div class="tool-h"><span class="tool-dot' + (isDefault ? '' : ' off') + '"></span><b>' + name + '</b>' +
+          (isDefault ? '<span class="tool-def">默认</span>' : '') +
+          '<span class="grow"></span><button type="button" class="link-danger" data-act="set-rmtool">删除</button></div>' +
+        '<div class="tool-grid">' +
+          '<label class="tfield"><span>名称</span><input class="sinput" type="text" value="' + name + '" aria-label="工具名称" /></label>' +
+          '<label class="tfield"><span>参数模板</span><input class="sinput mono" type="text" value="' + args + '" aria-label="参数模板" /></label>' +
+          '<label class="tfield tfield-wide"><span>可执行文件</span>' +
+            '<span class="path-field"><input class="sinput mono" type="text" value="' + exe + '" aria-label="可执行文件" /><button type="button" class="btn sm" data-act="set-browse">浏览…</button></span></label>' +
+        '</div>' +
+        '<div class="tool-f"><label class="check"><input type="radio" name="tool-default"' + (isDefault ? ' checked' : '') + ' /><span>设为默认对比工具</span></label></div>' +
+      '</div>';
+    };
+
+    return '' +
+    /* 启动 */
+    '<section class="set-panel" data-sec-panel="startup">' +
+      '<div class="scard">' +
+        '<div class="scard-h">启动行为</div>' +
+        swRow('恢复上次打开的仓库', '启动 GitDock 时自动还原上次退出时保留的仓库标签。', true) +
+        swRow('监视 Git 目录变化并自动刷新', '外部 commit、切换分支或变基后，图谱与引用列表自动更新。', true) +
+      '</div>' +
+      '<div class="snote">两项设置保存在本机用户配置中；关闭设置窗口不会影响已经打开的仓库标签。</div>' +
+    '</section>' +
+
+    /* 外观 */
+    '<section class="set-panel" data-sec-panel="appearance" hidden>' +
+      '<div class="scard">' +
+        '<div class="scard-h">配色主题</div>' +
+        '<div class="srow srow-col">' +
+          '<div class="srow-l"><b>主题</b><span>选择 GitDock 的界面配色方案；终端内容始终使用深色 ANSI 配色，不随主题反转。</span></div>' +
+          '<div class="theme-pick" role="radiogroup" aria-label="主题">' +
+            tpBtn('system', '跟随系统', 'tp-sys') + tpBtn('light', '浅色', 'tp-light') + tpBtn('dark', '深色', 'tp-dark') +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="scard">' +
+        '<div class="scard-h">语言与缩放</div>' +
+        '<div class="srow">' +
+          '<div class="srow-l"><b>界面语言</b><span>切换后立即生效；语言偏好独立保存，不经过「保存」。</span></div>' +
+          '<div class="srow-r"><select class="ssel" aria-label="界面语言"><option>跟随系统</option><option>简体中文</option><option>English</option></select></div>' +
+        '</div>' +
+        '<div class="srow">' +
+          '<div class="srow-l"><b>界面缩放</b><span>放大或缩小整个工作区；缩放快捷键可在「快捷键」分区调整，点击数值恢复 100%。</span></div>' +
+          '<div class="srow-r"><div class="stepper" role="group" aria-label="界面缩放"><button type="button" data-zoom="-25" aria-label="缩小界面">−</button><button type="button" class="stepper-val" data-zoom-reset aria-label="恢复 100%">100%</button><button type="button" data-zoom="25" aria-label="放大界面">＋</button></div></div>' +
+        '</div>' +
+      '</div>' +
+    '</section>' +
+
+    /* 快捷键 */
+    '<section class="set-panel" data-sec-panel="keybindings" hidden>' +
+      '<div class="scard">' +
+        '<div class="scard-h">可改键动作 · ' + KB_DEFAULTS.length + ' 项</div>' + kb +
+      '</div>' +
+      '<details class="set-more">' +
+        '<summary>固定键位<span class="pane-n">不可改键 · ' + FIXED_KB.length + ' 项</span></summary>' +
+        '<div class="fixed-grid">' + fixed + '</div>' +
+      '</details>' +
+    '</section>' +
+
+    /* 终端 */
+    '<section class="set-panel" data-sec-panel="terminal" hidden>' +
+      '<div class="scard">' +
+        '<div class="scard-h">LazyGit</div>' +
+        '<div class="srow">' +
+          '<div class="srow-l"><b>LazyGit 可执行文件</b><span>GitDock 不捆绑 LazyGit。留空时从 PATH 查找；填写后只使用该文件，找不到会在终端面板提示。</span></div>' +
+          '<div class="srow-r"><span class="path-field"><input class="sinput mono" type="text" placeholder="可执行文件完整路径（如 lazygit）" aria-label="LazyGit 可执行文件" /><button type="button" class="btn sm" data-act="set-browse">浏览…</button></span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="snote">终端以当前用户权限、在当前打开的仓库目录中运行；Shell 启动器在底部面板的终端工具栏切换。</div>' +
+    '</section>' +
+
+    /* 对比工具 */
+    '<section class="set-panel" data-sec-panel="tools" hidden>' +
+      '<div class="snote">参数模板中 <code>$LOCAL</code> / <code>$REMOTE</code> 必须各自独立成段；程序按参数数组启动，不经过 shell。目录对比还可使用 <code>$LEFT_DIR</code> / <code>$RIGHT_DIR</code>。</div>' +
+      toolFields('Visual Studio Code', 'C:\\Program Files\\Microsoft VS Code\\Code.exe', '--wait --diff $LOCAL $REMOTE', true) +
+      toolFields('Beyond Compare', 'C:\\Program Files\\Beyond Compare 4\\BCompare.exe', '$LOCAL $REMOTE', false) +
+      '<button type="button" class="add-tool" data-act="set-addtool">' + I.plus + '添加工具</button>' +
+    '</section>' +
+
+    /* Git 配置 */
+    '<section class="set-panel" data-sec-panel="git-config" hidden>' +
+      '<div class="gc-bar">' +
+        '<div class="seg set-scope" role="tablist" aria-label="配置作用域"><button type="button" class="is-on" data-scope="user" role="tab" aria-selected="true">用户级</button><button type="button" data-scope="repo" role="tab" aria-selected="false">项目级</button></div>' +
+        '<code class="gc-cmd" data-git-cmd>git config --global</code>' +
+        '<span class="grow"></span><span class="gc-scope-note">写入用户级配置（对该用户的所有仓库生效）</span>' +
+      '</div>' +
+      '<div class="snote">输入框显示当前这一层自己的值；右侧徽标标出实际生效值来自哪一层，优先级：仓库级 &gt; 用户级 &gt; 系统级。</div>' +
+      '<div class="scard">' +
+        gcRow('提交署名', 'user.name', '写进每个提交的 Author 姓名，可以带空格。',
+          '<input class="sinput" type="text" value="zyTheGit" aria-label="提交署名" />',
+          '<span class="eff eff-on"><i></i>生效自 用户级</span>') +
+        gcRow('提交邮箱', 'user.email', '写进每个提交的 Author 邮箱；代码平台一般按邮箱把提交关联到账号。',
+          '<input class="sinput" type="text" value="zy@example.com" aria-label="提交邮箱" />',
+          '<span class="eff eff-on"><i></i>生效自 用户级</span>') +
+        gcRow('换行转换', 'core.autocrlf', 'Windows 上常见 true，跨平台项目常用 input；只影响签出与提交时的换行处理。<em>Git 默认：不转换（等价于 false）</em>。',
+          '<select class="ssel" aria-label="换行转换"><option selected>未设置</option><option>true — 签出转 CRLF</option><option>input — 提交时转 LF</option><option>false — 不转换</option></select>',
+          '<span class="eff eff-off">未设置</span>') +
+        gcRow('新建仓库默认分支', 'init.defaultBranch', '只作用于 git init 新建的仓库，已有仓库的分支名不受影响。<em>Git 默认：master，并在创建时提示未配置</em>。',
+          '<input class="sinput mono" type="text" placeholder="例如 main" aria-label="新建仓库默认分支" />',
+          '<span class="eff eff-off">未设置</span>') +
+        gcRow('拉取整合方式', 'pull.rebase', '决定命令行的 git pull 如何整合远端提交；对已有仓库的历史没有影响。<em>Git 默认：merge</em>。',
+          '<select class="ssel" aria-label="拉取整合方式"><option selected>未设置</option><option>false — 合并（Git 默认）</option><option>true — 变基</option><option>interactive — 交互式变基</option></select>',
+          '<span class="eff eff-off">未设置</span>') +
+      '</div>' +
+    '</section>' +
+
+    /* 关于 */
+    '<section class="set-panel" data-sec-panel="about" hidden>' +
+      '<div class="about-card">' +
+        '<div class="about-hero">' +
+          '<span class="about-mark">' + I.dock + '</span>' +
+          '<div class="about-id"><b>GitDock</b><span>Tauri 2 · React 18 · Rust workspace</span></div>' +
+          '<span class="ver-chip">v0.4.0</span>' +
+          '<span class="grow"></span>' +
+          '<span class="eff eff-on"><i></i>已是最新</span>' +
+        '</div>' +
+        '<div class="about-grid">' +
+          '<div><span>版本</span><b class="mono">v0.4.0</b></div>' +
+          '<div><span>平台</span><b class="mono">Windows x64</b></div>' +
+          '<div><span>Git</span><b class="mono">2.53.0</b></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="scard">' +
+        '<div class="scard-h">更新</div>' +
+        '<div class="srow"><div class="srow-l"><b>检查更新</b><span data-update-status>已是最新版本 v0.4.0；更新包从 GitHub Releases 获取。</span></div>' +
+          '<div class="srow-r"><button type="button" class="btn sm" data-act="set-update">' + I.refresh + '检查更新</button></div></div>' +
+        swRow('启动时自动检查更新', '打开应用后在后台静默检查，不打断当前操作。', true) +
+      '</div>' +
+      '<div class="scard">' +
+        '<div class="scard-h">反馈</div>' +
+        '<div class="srow"><div class="srow-l"><b>遇到问题或有建议？</b><span>反馈时附带版本、平台与 Git 版本信息，便于定位问题。</span></div>' +
+          '<div class="srow-r"><button type="button" class="btn sm" data-act="set-feedback">反馈问题</button><button type="button" class="btn sm" data-act="set-copyinfo">复制版本信息</button></div></div>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function settingsFooters() {
+    return '' +
+      footBlock('startup',
+        '<span class="set-hint">修改先记入草稿，点击「保存」后写入本机配置；直接关闭不会保存。</span><span class="grow"></span>' +
+        '<button type="button" class="btn sm" data-act="set-close">取消</button><button type="button" class="btn primary sm" data-act="set-save">保存</button>', true) +
+      footBlock('appearance',
+        '<span class="set-hint">本分区设置修改后立即生效，无需点击保存。</span><span class="grow"></span>' +
+        '<button type="button" class="btn primary sm" data-act="set-close">完成</button>') +
+      footBlock('keybindings',
+        '<span class="set-hint">点击「修改」后按下新组合即生效，只保存在本机；录制中按 Esc 取消。</span><span class="grow"></span>' +
+        '<button type="button" class="btn sm" data-act="set-kbreset">全部恢复默认</button><button type="button" class="btn primary sm" data-act="set-close">完成</button>') +
+      footBlock('terminal',
+        '<span class="set-hint">修改先记入草稿，点击「保存」后写入；路径留空表示从 PATH 查找。</span><span class="grow"></span>' +
+        '<button type="button" class="btn sm" data-act="set-close">取消</button><button type="button" class="btn primary sm" data-act="set-save">保存</button>') +
+      footBlock('tools',
+        '<span class="set-hint">工具按参数数组直接启动，不经过 shell；修改先记入草稿，保存后生效。</span><span class="grow"></span>' +
+        '<button type="button" class="btn sm" data-act="set-close">取消</button><button type="button" class="btn primary sm" data-act="set-save">保存</button>') +
+      footBlock('git-config',
+        '<span class="set-hint">只写入当前选中的层；清空某项并保存只删除这一层里的该键，生效值回落到下一层。</span><span class="grow"></span>' +
+        '<button type="button" class="btn sm" data-act="set-git-reload">重新读取</button><button type="button" class="btn primary sm" data-git-save data-act="set-git-save">保存到用户级</button>') +
+      footBlock('about',
+        '<span class="set-hint">版本与运行环境来自当前应用实例；更新包通过 GitHub Releases 分发。</span><span class="grow"></span>' +
+        '<button type="button" class="btn primary sm" data-act="set-close">完成</button>');
+  }
+
+  function settingsHTML() {
+    var nav = SET_SECTIONS.map(function (s) {
+      return '<button type="button" data-sec="' + s.k + '"' + (s.k === 'startup' ? ' class="is-on"' : '') + '>' +
+        '<span class="sni">' + I[s.ico] + '</span><span class="snl">' + s.label + '</span>' +
+        (s.n ? '<span class="snn">' + s.n + '</span>' : '') + '</button>';
+    }).join('');
+    return '' +
+    '<div class="settings-layer" hidden>' +
+      '<div class="settings-sheet" role="dialog" aria-modal="true" aria-label="设置">' +
+        '<aside class="set-rail">' +
+          '<div class="set-rail-head"><b>设置</b><span>GitDock v0.4.0 · Windows x64</span></div>' +
+          '<label class="set-search">' + I.search + '<input type="text" placeholder="搜索设置分区" aria-label="搜索设置分区" data-set-search /></label>' +
+          '<nav class="set-nav" aria-label="设置分区">' + nav + '</nav>' +
+          '<div class="set-nav-empty" hidden>没有匹配的设置分区</div>' +
+          '<div class="set-rail-foot"><span><kbd>Ctrl</kbd><kbd>,</kbd> 打开设置</span><span><kbd>Esc</kbd> 关闭</span></div>' +
+        '</aside>' +
+        '<div class="set-main">' +
+          '<header class="set-head">' +
+            '<div class="set-head-t"><h2 data-set-title>' + SET_SECTIONS[0].title + '</h2><p data-set-desc>' + SET_SECTIONS[0].desc + '</p></div>' +
+            '<button type="button" class="set-close" data-act="set-close" aria-label="关闭设置">' + I.close + '</button>' +
+          '</header>' +
+          '<div class="set-scroll" data-set-scroll>' + settingsPanels() + '</div>' +
+          '<footer class="set-foot">' + settingsFooters() + '</footer>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /* ------------------------------------------------------------------
+     App template
+     ------------------------------------------------------------------ */
+  function appHTML(dir, theme) {
+    return '' +
+'<div class="app dir-' + dir + '" data-dir="' + dir + '" data-mode="graph" data-theme="' + theme + '">' +
+  '<header class="hdr">' +
+    '<div class="hdr-left">' +
+      '<button class="repo-switch" type="button" title="最近仓库与仓库操作">' + I.repo + '<span class="chev">▾</span></button>' +
+      '<div class="repo-tabs">' +
+        '<button class="repo-tab is-on" type="button">git-graph<span class="x">×</span></button>' +
+        '<button class="repo-tab" type="button">api-server</button>' +
+        '<button class="tab-add" type="button" title="打开仓库">＋</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="hdr-right">' +
+      '<span class="sync-chip" title="本地 main 领先 origin/main 2 个提交"><span class="up">↑2</span><span>↓0</span></span>' +
+      '<button class="hdr-btn" type="button" data-act="palette" title="搜索与命令面板 (Ctrl+K)">' + I.search + '<span class="hdr-btn-label">搜索</span><span class="kb">Ctrl K</span></button>' +
+      '<button class="hdr-btn icon-only" type="button" data-act="settings" title="设置">' + I.gear + '</button>' +
+      '<div class="win-ctl" aria-hidden="true"><span>─</span><span>▢</span><span>✕</span></div>' +
+    '</div>' +
+  '</header>' +
+
+  '<div class="ctxbar">' +
+    '<div class="ctx-left">' +
+      '<span class="branch-mark">' + I.branch + '</span>' +
+      '<b class="ctx-branch">main</b>' +
+      '<span class="ctx-track">跟踪 origin/main</span>' +
+      '<span class="ctx-sep"></span>' +
+      '<span class="ctx-changes"><i class="dot warn"></i>工作区 3 处更改</span>' +
+    '</div>' +
+    '<nav class="modes" role="tablist" aria-label="视图">' +
+      '<button type="button" class="mode-btn is-on" data-set-mode="graph"><span class="mnum">1</span>图谱</button>' +
+      '<button type="button" class="mode-btn" data-set-mode="staging"><span class="mnum">2</span>暂存区<span class="mode-count">3</span></button>' +
+      '<button type="button" class="mode-btn" data-set-mode="compare"><span class="mnum">3</span>对比<span class="mode-count">2</span></button>' +
+    '</nav>' +
+    '<div class="ctx-right">' +
+      '<button type="button" class="palette-btn" data-act="palette"><kbd>Ctrl K</kbd><span>命令面板</span></button>' +
+    '</div>' +
+  '</div>' +
+
+  '<div class="body">' +
+    '<aside class="side">' +
+      '<div class="side-filter">' + I.search + '<span>过滤分支与标签</span><kbd>Ctrl F</kbd></div>' +
+      '<div class="sgroup">' +
+        '<div class="sgroup-h"><span class="tw">▾</span><span class="sgroup-t">本地分支</span><span class="sgroup-n">3</span><button class="link" type="button">＋ 新建</button></div>' +
+        '<div class="ref is-on"><span class="ref-ico"></span><span class="ref-name">main</span><span class="ref-tag">HEAD</span></div>' +
+        '<div class="ref"><span class="ref-ico"></span><span class="ref-name">feature/compare-3dot</span></div>' +
+        '<div class="ref"><span class="ref-ico"></span><span class="ref-name">fix/refresh-race</span></div>' +
+      '</div>' +
+      '<div class="sgroup">' +
+        '<div class="sgroup-h"><span class="tw">▾</span><span class="sgroup-t">远程分支</span><span class="sgroup-n">2</span></div>' +
+        '<div class="ref"><span class="ref-ico remote"></span><span class="ref-name">origin/main</span></div>' +
+        '<div class="ref"><span class="ref-ico remote"></span><span class="ref-name">origin/release/0.4</span></div>' +
+      '</div>' +
+      '<div class="sgroup">' +
+        '<div class="sgroup-h"><span class="tw">▾</span><span class="sgroup-t">标签</span><span class="sgroup-n">2</span></div>' +
+        '<div class="ref"><span class="ref-ico tag"></span><span class="ref-name">v0.4.0</span></div>' +
+        '<div class="ref"><span class="ref-ico tag"></span><span class="ref-name">v0.3.2</span></div>' +
+      '</div>' +
+      '<div class="sgroup">' +
+        '<div class="sgroup-h"><span class="tw">▾</span><span class="sgroup-t">工作树</span><span class="sgroup-n">1</span></div>' +
+        '<div class="ref wt-item"><span class="ref-ico wt"></span><span class="wt-body"><span class="wt-name">main</span><span class="wt-path">~/projects/git-graph</span></span></div>' +
+      '</div>' +
+      '<div class="side-foot">' +
+        '<div class="fact"><span>路径</span><b>~/projects/git-graph</b></div>' +
+        '<div class="fact"><span>对象格式</span><b>SHA1</b></div>' +
+        '<div class="fact"><span>Git</span><b>2.53.0</b></div>' +
+      '</div>' +
+    '</aside>' +
+
+    '<section class="view v-graph">' +
+      '<div class="gtool">' +
+        '<div class="seg"><button class="is-on" type="button">当前分支</button><button type="button">全量</button></div>' +
+        '<button class="ghost-btn" type="button">' + I.filter + '分支过滤</button>' +
+        '<button class="ghost-btn" type="button">路径过滤</button>' +
+        '<span class="grow"></span>' +
+        '<span class="gmeta">13 条提交 · 已全部加载</span>' +
+        '<button class="ghost-btn" type="button">首父</button>' +
+      '</div>' +
+      '<div class="wt-row" role="button" tabindex="0" title="打开暂存区">' +
+        '<span class="wt-rail">' + I.wt + '</span>' +
+        '<span class="wt-text"><b>工作区更改</b><span class="wt-sub">未暂存 2 · 已暂存 1</span></span>' +
+        '<span class="wt-stat"><span class="add">+20</span><span class="del">−6</span></span>' +
+        '<span class="wt-cta">查看并暂存 <span class="arr">→</span></span>' +
+      '</div>' +
+      '<div class="rows" data-rows></div>' +
+    '</section>' +
+
+    '<aside class="insp" aria-label="提交详情"></aside>' +
+
+    '<section class="view v-staging">' +
+      '<div class="stg-left">' +
+        '<div class="pane-h"><b>更改</b><span class="pane-n">3</span><span class="grow"></span><button class="btn sm" type="button">＋ 暂存全部</button></div>' +
+        '<div class="stg-groups"></div>' +
+        '<div class="stg-hint"><kbd>Space</kbd> 暂存 / 取消 <kbd>Enter</kbd> 查看差异</div>' +
+      '</div>' +
+      '<div class="stg-right">' +
+        '<div class="composer">' +
+          '<div class="composer-box">' +
+            '<textarea rows="2" spellcheck="false" aria-label="提交信息">feat: 图谱工作区改版——精简顶栏与提交行信息层级</textarea>' +
+            '<div class="composer-foot">' +
+              '<span class="cz">提交到 <b>main</b></span><span class="grow"></span>' +
+              '<span class="cc" data-cc>38 / 72</span>' +
+              '<button class="btn sm" type="button">Amend</button>' +
+              '<button class="btn primary sm" type="button" data-act="commit">提交 <kbd>Ctrl ↵</kbd></button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="diff-head">' +
+          '<span class="fstat st-m" data-stg-st>M</span><b data-stg-name></b>' +
+          '<span class="diff-stat" data-stg-stat></span>' +
+          '<span class="grow"></span>' +
+          '<div class="seg mini"><button class="is-on" type="button">统一</button><button type="button">并排</button></div>' +
+        '</div>' +
+        '<div class="diffbody" data-stg-diff></div>' +
+      '</div>' +
+    '</section>' +
+
+    '<section class="view v-compare">' +
+      '<div class="cmp-bar">' +
+        '<div class="slot"><span class="slot-k">BASE</span><b>main</b><span class="hash">a1f3c9e</span></div>' +
+        '<button class="swap" type="button" title="交换两侧">⇄</button>' +
+        '<div class="slot"><span class="slot-k">COMPARE</span><b>feature/compare-3dot</b><span class="hash">7c21b0d</span></div>' +
+        '<span class="grow"></span>' +
+        '<div class="seg"><button class="is-on" type="button">两点快照</button><button type="button">三点 diff</button></div>' +
+      '</div>' +
+      '<div class="cmp-cols">' +
+        '<div class="cmp-files">' +
+          '<div class="cmp-files-h"><b>变更文件</b><span class="pane-n">6</span><span class="grow"></span><span class="cmp-sum"><span class="add">+195</span><span class="del">−92</span></span></div>' +
+          '<div class="chips"><button class="chip is-on" type="button">全部</button><button class="chip" type="button">A</button><button class="chip" type="button">M</button><button class="chip" type="button">D</button></div>' +
+          '<div class="cmp-list"></div>' +
+        '</div>' +
+        '<div class="cmp-diff">' +
+          '<div class="diff-head">' +
+            '<span class="fstat st-m" data-cmp-st>M</span><b data-cmp-name></b>' +
+            '<span class="diff-stat" data-cmp-stat></span>' +
+            '<span class="grow"></span>' +
+            '<div class="seg mini"><button class="is-on" type="button">并排</button><button type="button">统一</button></div>' +
+          '</div>' +
+          '<div class="diffbody" data-cmp-diff></div>' +
+        '</div>' +
+      '</div>' +
+    '</section>' +
+  '</div>' +
+
+  '<div class="drawer">' +
+    '<div class="drawer-tabs">' +
+      '<button class="dt is-on" type="button">' + I.term + '终端</button>' +
+      '<button class="dt" type="button">Git 日志</button>' +
+      '<span class="grow"></span>' +
+      '<span class="drawer-hint">底部面板 · 拖动调整高度</span>' +
+    '</div>' +
+  '</div>' +
+  '<footer class="statusbar">' +
+    '<div class="sb-l"><span class="sb-item"><i class="dot ok"></i>main 与 origin/main 同步</span><span class="sb-item mono">↑2 ↓0</span><button class="sb-icon-btn" type="button" data-act="fetch" title="刷新远程跟踪分支 (git fetch)">' + I.refresh + '</button></div>' +
+    '<div class="sb-r"><span class="sb-item">Git 2.53.0</span><span class="sb-item">Windows x64</span><span class="sb-item">缩放 100%</span></div>' +
+  '</footer>' +
+
+  '<div class="overlay" hidden>' +
+    '<div class="palette" role="dialog" aria-label="命令面板">' +
+      '<div class="pal-input">' + I.search + '<input type="text" placeholder="搜索操作、提交或分支…" aria-label="搜索命令" /><kbd>Esc</kbd></div>' +
+      '<div class="pal-list" data-pal-list></div>' +
+      '<div class="pal-foot"><span><kbd>Ctrl K</kbd> 打开 / 关闭</span><span><kbd>Enter</kbd> 执行第一项</span><span><kbd>Esc</kbd> 关闭</span></div>' +
+    '</div>' +
+  '</div>' +
+  settingsHTML() +
+  '<div class="toast" hidden></div>' +
+'</div>';
+  }
+
+  /* ------------------------------------------------------------------
+     App mount + interactions
+     ------------------------------------------------------------------ */
+  function initApp(app, dir) {
+    var cfg = DIR_CFG[dir];
+    var state = { sel: 0, stgFile: 'compare', cmpFile: 'ci' };
+
+    /* ---- graph ---- */
+    function renderGraph() {
+      var host = app.querySelector('[data-rows]');
+      var H = cfg.rowH, top = cfg.rowTop, n = COMMITS.length;
+      function cy(i) { return i * H + H / 2; }
+      function laneX(l) { return 15 + l * 13; }
+      var svgH = n * H;
+      /* 高度与 viewBox 严格等于 n × H，避免被撑高的父容器垂直居中导致泳道整体偏移 */
+      var svg = '<svg class="lanes" width="46" height="' + svgH + '" viewBox="0 0 46 ' + svgH + '" aria-hidden="true">';
+      /* 主干 lane 0：首条提交 → 末条提交，连续不断 */
+      svg += '<path d="M 15,' + cy(0) + ' L 15,' + cy(n - 1) + '" style="stroke:var(--lane-1)"/>';
+      /* lane 1（橙）：合并提交 #1 ← 分支提交 #3，在 #4 处从主干分出，两端都落在节点圆心 */
+      svg += '<path d="M 15,' + cy(1) +
+        ' C 15,' + (cy(1) + H * 0.5) + ' 28,' + (cy(1) + H * 0.34) + ' 28,' + (cy(1) + H * 0.78) +
+        ' L 28,' + (cy(3) + H * 0.5) +
+        ' C 28,' + (cy(4) - H * 0.28) + ' 15,' + (cy(4) - H * 0.42) + ' 15,' + cy(4) + '" style="stroke:var(--lane-2)"/>';
+      /* lane 2（绿）：分支尖端 #5 在 #6 处从主干分出，向上收进节点 */
+      svg += '<path d="M 15,' + cy(6) +
+        ' C 15,' + (cy(6) - H * 0.52) + ' 41,' + (cy(6) - H * 0.32) + ' 41,' + (cy(6) - H * 0.76) +
+        ' L 41,' + cy(5) + '" style="stroke:var(--lane-3)"/>';
+      svg += '</svg>';
+
+      var nodes = COMMITS.map(function (c, i) {
+        return '<i class="node' + (c.merge ? ' merge' : '') + '" style="left:' + laneX(c.lane) + 'px;top:' + (top + cy(i)) + 'px;--node-c:var(--lane-' + (c.lane + 1) + ')"></i>';
+      }).join('');
+
+      var rows = COMMITS.map(function (c, i) {
+        var badges = c.refs.map(function (r) {
+          return '<span class="bd ' + r.k + '">' + esc(r.l) + '</span>';
+        }).join('');
+        return '<button class="crow' + (i === state.sel ? ' is-selected' : '') + '" type="button" role="option" aria-selected="' + (i === state.sel) + '" data-idx="' + i + '" data-oid="' + c.oid + '">' +
+          '<span class="gcell"></span>' +
+          '<span class="cmsg">' + badges + '<span class="ctext">' + esc(c.msg) + '</span></span>' +
+          '<span class="cauthor">' + esc(c.author) + '</span>' +
+          '<span class="ctime">' + esc(c.time) + '</span>' +
+          '<span class="chash">' + c.oid + '</span>' +
+        '</button>';
+      }).join('');
+
+      host.innerHTML = svg + nodes + rows + '<div class="rows-end">── 已加载全部 13 条提交 ──</div>';
+    }
+
+    /* ---- inspector ---- */
+    function renderInspector() {
+      var c = COMMITS[state.sel];
+      var files = c.files.map(function (f) {
+        return '<div class="ifrow"><span class="' + fstatClass(f[0]) + '">' + f[0] + '</span>' +
+          '<span class="ifname">' + esc(f[1]) + '</span>' +
+          '<span class="ifstat">' + statHtml(f[2], f[3]) + '</span></div>';
+      }).join('');
+      var stats = (statHtml(c.add, c.del) || '<span>+' + 0 + ' −' + 0 + '</span>') +
+        '<span class="sep">·</span><span>' + c.nfiles + ' 个文件</span>' +
+        '<span class="sep">·</span><span>' + c.parents + ' 个父提交</span>';
+      app.querySelector('.insp').innerHTML =
+        '<div class="insp-head">' +
+          '<div class="insp-top">' +
+            '<span class="insp-hash">' + c.oid + '</span>' +
+            '<button class="icon-btn" type="button" data-act="copy" title="复制完整 OID">' + I.copy + '</button>' +
+            '<span class="grow"></span>' +
+            '<button class="icon-btn" type="button" title="更多操作">' + I.more + '</button>' +
+          '</div>' +
+          '<h3 class="insp-subject">' + esc(c.msg) + '</h3>' +
+          '<div class="insp-by"><span class="avatar">' + esc(c.author.slice(0, 1).toUpperCase()) + '</span>' +
+            '<span>' + esc(c.author) + '</span><span class="sep">·</span><span>' + esc(c.time) + '</span>' +
+            (c.merge ? '<span class="sep">·</span><span>合并提交</span>' : '') + '</div>' +
+          '<p class="insp-body">' + esc(c.body) + '</p>' +
+          '<div class="insp-stats">' + stats + '</div>' +
+          '<div class="insp-actions">' +
+            '<button class="btn primary sm" type="button">查看更改</button>' +
+            '<button class="btn sm" type="button">对比</button>' +
+            '<button class="btn sm" type="button">还原…</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="insp-files">' +
+          '<div class="insp-files-h"><b>变更文件</b><span class="pane-n">' + c.nfiles + '</span></div>' +
+          files +
+        '</div>';
+    }
+
+    /* ---- unified diff (staging) ---- */
+    function renderUnified(host, d) {
+      var oldN = d.oldStart, newN = d.newStart;
+      var html = '<div class="uline hunk"><span class="ln"></span><span class="sign"></span><span class="code">' + esc(d.hunk) + '</span></div>';
+      d.lines.forEach(function (l) {
+        var t = l[0], text = esc(l[1]);
+        if (t === 'add') {
+          html += '<div class="uline add"><span class="ln">' + newN + '</span><span class="sign">+</span><span class="code">' + text + '</span></div>';
+          newN++;
+        } else if (t === 'del') {
+          html += '<div class="uline del"><span class="ln">' + oldN + '</span><span class="sign">−</span><span class="code">' + text + '</span></div>';
+          oldN++;
+        } else {
+          html += '<div class="uline"><span class="ln">' + newN + '</span><span class="sign"> </span><span class="code">' + text + '</span></div>';
+          oldN++; newN++;
+        }
+      });
+      host.innerHTML = html;
+    }
+
+    /* ---- split diff (compare) ---- */
+    function renderSplit(host, d) {
+      var l = d.oldStart, r = d.newStart, html = '';
+      d.rows.forEach(function (row) {
+        var t = row[0], left = row[1], right = row[2], lno = '', rno = '';
+        if (t === 'ctx') { lno = l++; rno = r++; }
+        else if (t === 'add') { rno = r++; }
+        else if (t === 'del') { lno = l++; }
+        else if (t === 'mod') { lno = l++; rno = r++; }
+        var lc = 'l', rc = 'r';
+        if (t === 'add') lc += ' empty';
+        if (t === 'del') rc += ' empty';
+        html += '<div class="sline ' + t + '">' +
+          '<span class="ln">' + lno + '</span><span class="cell ' + lc + '">' + esc(left == null ? '' : left) + '</span>' +
+          '<span class="ln">' + rno + '</span><span class="cell ' + rc + '">' + esc(right == null ? '' : right) + '</span>' +
+        '</div>';
+      });
+      host.innerHTML = html;
+    }
+
+    /* ---- staging list + diff ---- */
+    function renderStagingList() {
+      function row(f) {
+        return '<div class="frow' + (f.k === state.stgFile ? ' is-on' : '') + '" data-file="' + f.k + '" role="button" tabindex="0">' +
+          '<span class="' + fstatClass(f.st) + '">' + f.st + '</span>' +
+          '<span class="fname">' + esc(f.name) + '</span>' +
+          '<span class="fstat-num">' + statHtml(f.add, f.del) + '</span></div>';
+      }
+      var staged = STG_FILES.filter(function (f) { return f.group === 'staged'; });
+      var unstaged = STG_FILES.filter(function (f) { return f.group === 'unstaged'; });
+      app.querySelector('.stg-groups').innerHTML =
+        '<div class="stg-group"><div class="stg-group-h"><span class="tw">▾</span>已暂存<span class="pane-n">' + staged.length + '</span></div>' + staged.map(row).join('') + '</div>' +
+        '<div class="stg-group"><div class="stg-group-h"><span class="tw">▾</span>未暂存<span class="pane-n">' + unstaged.length + '</span></div>' + unstaged.map(row).join('') + '</div>';
+    }
+
+    function setStgDiff(key) {
+      state.stgFile = key;
+      var f = STG_FILES.filter(function (x) { return x.k === key; })[0];
+      app.querySelectorAll('.frow[data-file]').forEach(function (r) {
+        r.classList.toggle('is-on', r.getAttribute('data-file') === key);
+      });
+      renderUnified(app.querySelector('[data-stg-diff]'), STG_DIFFS[key]);
+      app.querySelector('[data-stg-name]').textContent = f.name;
+      var st = app.querySelector('[data-stg-st]');
+      st.textContent = f.st;
+      st.className = fstatClass(f.st);
+      app.querySelector('[data-stg-stat]').innerHTML = statHtml(f.add, f.del);
+    }
+
+    /* ---- compare list + diff ---- */
+    function renderCmpList() {
+      var host = app.querySelector('.cmp-list');
+      host.innerHTML = CMP_FILES.map(function (f) {
+        return '<div class="frow' + (f.k === state.cmpFile ? ' is-on' : '') + '" data-cfile="' + f.k + '" role="button" tabindex="0">' +
+          '<span class="' + fstatClass(f.st) + '">' + f.st + '</span>' +
+          '<span class="fname">' + esc(f.name) + '</span>' +
+          '<span class="fstat-num">' + statHtml(f.add, f.del) + '</span></div>';
+      }).join('');
+    }
+
+    function setCmpDiff(key) {
+      state.cmpFile = key;
+      var f = CMP_FILES.filter(function (x) { return x.k === key; })[0];
+      app.querySelectorAll('.frow[data-cfile]').forEach(function (r) {
+        r.classList.toggle('is-on', r.getAttribute('data-cfile') === key);
+      });
+      renderSplit(app.querySelector('[data-cmp-diff]'), CMP_DIFFS[key]);
+      app.querySelector('[data-cmp-name]').textContent = f.name;
+      var st = app.querySelector('[data-cmp-st]');
+      st.textContent = f.st;
+      st.className = fstatClass(f.st);
+      app.querySelector('[data-cmp-stat]').innerHTML = statHtml(f.add, f.del);
+    }
+
+    /* ---- mode / selection / palette / toast ---- */
+    function setMode(mode) {
+      app.setAttribute('data-mode', mode);
+      app.querySelectorAll('[data-set-mode]').forEach(function (b) {
+        b.classList.toggle('is-on', b.getAttribute('data-set-mode') === mode);
+      });
+    }
+
+    function selectCommit(idx) {
+      state.sel = idx;
+      app.querySelectorAll('.crow').forEach(function (r) {
+        var on = Number(r.getAttribute('data-idx')) === idx;
+        r.classList.toggle('is-selected', on);
+        r.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      renderInspector();
+    }
+
+    function toast(msg) {
+      var el = app.querySelector('.toast');
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(app._toastTimer);
+      app._toastTimer = setTimeout(function () { el.hidden = true; }, 1900);
+    }
+
+    /* ---- settings page ---- */
+    var kbCapture = null, zoomPct = 100;
+    var settingsLayer = app.querySelector('.settings-layer');
+    var gearBtn = app.querySelector('.hdr-btn[data-act="settings"]');
+
+    function setSec(key) {
+      var sec = SET_SECTIONS.filter(function (s) { return s.k === key; })[0];
+      if (!sec) return;
+      app.querySelectorAll('.set-nav [data-sec]').forEach(function (b) {
+        var on = b.getAttribute('data-sec') === key;
+        b.classList.toggle('is-on', on);
+        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+      app.querySelectorAll('[data-sec-panel]').forEach(function (p) {
+        p.hidden = p.getAttribute('data-sec-panel') !== key;
+      });
+      app.querySelectorAll('[data-sec-foot]').forEach(function (f) {
+        f.hidden = f.getAttribute('data-sec-foot') !== key;
+      });
+      app.querySelector('[data-set-title]').textContent = sec.title;
+      app.querySelector('[data-set-desc]').textContent = sec.desc;
+      var sc = app.querySelector('[data-set-scroll]');
+      if (sc) sc.scrollTop = 0;
+    }
+
+    function syncThemePick() {
+      var cur = app.getAttribute('data-theme') || cfg.theme;
+      app.querySelectorAll('[data-set-theme]').forEach(function (b) {
+        var on = b.getAttribute('data-set-theme') === cur;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+    }
+
+    function pickTheme(v) {
+      var actual = v === 'system' ? cfg.theme : v;
+      app.setAttribute('data-theme', actual);
+      app.querySelectorAll('[data-set-theme]').forEach(function (b) {
+        var on = b.getAttribute('data-set-theme') === v;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      var sw = document.querySelector('.theme-switch[data-switch="' + dir + '"]');
+      if (sw) sw.querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('is-on', b.getAttribute('data-theme-set') === actual);
+      });
+      toast('主题已切换为「' + (v === 'system' ? '跟随系统' : v === 'light' ? '浅色' : '深色') + '」（原型演示）');
+    }
+
+    function applyZoom(next) {
+      zoomPct = Math.max(75, Math.min(200, next));
+      var val = app.querySelector('[data-zoom-reset]');
+      if (val) val.textContent = zoomPct + '%';
+      var items = app.querySelectorAll('.sb-r .sb-item');
+      if (items.length) items[items.length - 1].textContent = '缩放 ' + zoomPct + '%';
+    }
+
+    function setScope(scope) {
+      app.querySelectorAll('.set-scope [data-scope]').forEach(function (b) {
+        var on = b.getAttribute('data-scope') === scope;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      var cmd = app.querySelector('[data-git-cmd]');
+      if (cmd) cmd.textContent = scope === 'repo' ? 'git config --local' : 'git config --global';
+      var note = app.querySelector('.gc-scope-note');
+      if (note) note.textContent = scope === 'repo' ? '写入当前仓库的 .git/config（只对本仓库生效）' : '写入用户级配置（对该用户的所有仓库生效）';
+      var save = app.querySelector('[data-git-save]');
+      if (save) save.textContent = scope === 'repo' ? '保存到仓库级' : '保存到用户级';
+    }
+
+    function startKbCapture(row) {
+      if (kbCapture) cancelKbCapture();
+      kbCapture = row;
+      row.classList.add('is-capturing');
+      row.querySelector('.kbkeys').innerHTML = '<span class="kb-cap">按下新组合…</span>';
+      row.querySelector('[data-kb-edit]').textContent = '取消';
+    }
+    function cancelKbCapture() {
+      if (!kbCapture) return;
+      var row = kbCapture;
+      kbCapture = null;
+      row.classList.remove('is-capturing');
+      row.querySelector('.kbkeys').innerHTML = keysHtml(row.getAttribute('data-keys'));
+      row.querySelector('[data-kb-edit]').textContent = '修改';
+    }
+    function resetAllKb() {
+      cancelKbCapture();
+      app.querySelectorAll('.kbrow[data-kb]').forEach(function (row) {
+        var it = KB_DEFAULTS[Number(row.getAttribute('data-kb'))];
+        if (!it) return;
+        row.setAttribute('data-keys', it[1]);
+        row.querySelector('.kbkeys').innerHTML = keysHtml(it[1]);
+      });
+      toast('快捷键已全部恢复默认（原型演示）');
+    }
+    function handleKbKey(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') { cancelKbCapture(); return; }
+      if (['Control', 'Shift', 'Alt', 'Meta'].indexOf(e.key) >= 0) return;
+      var parts = [];
+      if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
+      if (e.altKey) parts.push('Alt');
+      if (e.shiftKey) parts.push('Shift');
+      var k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+      if (k === ' ') k = 'Space';
+      parts.push(k);
+      if (parts.length < 2) { toast('至少需要 Ctrl / Alt 等修饰键（原型演示）'); return; }
+      var row = kbCapture, spec = parts.join(' ');
+      kbCapture = null;
+      row.setAttribute('data-keys', spec);
+      row.classList.remove('is-capturing');
+      row.querySelector('.kbkeys').innerHTML = keysHtml(spec);
+      row.querySelector('[data-kb-edit]').textContent = '修改';
+      toast('「' + row.querySelector('.kbl').textContent + '」已改为 ' + spec + '（原型演示）');
+    }
+
+    function openSettings(sec) {
+      closePalette();
+      if (sec) setSec(sec);
+      syncThemePick();
+      settingsLayer.hidden = false;
+      gearBtn.classList.add('is-on');
+    }
+    function closeSettings() {
+      cancelKbCapture();
+      settingsLayer.hidden = true;
+      gearBtn.classList.remove('is-on');
+    }
+
+    function checkUpdate() {
+      var st = app.querySelector('[data-update-status]');
+      var btn = app.querySelector('[data-act="set-update"]');
+      if (!st || !btn || btn.disabled) return;
+      btn.disabled = true;
+      st.textContent = '正在检查更新…';
+      setTimeout(function () {
+        st.textContent = '已是最新版本 v0.4.0；更新包从 GitHub Releases 获取。';
+        btn.disabled = false;
+        toast('检查更新完成：已是最新版本（原型演示）');
+      }, 800);
+    }
+
+    function openPalette() {
+      app.querySelector('.overlay').hidden = false;
+      var input = app.querySelector('.pal-input input');
+      input.value = '';
+      renderPalette('');
+      setTimeout(function () { input.focus(); }, 0);
+    }
+    function closePalette() {
+      app.querySelector('.overlay').hidden = true;
+      app.querySelector('.pal-input input').blur();
+    }
+
+    function filteredPalette(q) {
+      var s = q.trim().toLowerCase();
+      return PALETTE.filter(function (it) {
+        return !s || it.label.toLowerCase().indexOf(s) >= 0 || it.g.toLowerCase().indexOf(s) >= 0;
+      });
+    }
+
+    function renderPalette(q) {
+      var list = app.querySelector('[data-pal-list]');
+      var items = filteredPalette(q);
+      if (!items.length) {
+        list.innerHTML = '<div class="pal-empty">没有匹配「' + esc(q) + '」的操作、提交或分支</div>';
+        return;
+      }
+      var groups = [], first = true, html = '';
+      items.forEach(function (it) {
+        var g = groups.filter(function (x) { return x.name === it.g; })[0];
+        if (!g) { g = { name: it.g, items: [] }; groups.push(g); }
+        g.items.push(it);
+      });
+      groups.forEach(function (g) {
+        html += '<div class="pal-group">' + g.name + '</div>';
+        g.items.forEach(function (it) {
+          var idx = PALETTE.indexOf(it);
+          html += '<div class="pal-item' + (first ? ' is-on' : '') + '" data-pi="' + idx + '" role="option">' +
+            '<span class="pi">' + it.icon + '</span><span class="pl">' + esc(it.label) + '</span>' +
+            (it.key ? '<kbd>' + esc(it.key) + '</kbd>' : '') + '</div>';
+          first = false;
+        });
+      });
+      list.innerHTML = html;
+    }
+
+    function runPaletteItem(idx) {
+      var it = PALETTE[idx];
+      if (!it) return;
+      closePalette();
+      if (it.act === 'settings') { openSettings(); return; }
+      if (it.act === 'mode:staging') { setMode('staging'); toast('已进入暂存区（原型演示）'); return; }
+      if (it.act === 'mode:compare') { setMode('compare'); toast('已进入分支对比（原型演示）'); return; }
+      if (it.act.indexOf('select:') === 0) {
+        var n = Number(it.act.split(':')[1]);
+        setMode('graph');
+        selectCommit(n);
+        toast('已定位提交 ' + COMMITS[n].oid + '（原型演示）');
+        return;
+      }
+      toast('已执行：' + it.label + '（原型演示）');
+    }
+
+    /* ---- events ---- */
+    app.addEventListener('click', function (e) {
+      var el = e.target;
+      if (!el || !el.closest) return;
+
+      /* settings page interactions first */
+      var secBtn = el.closest('.set-nav [data-sec]');
+      if (secBtn) { setSec(secBtn.getAttribute('data-sec')); return; }
+      var kbe = el.closest('[data-kb-edit]');
+      if (kbe) {
+        var krow = kbe.closest('.kbrow');
+        if (krow === kbCapture) cancelKbCapture(); else startKbCapture(krow);
+        return;
+      }
+      var swBtn = el.closest('.tgl');
+      if (swBtn) {
+        var swOn = !swBtn.classList.contains('is-on');
+        swBtn.classList.toggle('is-on', swOn);
+        swBtn.setAttribute('aria-checked', swOn ? 'true' : 'false');
+        return;
+      }
+      var tpBtn = el.closest('[data-set-theme]');
+      if (tpBtn) { pickTheme(tpBtn.getAttribute('data-set-theme')); return; }
+      var zoomBtn = el.closest('[data-zoom]');
+      if (zoomBtn) { applyZoom(zoomPct + Number(zoomBtn.getAttribute('data-zoom'))); return; }
+      if (el.closest('[data-zoom-reset]')) { applyZoom(100); return; }
+      var scopeBtn = el.closest('[data-scope]');
+      if (scopeBtn) { setScope(scopeBtn.getAttribute('data-scope')); return; }
+
+      var modeBtn = el.closest('[data-set-mode]');
+      if (modeBtn) { setMode(modeBtn.getAttribute('data-set-mode')); return; }
+
+      var crow = el.closest('.crow');
+      if (crow) { selectCommit(Number(crow.getAttribute('data-idx'))); return; }
+
+      if (el.closest('.wt-row')) { setMode('staging'); return; }
+
+      var sfile = el.closest('.frow[data-file]');
+      if (sfile) { setStgDiff(sfile.getAttribute('data-file')); return; }
+
+      var cfile = el.closest('.frow[data-cfile]');
+      if (cfile) { setCmpDiff(cfile.getAttribute('data-cfile')); return; }
+
+      var palItem = el.closest('.pal-item');
+      if (palItem) { runPaletteItem(Number(palItem.getAttribute('data-pi'))); return; }
+
+      var act = el.closest('[data-act]');
+      if (act) {
+        var a = act.getAttribute('data-act');
+        if (a === 'palette') { openPalette(); return; }
+        if (a === 'commit') { toast('已提交到 main：38 个字符（原型演示）'); return; }
+        if (a === 'copy') { toast('已复制完整 OID（原型演示）'); return; }
+        if (a === 'fetch') { toast('正在获取远程跟踪分支…（原型演示）'); return; }
+        if (a === 'settings') { if (settingsLayer.hidden) openSettings(); else closeSettings(); return; }
+        if (a === 'set-close') { closeSettings(); return; }
+        if (a === 'set-save') { closeSettings(); toast('设置已保存（原型演示）'); return; }
+        if (a === 'set-kbreset') { resetAllKb(); return; }
+        if (a === 'set-git-reload') { toast('已重新读取 Git 配置（原型演示）'); return; }
+        if (a === 'set-git-save') { toast('已保存当前层的 Git 配置（原型演示）'); return; }
+        if (a === 'set-browse') { toast('选择文件（原型演示）'); return; }
+        if (a === 'set-addtool') { toast('已添加一个空白对比工具（原型演示）'); return; }
+        if (a === 'set-rmtool') { toast('删除对比工具（原型演示）'); return; }
+        if (a === 'set-feedback') { toast('打开反馈对话框（原型演示）'); return; }
+        if (a === 'set-copyinfo') { toast('已复制版本信息（原型演示）'); return; }
+        if (a === 'set-update') { checkUpdate(); return; }
+        return;
+      }
+
+      var chip = el.closest('.chips .chip');
+      if (chip) {
+        chip.parentElement.querySelectorAll('.chip').forEach(function (b) { b.classList.toggle('is-on', b === chip); });
+        return;
+      }
+      var segBtn = el.closest('.seg button');
+      if (segBtn) {
+        segBtn.parentElement.querySelectorAll('button').forEach(function (b) { b.classList.toggle('is-on', b === segBtn); });
+        return;
+      }
+      if (el.classList.contains('overlay')) closePalette();
+      if (el.classList.contains('settings-layer')) closeSettings();
+    });
+
+    app.addEventListener('keydown', function (e) {
+      if (kbCapture) { handleKbKey(e); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault();
+        if (settingsLayer.hidden) openSettings(); else closeSettings();
+        return;
+      }
+      if (e.key === 'Escape' && !settingsLayer.hidden) {
+        e.preventDefault();
+        closeSettings();
+        return;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        var wt = e.target.closest && e.target.closest('.wt-row');
+        if (wt) { e.preventDefault(); setMode('staging'); }
+      }
+    });
+
+    /* settings search: filter nav sections */
+    var setSearchInput = app.querySelector('[data-set-search]');
+    if (setSearchInput) {
+      setSearchInput.addEventListener('input', function () {
+        var q = setSearchInput.value.trim().toLowerCase(), shown = 0;
+        app.querySelectorAll('.set-nav [data-sec]').forEach(function (b) {
+          var hit = !q || b.querySelector('.snl').textContent.toLowerCase().indexOf(q) >= 0;
+          b.hidden = !hit;
+          if (hit) shown++;
+        });
+        app.querySelector('.set-nav-empty').hidden = shown > 0;
+      });
+      setSearchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          var first = app.querySelector('.set-nav [data-sec]:not([hidden])');
+          if (first) setSec(first.getAttribute('data-sec'));
+        }
+      });
+    }
+
+    var palInput = app.querySelector('.pal-input input');
+    palInput.addEventListener('input', function () { renderPalette(palInput.value); });
+    palInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); closePalette(); return; }
+      if (e.key === 'Enter') {
+        var items = filteredPalette(palInput.value);
+        if (items.length) runPaletteItem(PALETTE.indexOf(items[0]));
+      }
+    });
+
+    var ta = app.querySelector('.composer textarea');
+    var cc = app.querySelector('[data-cc]');
+    ta.addEventListener('input', function () {
+      var first = ta.value.split('\n')[0] || '';
+      cc.textContent = first.length + ' / 72';
+    });
+
+    /* ---- first paint ---- */
+    renderGraph();
+    renderInspector();
+    renderStagingList();
+    setStgDiff('compare');
+    renderCmpList();
+    setCmpDiff('ci');
+    renderPalette('');
+    setSec('startup');
+    syncThemePick();
+    applyZoom(100);
+  }
+
+  /* ------------------------------------------------------------------
+     Page wiring
+     ------------------------------------------------------------------ */
+  Object.keys(DIR_CFG).forEach(function (dir) {
+    var stage = document.querySelector('.stage[data-stage="' + dir + '"]');
+    if (!stage) return;
+    var inner = stage.querySelector('.stage-inner');
+    inner.innerHTML = appHTML(dir, DIR_CFG[dir].theme);
+    initApp(inner.querySelector('.app'), dir);
+  });
+
+  /* theme toggles */
+  document.querySelectorAll('.theme-switch').forEach(function (sw) {
+    sw.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-theme-set]');
+      if (!btn) return;
+      var dir = sw.getAttribute('data-switch');
+      sw.querySelectorAll('button').forEach(function (b) { b.classList.toggle('is-on', b === btn); });
+      var appEl = document.querySelector('.stage[data-stage="' + dir + '"] .app');
+      if (appEl) {
+        var theme = btn.getAttribute('data-theme-set');
+        appEl.setAttribute('data-theme', theme);
+        appEl.querySelectorAll('[data-set-theme]').forEach(function (b) {
+          var on = b.getAttribute('data-set-theme') === theme;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+      }
+    });
+  });
+
+  /* stage scaling: 1240 × 740 design canvas, scaled to container width */
+  function fitStages() {
+    document.querySelectorAll('.stage').forEach(function (stage) {
+      var inner = stage.querySelector('.stage-inner');
+      if (!inner) return;
+      var w = stage.clientWidth;
+      if (!w) return;
+      var s = Math.min(1, w / 1240);
+      inner.style.transform = 'scale(' + s + ')';
+      stage.style.height = Math.round(740 * s) + 'px';
+    });
+  }
+  window.addEventListener('resize', fitStages);
+  if (document.readyState === 'complete') fitStages();
+  else window.addEventListener('load', fitStages);
+  fitStages();
+
+  /* nav active state */
+  var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
+  var linkMap = {};
+  links.forEach(function (a) { linkMap[a.getAttribute('href').slice(1)] = a; });
+  if ('IntersectionObserver' in window) {
+    var obs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        var active = linkMap[en.target.id];
+        if (!active) return;
+        links.forEach(function (a) { a.classList.remove('is-on'); });
+        active.classList.add('is-on');
+      });
+    }, { rootMargin: '-42% 0px -52% 0px' });
+    Object.keys(linkMap).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) obs.observe(el);
+    });
+  }
+})();
+</script>
+</body>
+</html>

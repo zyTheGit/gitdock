@@ -1,6 +1,8 @@
 import { Icon } from "../assets/icons";
 import { useI18n } from "../i18n";
 import { useUpdateDownload } from "./useUpdateDownload";
+import type { useRemoteActions } from "./useRemoteActions";
+import { StatusBarSync } from "./StatusBarSync";
 import type {
   AppInfoDto,
   RepoStateDto,
@@ -11,6 +13,11 @@ import type {
 export interface StatusBarProps {
   busy: boolean;
   repo: RepoStateDto | null;
+  /** HEAD 展示名（分支 / detached / unborn）。 */
+  headLabel: string;
+  /** 当前仓库远程操作状态；左下角分支同步菜单与顶栏/图谱不再重复入口。 */
+  remote: ReturnType<typeof useRemoteActions>;
+  onFetchPrune: () => void;
   info: AppInfoDto | null;
   settings: SettingsDto | null;
   fontScale: number;
@@ -18,10 +25,8 @@ export interface StatusBarProps {
   terminalActive: boolean;
   terminalRunning: boolean;
   terminalShortcut: string;
-  commandPaletteShortcut: string;
   updateVersion: string | null;
   onToggleTerminal: () => void;
-  onOpenCommandPalette: () => void;
   onOpenUpdate: () => void;
 }
 
@@ -57,19 +62,24 @@ function resolveUpdateChip(
   return { kind: "available" };
 }
 
+/**
+ * 状态栏：左侧当前分支与同步数字（紧凑），右侧环境信息（Git 版本 / 平台 / 监听 / 缩放）、
+ * 更新 chip 与终端开关。命令面板入口在上下文条右侧，不在此重复。
+ */
 export function StatusBar({
   busy,
   repo,
+  headLabel,
+  remote,
+  onFetchPrune,
   info,
   settings,
   fontScale,
   terminalActive,
   terminalRunning,
   terminalShortcut,
-  commandPaletteShortcut,
   updateVersion,
   onToggleTerminal,
-  onOpenCommandPalette,
   onOpenUpdate,
 }: StatusBarProps) {
   const { t } = useI18n();
@@ -93,15 +103,25 @@ export function StatusBar({
         : "";
   return (
     <footer className="statusbar">
-      <span>{busy ? t("shell.busy") : repo ? t("shell.ready") : t("shell.noRepository")}</span>
-      <span className="statusbar-right">
-        <span className="mono">
+      <div className="sb-l">
+        {repo ? (
+          <>
+            <StatusBarSync headLabel={headLabel} remote={remote} onFetchPrune={onFetchPrune} />
+            {busy && <span className="sb-item sb-busy">{t("shell.busy")}</span>}
+          </>
+        ) : (
+          <span className="sb-item">{busy ? t("shell.busy") : t("shell.noRepository")}</span>
+        )}
+      </div>
+      <span className="statusbar-right sb-r">
+        <span className="mono sb-env">
           {info ? `git ${info.git_version ?? t("shell.unknown")} · ${info.platform}` : ""}
           {repo && settings ? ` · ${settings.watch_enabled ? t("shell.watchEnabled") : t("shell.watchDisabled")}` : ""}
           {` · ${t("shell.zoomLevel", { n: Math.round(fontScale * 100) })}`}
         </span>
         {updateChip && (
           <button
+            type="button"
             className={updateChip.kind === "ready" ? "update-status-chip is-ready" : "update-status-chip"}
             onClick={onOpenUpdate}
             aria-label={updateTitle}
@@ -111,18 +131,9 @@ export function StatusBar({
             {updateLabel}
           </button>
         )}
-        <button
-          type="button"
-          className="command-palette-status-button"
-          onClick={onOpenCommandPalette}
-          aria-label={t("commands.title")}
-          title={`${t("commands.title")} (${commandPaletteShortcut})`}
-        >
-          <span>{t("commands.title")}</span>
-          <kbd className="mono">{commandPaletteShortcut}</kbd>
-        </button>
         {repo && (
           <button
+            type="button"
             className={terminalActive ? "terminal-status-button active" : "terminal-status-button"}
             onClick={onToggleTerminal}
             aria-label={terminalActive ? t("shell.collapseTerminal") : t("shell.openTerminal")}

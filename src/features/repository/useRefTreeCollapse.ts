@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-/** 侧栏折叠状态：一个数组存全部已收起节点 id（分组与目录共用）。 */
+/** 侧栏折叠状态：一个数组存全部已收起分区 id。 */
 const STORAGE_KEY = "gitdock.sidebar.collapsedRefs";
 
 function readCollapsed(): string[] {

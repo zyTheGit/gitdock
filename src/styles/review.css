@@ -125,10 +125,6 @@
 
 /* ------------------------------ Stash 双栏预览 ------------------------------ */
 
-.confirm-dialog.wide {
-  width: min(1080px, 94vw);
-}
-
 .confirm-dialog.stash-dialog {
   display: flex;
   flex-direction: column;

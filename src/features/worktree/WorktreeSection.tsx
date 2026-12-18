@@ -71,7 +71,7 @@ function WorktreeActions({
         aria-label={t("worktree.refreshTitle")}
         onClick={onReload}
       >
-        ↻
+        <Icon name="refresh" className="worktree-refresh-icon" />
       </button>
     </div>
   );
@@ -97,17 +97,13 @@ export function WorktreeSection({
   const [createOpen, setCreateOpen] = useState(false);
   const [removing, setRemoving] = useState<WorktreeDto | null>(null);
   const [notice, setNotice] = useState<{ repoPath: string; message: string } | null>(null);
-  const [singleExpanded, setSingleExpanded] = useState(false);
   const repoPathRef = useRef(repo.path);
   repoPathRef.current = repo.path;
-  // 仅主工作区（worktrees.length <= 1）时默认折叠以释放侧栏空间；用户点开后可在当前会话展开。
-  const singleWorktree = !error && (worktrees === null || worktrees.length <= 1);
-  const collapsed = singleWorktree ? !singleExpanded : isCollapsed(SECTION_ID);
+  const collapsed = isCollapsed(SECTION_ID);
 
-  // 切换仓库后上一条结果文案与单工作区临时展开状态不再沿用。
+  // 切换仓库后上一条结果文案不再沿用。
   useEffect(() => {
     setNotice(null);
-    setSingleExpanded(false);
   }, [repo.path]);
 
   const finish = useCallback(
@@ -126,9 +122,7 @@ export function WorktreeSection({
     return null;
   }
 
-  const toggle = singleWorktree
-    ? () => setSingleExpanded((value) => !value)
-    : () => onToggleCollapse(SECTION_ID);
+  const toggle = () => onToggleCollapse(SECTION_ID);
   const openCreate = () => {
     setNotice(null);
     setCreateOpen(true);
@@ -142,13 +136,13 @@ export function WorktreeSection({
           count={worktrees?.length ?? 0}
           onToggle={toggle}
         />
+        <WorktreeActions
+          writeDisabled={writeDisabled}
+          loading={loading}
+          onCreate={openCreate}
+          onReload={() => void reload()}
+        />
       </div>
-      <WorktreeActions
-        writeDisabled={writeDisabled}
-        loading={loading}
-        onCreate={openCreate}
-        onReload={() => void reload()}
-      />
 
       {!collapsed && (
         <>

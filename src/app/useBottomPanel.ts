@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { BottomPanelTab } from "../features/panel/BottomPanel";
 
 const ACTIVE_TAB_KEY = "gitdock.bottomPanel.activeTab";
@@ -63,6 +63,27 @@ export function useBottomPanel() {
   }, [panelOpen, activeTab, openTab]);
 
   const collapse = useCallback(() => setPanelOpen(false), []);
+
+  // 标签切换 Ctrl/Cmd+PageUp/PageDown 在应用层监听：面板首次打开前尚未挂载也能直达打开；
+  // 捕获阶段命中后阻断传播，避免 xterm 聚焦时吞掉按键或把 PageDown 序列写进 PTY。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) {
+        return;
+      }
+      if (event.key !== "PageUp" && event.key !== "PageDown") {
+        return;
+      }
+      if (document.querySelector(".modal-backdrop") !== null) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      openTab(event.key === "PageUp" ? "terminal" : "log");
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [openTab]);
 
   return {
     panelOpen,

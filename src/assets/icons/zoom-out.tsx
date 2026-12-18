@@ -1,11 +1,11 @@
 import type { IconSpec } from "./types";
 
 export const zoomOut = {
-  viewBox: "0 0 16 16",
-  strokeWidth: 1.6,
+  viewBox: "0 0 24 24",
+  strokeWidth: 1.7,
   children: (
     <>
-      <path d="M3.5 8h9" />
+      <path d="M5.25 12h13.5" />
     </>
   ),
 } satisfies IconSpec;

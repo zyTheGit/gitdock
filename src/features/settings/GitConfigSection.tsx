@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useI18n, i18next, tLoose } from "../../i18n";
 import type settingsZh from "../../i18n/locales/zh-CN/settings";
@@ -6,6 +7,8 @@ import { errorText } from "../../shared/error";
 import { ipc } from "../../shared/ipc";
 import { Select } from "../../shared/Select";
 import type { GitConfigDto, GitConfigScope, GitConfigValue } from "../../shared/types";
+import { GitConfigTargetPicker } from "./GitConfigTargetPicker";
+import { SettingsCard } from "./SettingsCard";
 
 /** settings 域消息 key（带命名空间前缀）：映射表字段用它收窄，t() 才能编译期校验。 */
 type SettingsKey = `settings.${keyof typeof settingsZh}`;
@@ -97,11 +100,20 @@ function repoName(path: string): string {
   return parts[parts.length - 1] ?? path;
 }
 
+interface GitConfigSectionProps {
+  active: boolean;
+  /** 浮层底部操作条的 `.set-foot-in` 容器：动作条通过 portal 常驻页面底部。 */
+  footerSlot: HTMLElement | null;
+  /** 最近/已打开仓库路径，用于「批量选择目标仓库」弹层；组件内排除源仓库并去重。 */
+  targetRepos?: string[];
+  onError: (message: string) => void;
+}
+
 /**
  * Git 配置面板：一屏同时给出用户级与当前仓库级的取值，每行显示实际生效值与来源层。
  * 保存只写入选中的作用域，其它层的值不动；与 GitDock 自身的设置分开保存。
  */
-export function GitConfigSection({ onError }: { onError: (message: string) => void }) {
+export function GitConfigSection({ active, footerSlot, targetRepos = [], onError }: GitConfigSectionProps) {
   const { t } = useI18n();
   const [scope, setScope] = useState<GitConfigScope>("user");
   const [config, setConfig] = useState<GitConfigDto | null>(null);
@@ -109,6 +121,7 @@ export function GitConfigSection({ onError }: { onError: (message: string) => vo
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<
@@ -217,34 +230,62 @@ export function GitConfigSection({ onError }: { onError: (message: string) => vo
     }
   };
 
-  const copyToProject = async () => {
+  /** 多仓库同步：逐个目标复用同一 command（写互斥由后端保证），汇总成功与失败。 */
+  const copyToMany = async (paths: string[]) => {
+    const unique = [...new Set(paths.filter((path) => path.length > 0))];
+    if (unique.length === 0) {
+      return;
+    }
     setNotice(null);
+    setCopying(true);
+    let copied = 0;
+    let succeeded = 0;
+    const failures: string[] = [];
     try {
-      const picked = await openDialog({
-        directory: true,
-        multiple: false,
-        title: t("settings.gitConfigCopyPickTitle"),
-      });
-      if (typeof picked !== "string") return;
-      setCopying(true);
-      const result = await ipc.copyGitConfigToRepo(picked);
+      for (const path of unique) {
+        try {
+          const result = await ipc.copyGitConfigToRepo(path);
+          copied += result.copied;
+          succeeded += 1;
+        } catch (err) {
+          failures.push(`${repoName(path)}: ${errorText(err)}`);
+        }
+      }
+      if (succeeded === 0) {
+        onErrorRef.current(failures.join("; "));
+        return;
+      }
       setNotice(
-        result.copied === 0
+        copied === 0
           ? t("settings.gitConfigCopyEmpty")
-          : t("settings.gitConfigCopyDone", {
-              n: result.copied,
-              repo: repoName(result.target_path),
-            }),
+          : unique.length === 1
+            ? t("settings.gitConfigCopyDone", { n: copied, repo: repoName(unique[0]) })
+            : t("settings.gitConfigCopyDoneMulti", { n: copied, count: succeeded }),
       );
-    } catch (err) {
-      onErrorRef.current(errorText(err));
+      if (failures.length > 0) {
+        onErrorRef.current(failures.join("; "));
+      }
     } finally {
       setCopying(false);
     }
   };
 
+  const copyToProject = async () => {
+    try {
+      const picked = await openDialog({
+        directory: true,
+        multiple: true,
+        title: t("settings.gitConfigCopyPickTitle"),
+      });
+      const paths = typeof picked === "string" ? [picked] : Array.isArray(picked) ? picked : [];
+      await copyToMany(paths);
+    } catch (err) {
+      onErrorRef.current(errorText(err));
+    }
+  };
+
   if (!config) {
-    return <p className="muted settings-hint">{t("settings.gitConfigLoading")}</p>;
+    return <p className="snote">{t("settings.gitConfigLoading")}</p>;
   }
 
   const paths =
@@ -253,52 +294,120 @@ export function GitConfigSection({ onError }: { onError: (message: string) => vo
       : [config.repo_file_path ?? config.repo_path].filter((path): path is string => path != null);
   const tab = SCOPE_TABS.find((item) => item.value === scope);
   const repoLabel = config.repo_path ? repoName(config.repo_path) : null;
+  const candidateRepos = [...new Set(targetRepos)].filter(
+    (path) => path.length > 0 && path !== config.repo_path,
+  );
+
+  const footer = (
+    <>
+      {pendingAction && (
+        <div className="banner warning compact git-config-dirty-confirm" role="alert">
+          <span className="banner-text">{t("settings.gitConfigUnsavedConfirm")}</span>
+          <div className="banner-actions">
+            <button type="button" className="link" onClick={() => applyPendingAction(pendingAction)}>
+              {t("settings.gitConfigUnsavedDiscard")}
+            </button>
+            <button type="button" className="link" onClick={() => setPendingAction(null)}>
+              {t("settings.gitConfigUnsavedKeep")}
+            </button>
+          </div>
+        </div>
+      )}
+      <span className="set-hint">{t("settings.gitConfigFooterHint")}</span>
+      <span className="set-foot-grow" />
+      <div className="git-config-actions">
+        {notice && (
+          <span className="git-config-notice" role="status">
+            {notice}
+          </span>
+        )}
+        {repoAvailable && (
+          <>
+            <button
+              type="button"
+              className="link"
+              onClick={() => setPickerOpen(true)}
+              disabled={saving || copying}
+            >
+              {t("settings.gitConfigCopyPickRepos")}
+            </button>
+            <button
+              type="button"
+              className="link"
+              onClick={() => void copyToProject()}
+              disabled={saving || copying}
+            >
+              {copying ? t("settings.gitConfigCopyBusy") : t("settings.gitConfigCopyToProject")}
+            </button>
+          </>
+        )}
+        <button type="button" onClick={requestReload} disabled={saving || reloading}>
+          {reloading ? t("settings.gitConfigReloading") : t("settings.gitConfigReload")}
+        </button>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            setPendingAction(null);
+            void save();
+          }}
+          disabled={saving || changed.length === 0 || (scope === "repo" && !repoAvailable)}
+        >
+          {saving
+            ? t("settings.saving")
+            : scope === "user"
+              ? t("settings.gitConfigSaveToUser")
+              : t("settings.gitConfigSaveToRepo")}
+        </button>
+      </div>
+    </>
+  );
 
   return (
     <>
-      <div className="git-config-head">
-        <div className="git-config-tabs" role="tablist" aria-label={t("settings.gitConfigTabsAria")}>
+      <div className="gc-bar">
+        <div className="seg gc-scope" role="tablist" aria-label={t("settings.gitConfigTabsAria")}>
           {SCOPE_TABS.map((item) => {
             const unavailable = item.value === "repo" && !repoAvailable;
+            const selected = scope === item.value;
             return (
               <button
                 key={item.value}
                 type="button"
                 role="tab"
-                aria-selected={scope === item.value}
-                className={`git-config-tab${scope === item.value ? " active" : ""}`}
+                aria-selected={selected}
+                className={`seg-btn${selected ? " is-on" : ""}`}
                 disabled={unavailable}
                 title={unavailable ? t("settings.gitConfigRepoTabUnavailable") : undefined}
                 onClick={() => requestScopeChange(item.value)}
               >
                 {t(item.labelKey)}
                 {item.value === "repo" && repoLabel ? (
-                  <span className="mono git-config-scope-name">{repoLabel}</span>
+                  <span className="mono gc-scope-name">{repoLabel}</span>
                 ) : null}
               </button>
             );
           })}
         </div>
-        <code className="git-config-command">{tab?.command}</code>
+        <code className="gc-cmd">{tab?.command}</code>
+        <span className="gc-scope-note">
+          {scope === "user"
+            ? t("settings.gitConfigScopeUserWriting")
+            : t("settings.gitConfigScopeRepoWriting")}
+        </span>
       </div>
-      <div className="git-config-files">
-        <span className="git-config-files-label">{t("settings.gitConfigFilesLabel")}</span>
-        <span className="git-config-files-paths">
+      <div className="gc-files">
+        <span className="gc-files-label">{t("settings.gitConfigFilesLabel")}</span>
+        <span className="gc-files-paths">
           {paths.map((path) => (
-            <span key={path} className="mono git-config-path" title={path}>
+            <span key={path} className="mono gc-path" title={path}>
               {path}
             </span>
           ))}
         </span>
       </div>
-      <p className="muted settings-hint">
-        {t("settings.gitConfigEffectiveHintHead")}
-        {scope === "user"
-          ? t("settings.gitConfigScopeUserNote")
-          : t("settings.gitConfigScopeRepoNote")}
-        {t("settings.gitConfigEffectiveHintTail")}
-      </p>
-      <ul className="git-config-list">
+      <p className="snote">{t("settings.gitConfigEffectiveHintHead")}</p>
+      <SettingsCard>
         {ITEMS.map((item) => {
           const entry = values[item.key];
           const value = currentOf(item.key);
@@ -317,26 +426,51 @@ export function GitConfigSection({ onError }: { onError: (message: string) => vo
                 ? "settings.gitConfigShadowedRepoOwn"
                 : "settings.gitConfigShadowedUserOwn";
           return (
-            <li key={item.key} className={dirty ? "is-dirty" : undefined}>
-              <span className="git-config-label">
-                <span className="git-config-name">
-                  {t(item.labelKey)}
+            <div key={item.key} className={`gcrow${dirty ? " is-dirty" : ""}`}>
+              <div className="gc-l">
+                <div className="gc-t">
+                  <b>{t(item.labelKey)}</b>
+                  <code className="gc-key">{item.key}</code>
                   {dirty ? (
                     <span
-                      className="git-config-dirty"
+                      className="gc-dirty"
                       role="img"
                       aria-label={t("settings.gitConfigDirtyAria")}
                       title={t("settings.gitConfigDirtyAria")}
                     />
                   ) : null}
-                </span>
-                <span className="git-config-key mono">{item.key}</span>
-              </span>
-              <span className="git-config-control">
+                </div>
+                <div className="gc-d">
+                  {t(item.descriptionKey)}
+                  {entry?.effective == null ? (
+                    <span className="gc-note">
+                      {t("settings.gitConfigGitDefaultNote", { text: t(item.gitDefaultKey) })}
+                    </span>
+                  ) : shadowedBy ? (
+                    <span className="gc-note">
+                      {tLoose(shadowKey, {
+                        value: other ?? t("settings.gitConfigUnset"),
+                        source: t(SOURCE_LABEL_KEYS[shadowedBy]) as string,
+                        own: own ?? undefined,
+                      })}
+                    </span>
+                  ) : own == null && source ? (
+                    <span className="gc-note">
+                      {t("settings.gitConfigInherited", {
+                        value: entry.effective,
+                        source: t(SOURCE_LABEL_KEYS[source]),
+                      })}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <div className="gc-r">
                 {item.options ? (
                   <Select
                     block
+                    className="gc-select"
                     value={value}
+                    aria-label={t(item.labelKey)}
                     options={optionsFor(item, value)}
                     onChange={(event) =>
                       setDraft((current) => ({ ...current, [item.key]: event.target.value }))
@@ -344,100 +478,44 @@ export function GitConfigSection({ onError }: { onError: (message: string) => vo
                   />
                 ) : (
                   <input
-                    className="mono"
+                    className="sinput mono gc-input"
                     value={value}
+                    aria-label={t(item.labelKey)}
                     placeholder={item.placeholder ?? t(item.placeholderKey ?? "settings.gitConfigUnset")}
                     onChange={(event) =>
                       setDraft((current) => ({ ...current, [item.key]: event.target.value }))
                     }
                   />
                 )}
-              </span>
-              <span className="git-config-state">
-                <span className={`git-config-source mono${source ? "" : " is-unset"}`}>
-                  {source
-                    ? t("settings.gitConfigEffectiveFrom", { source: t(SOURCE_LABEL_KEYS[source]) })
-                    : t("settings.gitConfigUnset")}
+                <span className={`eff ${source ? "eff-on" : "eff-off"}`}>
+                  {source ? (
+                    <>
+                      <i aria-hidden="true" />
+                      {t("settings.gitConfigEffectiveFrom", {
+                        source: t(SOURCE_LABEL_KEYS[source]),
+                      })}
+                    </>
+                  ) : (
+                    t("settings.gitConfigUnset")
+                  )}
                 </span>
-              </span>
-              <p className="muted git-config-desc">{t(item.descriptionKey)}</p>
-              {entry?.effective == null ? (
-                <p className="muted git-config-note">
-                  {t("settings.gitConfigGitDefaultNote", { text: t(item.gitDefaultKey) })}
-                </p>
-              ) : shadowedBy ? (
-                <p className="muted git-config-note">
-                  {tLoose(shadowKey, {
-                    value: other ?? t("settings.gitConfigUnset"),
-                    source: t(SOURCE_LABEL_KEYS[shadowedBy]) as string,
-                    own: own ?? undefined,
-                  })}
-                </p>
-              ) : own == null && source ? (
-                <p className="muted git-config-note">
-                  {t("settings.gitConfigInherited", {
-                    value: entry.effective,
-                    source: t(SOURCE_LABEL_KEYS[source]),
-                  })}
-                </p>
-              ) : null}
-            </li>
+              </div>
+            </div>
           );
         })}
-      </ul>
-      <div className="git-config-footer">
-        {pendingAction && (
-          <div className="banner warning compact git-config-dirty-confirm" role="alert">
-            <span className="banner-text">{t("settings.gitConfigUnsavedConfirm")}</span>
-            <div className="banner-actions">
-              <button type="button" className="link" onClick={() => applyPendingAction(pendingAction)}>
-                {t("settings.gitConfigUnsavedDiscard")}
-              </button>
-              <button type="button" className="link" onClick={() => setPendingAction(null)}>
-                {t("settings.gitConfigUnsavedKeep")}
-              </button>
-            </div>
-          </div>
-        )}
-        <div className="git-config-actions">
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              setPendingAction(null);
-              void save();
-            }}
-            disabled={saving || changed.length === 0 || (scope === "repo" && !repoAvailable)}
-          >
-            {saving
-              ? t("settings.saving")
-              : scope === "user"
-                ? t("settings.gitConfigSaveToUser")
-                : t("settings.gitConfigSaveToRepo")}
-          </button>
-          {repoAvailable && (
-            <button
-              type="button"
-              className="link"
-              onClick={() => void copyToProject()}
-              disabled={saving || copying}
-            >
-              {copying
-                ? t("settings.gitConfigCopyBusy")
-                : t("settings.gitConfigCopyToProject")}
-            </button>
-          )}
-          <button
-            type="button"
-            className="link"
-            onClick={requestReload}
-            disabled={saving || reloading}
-          >
-            {reloading ? t("settings.gitConfigReloading") : t("settings.gitConfigReload")}
-          </button>
-          {notice && <span className="muted git-config-notice">{notice}</span>}
-        </div>
-      </div>
+      </SettingsCard>
+      {active && footerSlot ? createPortal(footer, footerSlot) : null}
+      {pickerOpen && (
+        <GitConfigTargetPicker
+          repos={candidateRepos}
+          busy={copying}
+          onClose={() => setPickerOpen(false)}
+          onConfirm={(paths) => {
+            setPickerOpen(false);
+            void copyToMany(paths);
+          }}
+        />
+      )}
     </>
   );
 }

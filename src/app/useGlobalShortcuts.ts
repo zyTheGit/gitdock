@@ -1,5 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { useKeybindings } from "../shared/keybindings";
+import { getUiScheme } from "../shared/theme";
+import { schemeModeForKey } from "./schemeModeKeys";
 import type { useBottomPanel } from "./useBottomPanel";
 import type { ViewMode } from "./useGlobalEsc";
 import type { useFontScale } from "./useFontScale";
@@ -27,11 +29,11 @@ function inEditable(target: EventTarget | null): boolean {
 }
 
 /**
- * 全局快捷键：终端开合、缩放（可改键），搜索、手动刷新、图谱/暂存区切换，
+ * 全局快捷键：终端开合、缩放（可改键），搜索、手动刷新、图谱/暂存区/对比切换，
  * 以及非输入框聚焦时的 `/` 搜索入口。键位可在设置「快捷键」分区修改。
  *
  * 可改键部分经 useKeybindings 在捕获阶段派发（终端内的按键也由窗口层接管）；
- * `/` 走冒泡阶段，让输入控件先处理自己的按键。
+ * `/` 与 C 方案的 `1/2/3` 走冒泡阶段，让输入控件先处理自己的按键。
  */
 export function useGlobalShortcuts({
   repoOpen,
@@ -76,6 +78,13 @@ export function useGlobalShortcuts({
           }
         }
       : undefined,
+    "view.compare": repoOpen
+      ? () => {
+          if (!modalOpen()) {
+            setMode("compare");
+          }
+        }
+      : undefined,
   });
 
   useEffect(() => {
@@ -95,4 +104,23 @@ export function useGlobalShortcuts({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onOpenSearch, repoOpen]);
+
+  // C 方案（指挥舱）的 1/2/3 模式切换：真实快捷键，与视图上的数字标签一致。
+  // 每次按键现读 getUiScheme()，设置里切换风格后立即生效，无需 React 订阅。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const mode = schemeModeForKey(getUiScheme(), event, {
+        modalOpen: modalOpen(),
+        editable: inEditable(event.target),
+        repoOpen,
+      });
+      if (!mode) {
+        return;
+      }
+      event.preventDefault();
+      setMode(mode);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [repoOpen, setMode]);
 }

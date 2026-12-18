@@ -223,7 +223,7 @@ export function RemoteManagerDialog({ onClose, onMutated }: RemoteManagerDialogP
 
   const remoteNoUrl = t("repository.remoteManagerNoUrl");
   return (
-    <Modal className="confirm-dialog wide remote-manager-dialog">
+    <Modal className="confirm-dialog remote-manager-dialog">
       <header>
         <h2>{t("repository.remoteManagerTitle")}</h2>
         <button

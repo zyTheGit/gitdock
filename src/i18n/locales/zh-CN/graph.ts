@@ -76,6 +76,8 @@ const graph = {
   pullFfOnlyTitle: "git pull --ff-only：仅快进，不创建合并提交",
   pullMergeOption: "Pull（merge）",
   pullMergeTitle: "git pull --no-edit：合并远程改动，必要时创建合并提交",
+  pullRebaseOption: "Pull（rebase）",
+  pullRebaseTitle: "git pull --rebase：将本地提交变基到远程分支之上",
   pushTitle: "git push：推送当前分支到上游",
   remoteSelectAria: "选择远程",
   remoteSelectPlaceholder: "选择远程…",
@@ -102,6 +104,15 @@ const graph = {
   reflogResolving: "读取提交…",
   reflogHint: "找回操作都会先进入对应的确认框，不会自动执行。",
   reflogFooterHint: "Reflog 由 Git 自身维护，本应用只读取、不清理也不改写。",
+  // 图谱首行「工作区更改」入口（DTO 无增删行统计，只展示文件数拆分）。
+  workspaceChangesTitle: "工作区更改",
+  workspaceChangesCount: "{{n}} 个文件",
+  workspaceChangesStaged: "已暂存 {{n}}",
+  workspaceChangesTracked: "未暂存 {{n}}",
+  workspaceChangesUntracked: "未跟踪 {{n}}",
+  workspaceChangesConflicted: "冲突 {{n}}",
+  workspaceChangesCta: "进入暂存区",
+  workspaceChangesAria: "工作区更改：共 {{n}} 个文件，按 Enter 或空格进入暂存区",
 } as const;
 
 export default graph;

@@ -512,7 +512,9 @@
   align-items: center;
 }
 
-/* 多 remote 管理弹窗（ADR-0041） */
+/* 多 remote 管理弹窗（ADR-0041）：紧凑单列列表，不再沿用 1080px 宽版弹窗。 */
+.remote-manager-dialog { width: min(600px, 92vw); }
+.remote-manager-row { flex-wrap: wrap; }
 .remote-manager-list {
   display: flex;
   flex-direction: column;

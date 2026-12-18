@@ -1,4 +1,7 @@
 import { useI18n } from "../../i18n";
+import { SettingsCard } from "./SettingsCard";
+import { SettingsRow } from "./SettingsRow";
+import { SettingsSwitch } from "./SettingsSwitch";
 
 interface StartupSectionProps {
   active: boolean;
@@ -17,24 +20,24 @@ export function StartupSection({
 }: StartupSectionProps) {
   const { t } = useI18n();
   return (
-    <section id="settings-startup" hidden={!active}>
-      <h3>{t("settings.startupTitle")}</h3>
-      <label className="settings-check">
-        <input
-          type="checkbox"
-          checked={restore}
-          onChange={(event) => onRestoreChange(event.target.checked)}
-        />
-        {t("settings.startupRestore")}
-      </label>
-      <label className="settings-check">
-        <input
-          type="checkbox"
-          checked={watch}
-          onChange={(event) => onWatchChange(event.target.checked)}
-        />
-        {t("settings.startupWatch")}
-      </label>
+    <section id="settings-startup" className="set-panel" hidden={!active}>
+      <SettingsCard title={t("settings.startupCardTitle")}>
+        <SettingsRow title={t("settings.startupRestore")} description={t("settings.startupRestoreDesc")}>
+          <SettingsSwitch
+            checked={restore}
+            onChange={onRestoreChange}
+            label={t("settings.startupRestore")}
+          />
+        </SettingsRow>
+        <SettingsRow title={t("settings.startupWatch")} description={t("settings.startupWatchDesc")}>
+          <SettingsSwitch
+            checked={watch}
+            onChange={onWatchChange}
+            label={t("settings.startupWatch")}
+          />
+        </SettingsRow>
+      </SettingsCard>
+      <p className="snote">{t("settings.startupNote")}</p>
     </section>
   );
 }

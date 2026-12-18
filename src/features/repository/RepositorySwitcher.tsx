@@ -1,3 +1,4 @@
+import { Icon } from "../../assets/icons";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useI18n } from "../../i18n";
 import type { RecentRepository, RepoId, RepoTabDto } from "../../shared/types";
@@ -164,9 +165,8 @@ export function RepositorySwitcher({
         disabled={busy}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span className="brand-mark">⎇</span>
-        <span className="repo-switch-name">{currentPath ? repoName(currentPath) : "GitDock"}</span>
-        <span className="repo-switch-caret">▾</span>
+        <span className="repo-switch-name">{currentPath ? repoName(currentPath) : t("repository.switchRepoTitle")}</span>
+        <span className="repo-switch-caret"><Icon name="chevronDown" /></span>
       </button>
       {open && (
         <div className="repo-menu" role="menu" aria-label={t("repository.switchRepoMenu")}>

@@ -3,9 +3,10 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { ThemedToken } from "shiki";
 import { useI18n } from "../../i18n";
 import { formatDate } from "../../shared/format";
-import { useResolvedTheme } from "../../shared/theme";
+import { useResolvedTheme, useUiScheme } from "../../shared/theme";
 import { useIpcResource } from "../../shared/useIpcResource";
 import { styleClass } from "../diff/highlightShiki";
+import { syntaxThemeFor } from "../diff/syntaxTheme";
 import { blameTones, buildBlameTokens } from "./blameTokens";
 import { useFileBlame } from "./useFileHistory";
 
@@ -41,14 +42,16 @@ interface FileBlameViewProps {
 export function FileBlameView({ path, oid, generation, onLocate }: FileBlameViewProps) {
   const { t } = useI18n();
   const theme = useResolvedTheme();
+  const scheme = useUiScheme();
+  const syntaxTheme = syntaxThemeFor(scheme, theme);
   const blame = useFileBlame(path, oid, generation);
   const data = blame.data;
   const lines = useMemo(() => data?.lines ?? [], [data]);
   const contents = useMemo(() => lines.map((line) => line.content), [lines]);
   const tones = useMemo(() => blameTones(lines), [lines]);
   const tokens = useIpcResource(
-    [contents, data?.language, theme],
-    () => buildBlameTokens(contents, data!.language, theme),
+    [contents, data?.language, syntaxTheme],
+    () => buildBlameTokens(contents, data!.language, syntaxTheme),
     { enabled: lines.length > 0 },
   ).data;
 

@@ -1,6 +1,7 @@
-import { Suspense, lazy, useCallback, useEffect, useSyncExternalStore } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AppDialogs } from "./AppDialogs";
 import type { AppShellProps } from "./appShellTypes";
+import { ContextBar } from "./ContextBar";
 import { MainWorkspace } from "./MainWorkspace";
 import { PanelArea } from "./PanelArea";
 import { RefsPopover } from "./RefsPopover";
@@ -21,6 +22,8 @@ import {
   type OperationNoticeAction,
 } from "./operationNotice";
 import { normalizeRepositoryPath } from "../features/repository/repositoryEntries";
+import { FetchPruneDialog } from "../features/repository/FetchPruneDialog";
+import { PushUpstreamDialog } from "../features/repository/PushUpstreamDialog";
 import { useI18n } from "../i18n";
 import { PaneSplitter } from "../shared/PaneSplitter";
 import { displaySpec, useBindings } from "../shared/keybindings";
@@ -78,7 +81,6 @@ export function AppShell({
   searchOpen,
   onToggleSearch,
   closeSearch,
-  onCopyOid,
   onOpenUpdate,
   updateDialogOpen,
   onCloseUpdateDialog,
@@ -108,6 +110,7 @@ export function AppShell({
   actions,
 }: AppShellProps) {
   const { t } = useI18n();
+  const [pruneOpen, setPruneOpen] = useState(false);
   const { repo, info, settings, workspace, busy, opening, error, diagnostic, toast, setToast, setError, setDiagnostic, setSettings } =
     session;
   const {
@@ -124,6 +127,7 @@ export function AppShell({
   const bindings = useBindings();
   const updateVersion = pendingUpdate(updateState)?.latest_version ?? null;
   const repoPath = repo?.path ?? null;
+  useEffect(() => setPruneOpen(false), [repoPath]);
   bindOperationNoticeRepo(repoPath, tabs.activeId);
   const noticeSnapshot = useSyncExternalStore(
     subscribeOperationNotice,
@@ -199,29 +203,29 @@ export function AppShell({
   const statusBarProps: StatusBarProps = {
     busy,
     repo,
+    headLabel,
+    remote,
+    onFetchPrune: () => setPruneOpen(true),
     info,
     settings,
     fontScale: zoom.fontScale,
     terminalActive: panel.panelOpen && panel.activeTab === "terminal",
     terminalRunning: panel.terminalRunning,
     terminalShortcut: displaySpec(bindings["terminal.toggle"]),
-    commandPaletteShortcut: displaySpec(bindings["app.commandPalette"]),
     updateVersion,
     onToggleTerminal: () => actions.execute("terminal:toggle"),
-    onOpenCommandPalette: () => setCommandPaletteOpen(true),
     onOpenUpdate,
   };
 
   const sidebarProps = {
     repo,
-    headLabel,
+    info,
     refs,
     writeDisabled: write.disabled,
     onSwitchBranch: (branch: RefDto) =>
       actions.execute("refs:switchBranch", { kind: "ref", ref: branch }),
     onNavigateRef: (ref: RefDto) =>
       actions.execute("refs:locateCommit", { kind: "ref", ref }),
-    onCopyOid,
     onBranchMenu,
     onCreateBranch: () => actions.execute("repository:createBranch"),
     onTagMenu,
@@ -259,16 +263,12 @@ export function AppShell({
     <div className="app">
       <TopBar
         repo={repo}
-        workspace={workspace}
-        remote={remote}
         tabs={tabs.tabs}
         activeRepoId={tabs.activeId}
         recent={settings?.recent_repositories ?? []}
         busy={noticeBusy}
-        mode={mode}
-        compareReady={Boolean(slots.base && slots.compare)}
-        refCount={refs.length}
         narrow={refsUi.isNarrow}
+        commandPaletteShortcut={displaySpec(bindings["app.commandPalette"])}
         refsOpen={refsUi.isOpen}
         sidebarVisible={refsUi.sidebarVisible}
         onToggleRefs={() => actions.execute("shell:toggleRefs")}
@@ -280,12 +280,11 @@ export function AppShell({
         onOpenRepo={(path) => void session.open(path)}
         onForgetRepo={(path) => void forgetRepository(path)}
         onPickRepo={() => void session.pick()}
-        onRefresh={() => actions.execute("shell:refresh")}
+        settingsOpen={settingsEntry.open}
         onOpenSettings={() => actions.execute("shell:openSettings")}
+        onCloseSettings={settingsEntry.closeSettings}
         searchOpen={searchOpen}
         onToggleSearch={onToggleSearch}
-        setMode={applyMode}
-        onOpenBranchCompare={() => actions.execute("compare:pickBranches")}
       />
       <RepoTabBar
         tabs={tabs.tabs}
@@ -299,6 +298,18 @@ export function AppShell({
         onClose={(repoId) =>
           actions.execute("repository:closeTab", { kind: "repository", repoId })
         }
+      />
+      <ContextBar
+        repo={repo}
+        headLabel={headLabel}
+        workspace={workspace}
+        mode={mode}
+        onSelectMode={applyMode}
+        compareReady={Boolean(slots.base && slots.compare)}
+        refCount={refs.length}
+        onOpenBranchCompare={() => actions.execute("compare:pickBranches")}
+        commandPaletteShortcut={displaySpec(bindings["app.commandPalette"])}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
       />
       {refsUi.isNarrow && refsUi.isOpen && repo && (
         <RefsPopover
@@ -333,6 +344,8 @@ export function AppShell({
           changeTick={session.changeTick}
           scrollRestore={tabState.scrollRestore}
           info={info}
+          workspace={workspace}
+          onOpenStaging={() => applyMode("staging")}
           busy={busy || tabs.busy}
           opening={opening}
           error={error}
@@ -398,6 +411,21 @@ export function AppShell({
         terminalShortcut={displaySpec(bindings["terminal.toggle"])}
       />
       <StatusBar {...statusBarProps} />
+      {pruneOpen && (
+        <FetchPruneDialog
+          remote={remote.selectedRemote ?? undefined}
+          onCancel={() => setPruneOpen(false)}
+          onMutated={stagingMutated}
+        />
+      )}
+      {remote.upstream && (
+        <PushUpstreamDialog
+          branch={remote.upstream.branch}
+          remotes={remote.upstream.remotes}
+          onCancel={remote.closeUpstream}
+          onMutated={stagingMutated}
+        />
+      )}
       {openRepositoryOpen && (
         <Suspense fallback={null}>
           <OpenRepositoryDialog

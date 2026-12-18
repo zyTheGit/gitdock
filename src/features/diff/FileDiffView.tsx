@@ -10,10 +10,11 @@ import { altModifierLabel } from "../../shared/platform";
 import { Select } from "../../shared/Select";
 import { useDiffViewType } from "../../shared/useDiffViewType";
 import { useIpcResource } from "../../shared/useIpcResource";
-import { useResolvedTheme } from "../../shared/theme";
+import { useResolvedTheme, useUiScheme } from "../../shared/theme";
 import { useI18n } from "../../i18n";
 import { DiffFileSidebar } from "./DiffFileSidebar";
 import { buildDiffTokens } from "./highlight";
+import { syntaxThemeFor } from "./syntaxTheme";
 import { HunkHeaderRow, type HunkActionsConfig } from "./HunkActions";
 import { SplitDiffPanes } from "./SplitDiffPanes";
 import { DiffSearchBar } from "./DiffSearchBar";
@@ -80,6 +81,8 @@ export function FileDiffView({
   const [searchQuery, setSearchQuery] = useState("");
 
   const theme = useResolvedTheme();
+  const scheme = useUiScheme();
+  const syntaxTheme = syntaxThemeFor(scheme, theme);
 
   useEffect(() => {
     localStorage.setItem(DIFF_WRAP_KEY, wrap ? "1" : "0");
@@ -131,8 +134,8 @@ export function FileDiffView({
 
   // 语法高亮 token 异步构建：高亮失败时静默退回行内标记，不进错误态。
   const tokens = useIpcResource(
-    [parsed, diff.language, theme],
-    () => buildDiffTokens(parsed!.hunks, diff.language, theme),
+    [parsed, diff.language, syntaxTheme],
+    () => buildDiffTokens(parsed!.hunks, diff.language, syntaxTheme),
     { enabled: parsed !== null },
   ).data;
 

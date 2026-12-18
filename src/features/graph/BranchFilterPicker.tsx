@@ -108,7 +108,7 @@ export function BranchFilterPicker({
         onClick={() => setOpen((current) => !current)}
       >
         <span className="branch-filter-value">{triggerText}</span>
-        <span aria-hidden="true">▾</span>
+        <Icon name="chevronDown" className="branch-filter-caret" />
       </button>
 
       {open && (

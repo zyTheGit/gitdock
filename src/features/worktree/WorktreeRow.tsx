@@ -33,39 +33,44 @@ export function WorktreeRow({
           aria-label={openTitle}
           onClick={() => onOpen(entry.path)}
         >
-          <span className="worktree-label">
-            <span className="worktree-name">{label}</span>
-            {entry.is_main && (
-              <span className="tag worktree-badge">{t("worktree.mainBadge")}</span>
-            )}
-            {entry.locked && (
-              <span
-                className="tag worktree-badge worktree-badge-locked"
-                title={
-                  entry.lock_reason
-                    ? t("worktree.lockedTitle", { reason: entry.lock_reason })
-                    : t("worktree.lockedNoReason")
-                }
-              >
-                {t("worktree.lockedBadge")}
-              </span>
-            )}
-            {entry.prunable && (
-              <span
-                className="tag worktree-badge worktree-badge-prunable"
-                title={t("worktree.prunableTitle")}
-              >
-                {t("worktree.prunableBadge")}
-              </span>
-            )}
-            {entry.detached && (
-              <span className="tag worktree-badge" title={t("worktree.detachedTitle")}>
-                {t("worktree.detachedBadge")}
-              </span>
-            )}
-          </span>
-          <span className="worktree-path mono">
-            {entry.path}
+          {/* 左右布局：左侧虚线方框图标位（与本地 / 远程分支同位的 .ref-ico.wt），
+              顶部对齐；右侧为分支名与完整路径两行，二者与图标同起点对齐。 */}
+          <span className="ref-ico wt" aria-hidden="true" />
+          <span className="worktree-body">
+            <span className="worktree-label">
+              <span className="worktree-name">{label}</span>
+              {entry.is_main && (
+                <span className="tag worktree-badge">{t("worktree.mainBadge")}</span>
+              )}
+              {entry.locked && (
+                <span
+                  className="tag worktree-badge worktree-badge-locked"
+                  title={
+                    entry.lock_reason
+                      ? t("worktree.lockedTitle", { reason: entry.lock_reason })
+                      : t("worktree.lockedNoReason")
+                  }
+                >
+                  {t("worktree.lockedBadge")}
+                </span>
+              )}
+              {entry.prunable && (
+                <span
+                  className="tag worktree-badge worktree-badge-prunable"
+                  title={t("worktree.prunableTitle")}
+                >
+                  {t("worktree.prunableBadge")}
+                </span>
+              )}
+              {entry.detached && (
+                <span className="tag worktree-badge" title={t("worktree.detachedTitle")}>
+                  {t("worktree.detachedBadge")}
+                </span>
+              )}
+            </span>
+            <span className="worktree-path mono" title={entry.path}>
+              {entry.path}
+            </span>
           </span>
         </button>
         {!entry.is_main && (

@@ -1,13 +1,13 @@
 import type { IconSpec } from "./types";
 
 export const treeView = {
-  viewBox: "0 0 16 16",
-  strokeWidth: 1.6,
+  viewBox: "0 0 24 24",
+  strokeWidth: 1.7,
   children: (
     <>
-      <path d="M3 2.5v11" />
-      <path d="M3 5.5h3M6.5 7.5v6M3 13.5h3" />
-      <path d="M9 3h4.5M9 8h4.5M9 13.5h4.5" />
+      <path d="M4.5 3.75v16.5" />
+      <path d="M4.5 8.25h4.5M9.75 11.25v9M4.5 20.25h4.5" />
+      <path d="M13.5 4.5h6.75M13.5 12h6.75M13.5 20.25h6.75" />
     </>
   ),
 } satisfies IconSpec;

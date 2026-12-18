@@ -1,94 +1,68 @@
-// 生成应用图标的源 PNG（1024x1024，深色底 + 简易提交图谱），
+// 生成应用图标的源 PNG（1024x1024）：强调色圆角方块 + 品牌标记 I.dock
+// （圆点 + 向下箭头，与设计稿及「关于」页 .about-mark 同一图形），
 // 再交给 `tauri icon` 派生各平台图标；不依赖任何绘图库。
+// 用法：node scripts/gen-icon.mjs [输出路径] && npx tauri icon <输出路径> -o src-tauri/icons
 import { deflateSync } from 'node:zlib'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 const SIZE = 1024
-const pixels = new Uint8Array(SIZE * SIZE * 4)
+// A 深岩 Slate 的强调色与墨字（缺省方案）。
+const bg = [107, 160, 255]
+const ink = [6, 16, 33]
+const RADIUS = SIZE * 0.2
 
-const bg = [24, 24, 37]
-const nodes = [
-  { x: 0.30, y: 0.28, r: 0.055, c: [137, 180, 250] },
-  { x: 0.30, y: 0.50, r: 0.055, c: [166, 227, 161] },
-  { x: 0.30, y: 0.72, r: 0.055, c: [137, 180, 250] },
-  { x: 0.70, y: 0.39, r: 0.055, c: [245, 194, 231] },
-  { x: 0.70, y: 0.61, r: 0.055, c: [250, 179, 135] },
-]
-const edges = [
-  [0, 1],
-  [1, 2],
-  [0, 3],
-  [3, 4],
-  [4, 2],
-  [1, 4],
+// 16×16 网格上的 I.dock：circle(8,3.8,r1.9) + M8 5.7v6.1 + M4.4 9.6 8 12.1l3.6-2.5，描边 1.8。
+const GLYPH = 0.52 // 图形占画布比例
+const OFF = (1 - GLYPH) / 2
+const s = (v) => (OFF + (v / 16) * GLYPH) * SIZE
+const W = (1.8 / 16) * GLYPH * SIZE
+const CIRCLE = { x: s(8), y: s(3.8), r: (1.9 / 16) * GLYPH * SIZE }
+const PATH = [
+  [s(8), s(5.7), s(8), s(11.8)],
+  [s(4.4), s(9.6), s(8), s(12.1)],
+  [s(8), s(12.1), s(11.6), s(9.6)],
 ]
 
-const at = (i, j) => (j * SIZE + i) * 4
-
-function blend(i, j, color, alpha) {
-  if (i < 0 || j < 0 || i >= SIZE || j >= SIZE) return
-  const k = at(i, j)
-  pixels[k] = Math.round(pixels[k] * (1 - alpha) + color[0] * alpha)
-  pixels[k + 1] = Math.round(pixels[k + 1] * (1 - alpha) + color[1] * alpha)
-  pixels[k + 2] = Math.round(pixels[k + 2] * (1 - alpha) + color[2] * alpha)
-  pixels[k + 3] = 255
+function segDist(px, py, a) {
+  const dx = a[2] - a[0]
+  const dy = a[3] - a[1]
+  const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy)))
+  return Math.hypot(px - (a[0] + dx * t), py - (a[1] + dy * t))
 }
 
-// 圆角方形底
-const radius = SIZE * 0.19
+function insideRoundedRect(x, y) {
+  const c = SIZE / 2
+  const qx = Math.abs(x - c) - (c - RADIUS)
+  const qy = Math.abs(y - c) - (c - RADIUS)
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) <= RADIUS
+}
+
+function onGlyph(x, y) {
+  if (Math.abs(Math.hypot(x - CIRCLE.x, y - CIRCLE.y) - CIRCLE.r) <= W / 2) return true
+  return PATH.some((a) => segDist(x, y, a) <= W / 2)
+}
+
+const pixels = new Uint8Array(SIZE * SIZE * 4)
+const SS = 4 // 4×4 超采样抗锯齿
 for (let j = 0; j < SIZE; j++) {
   for (let i = 0; i < SIZE; i++) {
-    const cx = Math.min(Math.max(i, radius), SIZE - 1 - radius)
-    const cy = Math.min(Math.max(j, radius), SIZE - 1 - radius)
-    const dx = i - cx
-    const dy = j - cy
-    const inside = dx * dx + dy * dy <= radius * radius
-    if (inside) {
-      const k = at(i, j)
-      pixels[k] = bg[0]
-      pixels[k + 1] = bg[1]
-      pixels[k + 2] = bg[2]
-      pixels[k + 3] = 255
-    }
-  }
-}
-
-const lineWidth = SIZE * 0.022
-for (const [a, b] of edges) {
-  const p = nodes[a]
-  const q = nodes[b]
-  const x1 = p.x * SIZE
-  const y1 = p.y * SIZE
-  const x2 = q.x * SIZE
-  const y2 = q.y * SIZE
-  const steps = 1200
-  for (let s = 0; s <= steps; s++) {
-    const t = s / steps
-    const x = x1 + (x2 - x1) * t
-    const y = y1 + (y2 - y1) * t
-    for (let dy = -Math.ceil(lineWidth); dy <= lineWidth; dy++) {
-      for (let dx = -Math.ceil(lineWidth); dx <= lineWidth; dx++) {
-        const d = Math.hypot(dx, dy)
-        if (d <= lineWidth) blend(Math.round(x) + dx, Math.round(y) + dy, p.c, 0.75 * (1 - d / lineWidth))
+    let base = 0
+    let mark = 0
+    for (let sy = 0; sy < SS; sy++) {
+      for (let sx = 0; sx < SS; sx++) {
+        const x = i + (sx + 0.5) / SS
+        const y = j + (sy + 0.5) / SS
+        if (!insideRoundedRect(x, y)) continue
+        base++
+        if (onGlyph(x, y)) mark++
       }
     }
-  }
-}
-
-for (const n of nodes) {
-  const cx = n.x * SIZE
-  const cy = n.y * SIZE
-  const r = n.r * SIZE
-  const outer = r * 1.55
-  for (let j = Math.floor(cy - outer); j <= Math.ceil(cy + outer); j++) {
-    for (let i = Math.floor(cx - outer); i <= Math.ceil(cx + outer); i++) {
-      const d = Math.hypot(i - cx, j - cy)
-      if (d <= outer) {
-        const alpha = d <= r ? 1 : 0.28 * (1 - (d - r) / (outer - r))
-        blend(i, j, n.c, alpha)
-      }
-    }
+    const k = (j * SIZE + i) * 4
+    if (base === 0) continue
+    const t = mark / base
+    for (let c = 0; c < 3; c++) pixels[k + c] = Math.round(bg[c] * (1 - t) + ink[c] * t)
+    pixels[k + 3] = Math.round((base / (SS * SS)) * 255)
   }
 }
 

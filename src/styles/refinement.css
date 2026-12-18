@@ -69,39 +69,6 @@
 .branch-item { min-height: 30px; padding: 4px 7px; font-size: 12px; }
 .branch-item.active { border-color: transparent; }
 
-/* 侧栏仓库摘要：HEAD 徽标 + 可复制短 OID，内部调试字段收进 <details>。 */
-.repo-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 6px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
-}
-.repo-summary-row { display: flex; flex: 1 1 100%; align-items: center; gap: 6px; min-width: 0; }
-.head-badge {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-elevated);
-  color: var(--text);
-  font-size: 11px;
-  font-weight: 600;
-}
-.repo-oid {
-  padding: 1px 6px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 18px;
-}
-.repo-oid:hover:not(:disabled) { color: var(--accent); border-color: var(--border); background: var(--bg-elevated); }
-
 /* 引用过滤与可折叠分组（本地分支/远程分支/标签）。 */
 .ref-filter { display: flex; align-items: center; gap: 2px; margin: 8px 0 2px; }
 .ref-filter input {
@@ -150,8 +117,6 @@
 .ref-count { flex: none; font-size: 11px; }
 .ref-tree { list-style: none; margin: 0; padding: 0; }
 .ref-tree li { margin-bottom: 2px; }
-/* 同名前缀目录（feature / release / origin…）：字号与分支名一致，强调它是父节点而非次要信息。 */
-.ref-group-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text); }
 .ref-empty { margin: 2px 0 4px; padding-left: 6px; font-size: 11px; }
 /* 行尾标记组：上游领先/落后计数 + 当前分支徽标，紧凑不改变行高。 */
 .ref-trailing { display: flex; flex: none; align-items: center; gap: 4px; }
@@ -508,6 +473,14 @@ kbd { display: inline-block; padding: 1px 5px; border: 1px solid var(--border); 
 }
 .keybinding-fixed li + li { border-top: 1px solid var(--border); }
 
+/* 命令面板与提交搜索弹框统一距顶（对齐设计定稿 .overlay padding-top:92px），
+   搜索框不再随视口高度相对居中漂移，两者顶部位置一致。 */
+.modal-backdrop:has(> .command-palette),
+.search-backdrop {
+  align-items: flex-start;
+  padding-top: clamp(16px, 11.5vh, 92px);
+  padding-bottom: 16px;
+}
 .search-backdrop { z-index: 90; }
 .search-dialog {
   width: min(760px, calc(100vw - 32px));

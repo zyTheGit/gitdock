@@ -1,5 +1,6 @@
 /* 样式入口：仅保留 @import，顺序即原 styles.css 的级联顺序，勿随意调整。 */
 
+@import "./styles/uiSchemes.css";
 @import "./styles/tokens.css";
 @import "./styles/scrollbar.css";
 @import "./styles/shell.css";
@@ -25,3 +26,15 @@
 @import "./styles/worktree.css";
 @import "./styles/refinement.css";
 @import "./styles/review.css";
+@import "./styles/settings.css";
+@import "./styles/shellRedesign.css";
+@import "./styles/viewsRedesign.css";
+
+/* 图标统一：按钮内 SVG 统一按 24×24 / 1.7 描边的注册表渲染，替代字符字形。 */
+.command-palette-close svg { width: 16px; height: 16px; }
+.compare-slot-clear svg { width: 13px; height: 13px; }
+.compare-swap svg { width: 14px; height: 14px; vertical-align: -2px; }
+.settings-sheet .add-tool svg { width: 13px; height: 13px; vertical-align: -2px; }
+.topbar .repo-switch-caret svg { width: 12px; height: 12px; }
+.branch-filter-caret { flex: none; width: 12px; height: 12px; }
+.git-config-targets-dialog .detail-close svg { width: 15px; height: 15px; }

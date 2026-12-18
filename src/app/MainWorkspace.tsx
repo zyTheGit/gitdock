@@ -31,6 +31,7 @@ import type {
   GraphScope,
   RepoStateDto,
   StagingStatusDto,
+  WorkspaceStatusDto,
 } from "../shared/types";
 
 const CompareView = lazy(() =>
@@ -66,6 +67,10 @@ type Setters = {
 
 interface MainWorkspaceProps {
   repo: RepoStateDto | null;
+  /** 工作区状态（staged/tracked/untracked/conflicted 计数）：供图谱首行「工作区更改」入口展示。 */
+  workspace: WorkspaceStatusDto | null;
+  /** 进入暂存区视图（由 AppShell 的 applyMode("staging") 提供）。 */
+  onOpenStaging: () => void;
   /** 活动仓库变更单调计数：由 useRepositorySession 统一派发给暂存区。 */
   changeTick: number;
   info: AppInfoDto | null;
@@ -119,6 +124,8 @@ interface MainWorkspaceProps {
 /** 主区：顶部横幅 + 对比/暂存区/图谱三选一的视图切换。 */
 export function MainWorkspace({
   repo,
+  workspace,
+  onOpenStaging,
   changeTick,
   info,
   busy,
@@ -198,6 +205,8 @@ export function MainWorkspace({
         repo={repo}
         info={info}
         error={error}
+        remoteError={remote.error}
+        onDismissRemoteError={remote.clearError}
         diagnostic={diagnostic}
         interruptionDisabled={write.interruptionDisabled}
         onInterruptionAction={(kind, interruption) => void write.startInterruption(kind, interruption)}
@@ -286,6 +295,8 @@ export function MainWorkspace({
             <div className={selectedOid ? "workspace detail-open" : "workspace"}>
               <GraphPane
                 repo={repo}
+                workspace={workspace}
+                onOpenStaging={onOpenStaging}
                 scope={scope}
                 firstParent={firstParent}
                 compareRefs={compareRefs}
@@ -312,7 +323,6 @@ export function MainWorkspace({
                 onContextMenu={(event: MouseEvent, commit: CommitSummaryDto, selectedCommits: CommitSummaryDto[]) => {
                   setRowMenu({ x: event.clientX, y: event.clientY, commit, selection: selectedCommits });
                 }}
-                remote={remote}
                 onOpenReflog={() => setReflogOpen(true)}
                 writeDisabled={write.disabled}
                 onSingleCherryPick={write.menuWriteActions.onCherryPick}
@@ -324,7 +334,6 @@ export function MainWorkspace({
                   slots.setSide("compare", commitSlot(right));
                   setMode("compare");
                 }}
-                onMutated={stagingMutated}
               />
               {selectedOid && (
                 <>

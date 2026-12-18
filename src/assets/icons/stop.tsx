@@ -2,7 +2,7 @@ import type { IconSpec } from "./types";
 
 export const stop = {
   viewBox: "0 0 24 24",
-  strokeWidth: 1.8,
+  strokeWidth: 1.7,
   children: (
     <>
       <rect x="6" y="6" width="12" height="12" rx="1" />

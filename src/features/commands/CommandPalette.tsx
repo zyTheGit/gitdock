@@ -1,3 +1,4 @@
+import { Icon } from "../../assets/icons";
 import {
   useEffect,
   useId,
@@ -162,7 +163,7 @@ export function CommandPalette({
           title={resolvedCloseLabel}
           onClick={onClose}
         >
-          <span aria-hidden="true">×</span>
+          <Icon name="close" />
         </button>
       </div>
 
@@ -186,7 +187,7 @@ export function CommandPalette({
                   optionRefs.current.delete(item.id);
                 }
               }}
-              className={`command-palette-option${selected ? " active" : ""}`}
+              className={`command-palette-option pal-row${selected ? " active" : ""}`}
               role="option"
               aria-selected={selected}
               aria-disabled={disabled || undefined}

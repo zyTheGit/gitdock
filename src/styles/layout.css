@@ -208,13 +208,16 @@
 }
 
 .statusbar {
+  flex: none;
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  padding: 4px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--bg-panel);
-  color: var(--muted);
-  font-size: 12px;
+  height: var(--sb-h);
+  padding: 0 var(--pad-x);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: 11px;
 }
 
 .statusbar-right {
@@ -235,42 +238,63 @@
   padding: 0;
   border-color: transparent;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
-.terminal-status-button:hover:not(:disabled),
-.command-palette-status-button:hover:not(:disabled) {
+.terminal-status-button:hover:not(:disabled) {
   border-color: transparent;
-  background: var(--bg-elevated);
+  background: var(--surface-2);
   color: var(--text);
-}
-
-.command-palette-status-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 20px;
-  padding: 0 6px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.command-palette-status-button kbd {
-  font-size: 10px;
-  color: var(--muted);
 }
 
 .terminal-status-button.active {
   border-color: transparent;
-  background: var(--accent-weak);
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
 .terminal-status-button svg {
   width: 15px;
   height: 15px;
+}
+
+/* 左下角分支旁的远程刷新按钮：与分支同步触发按钮同族，点击执行 git fetch。 */
+.sb-fetch-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  flex: none;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-3);
+}
+
+.sb-fetch-button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.sb-fetch-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.sb-fetch-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sb-fetch-button.is-busy svg {
+  animation: fetch-spin 0.9s linear infinite;
+}
+
+@keyframes fetch-spin {
+  to { transform: rotate(360deg); }
 }
 
 .terminal-status-dot {
@@ -280,7 +304,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--terminal-running);
+  background: var(--accent);
 }
 
 /* 更新标记与终端开关同族：状态栏右侧的低调小按钮，无待更新时不渲染。 */
@@ -292,13 +316,13 @@
   padding: 0 6px;
   border-color: transparent;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: 11px;
 }
 
 .update-status-chip:hover:not(:disabled) {
   border-color: transparent;
-  background: var(--bg-elevated);
+  background: var(--surface-2);
   color: var(--text);
 }
 

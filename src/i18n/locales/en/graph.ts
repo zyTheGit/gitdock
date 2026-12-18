@@ -77,6 +77,8 @@ const graph = {
   pullFfOnlyTitle: "git pull --ff-only: fast-forward only, without a merge commit",
   pullMergeOption: "Pull (merge)",
   pullMergeTitle: "git pull --no-edit: merge remote changes, creating a merge commit when needed",
+  pullRebaseOption: "Pull (rebase)",
+  pullRebaseTitle: "git pull --rebase: rebase local commits onto the remote branch",
   pushTitle: "git push: push the current branch to its upstream",
   remoteSelectAria: "Select remote",
   remoteSelectPlaceholder: "Select remote…",
@@ -103,6 +105,15 @@ const graph = {
   reflogResolving: "Reading commit…",
   reflogHint: "Recovery actions always open their own confirmation first and never run automatically.",
   reflogFooterHint: "The reflog is maintained by Git itself; this app only reads it and never expires or rewrites it.",
+  // Graph leading "working tree changes" entry (the DTO has no added/deleted line counts).
+  workspaceChangesTitle: "Working tree changes",
+  workspaceChangesCount: "{{n}} files",
+  workspaceChangesStaged: "Staged {{n}}",
+  workspaceChangesTracked: "Unstaged {{n}}",
+  workspaceChangesUntracked: "Untracked {{n}}",
+  workspaceChangesConflicted: "Conflicts {{n}}",
+  workspaceChangesCta: "Open staging",
+  workspaceChangesAria: "Working tree changes: {{n}} files. Press Enter or Space to open staging",
 } satisfies GraphMessages;
 
 export default graph;

@@ -1,11 +1,9 @@
 import type { MouseEvent, ReactNode } from "react";
-import { useMemo } from "react";
 import { Icon, type IconName } from "../../assets/icons";
 import type { RefDto } from "../../shared/types";
-import { buildRefTree, countRefLeaves, type RefTreeNode } from "./refTree";
 
 interface RefTreeSectionProps {
-  /** 折叠状态 id 前缀：同一目录名出现在不同分组里不会互相影响。 */
+  /** 折叠状态 id 前缀：不同引用分区之间不会互相影响。 */
   sectionKey: string;
   title: string;
   /** 分组图标：本地分支 / 远程分支 / 标签一眼区分。 */
@@ -27,94 +25,10 @@ interface RefTreeSectionProps {
   meta?: (ref: RefDto) => { text: string; title: string } | null;
 }
 
-interface TreeListProps extends Omit<RefTreeSectionProps, "title" | "icon" | "emptyText" | "actions" | "refs"> {
-  nodes: RefTreeNode[];
-  depth: number;
-}
-
-/** 层级缩进：目录行的三角 12px + 间距 5px 决定叶子行的基准内边距，使同层目录标题与叶子左对齐。 */
-const INDENT_STEP = 12;
-const GROUP_BASE_PAD = 6;
-const LEAF_BASE_PAD = GROUP_BASE_PAD + 12 + 5;
-
-function TreeList({ nodes, depth, sectionKey, isCollapsed, onToggleCollapse, onActivate, onActivateDouble, onMenu, badge, meta }: TreeListProps) {
-  return (
-    <>
-      {nodes.map((node) => {
-        if (node.type === "group") {
-          const id = `${sectionKey}/${node.key}`;
-          const collapsed = isCollapsed(id);
-          return (
-            <li key={`group:${node.key}`} className="ref-tree-group">
-              <button
-                className="ref-toggle ref-group-toggle"
-                style={{ paddingLeft: GROUP_BASE_PAD + depth * INDENT_STEP }}
-                aria-expanded={!collapsed}
-                onClick={() => onToggleCollapse(id)}
-              >
-                <span className="ref-caret" aria-hidden="true">{collapsed ? "▶" : "▼"}</span>
-                <span className="ref-group-label" title={node.key}>{node.label}</span>
-                <span className="ref-count muted">{countRefLeaves(node.children)}</span>
-              </button>
-              {!collapsed && (
-                <ul className="ref-tree">
-                  <TreeList
-                    nodes={node.children}
-                    depth={depth + 1}
-                    sectionKey={sectionKey}
-                    isCollapsed={isCollapsed}
-                    onToggleCollapse={onToggleCollapse}
-                    onActivate={onActivate}
-                    onActivateDouble={onActivateDouble}
-                    onMenu={onMenu}
-                    badge={badge}
-                    meta={meta}
-                  />
-                </ul>
-              )}
-            </li>
-          );
-        }
-        const { ref } = node;
-        const text = ref.description ? `${ref.short_name} — ${ref.description}` : ref.short_name;
-        const mark = badge?.(ref);
-        const metaInfo = meta?.(ref);
-        return (
-          <li key={`ref:${node.key}`}>
-            <button
-              className={ref.is_head ? "branch-item active" : "branch-item"}
-              style={{ paddingLeft: LEAF_BASE_PAD + depth * INDENT_STEP }}
-              title={text}
-              onClick={() => onActivate(ref)}
-              onDoubleClick={onActivateDouble ? () => onActivateDouble(ref) : undefined}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                onMenu(event, ref);
-              }}
-            >
-              <span className="branch-text">
-                <span className="branch-name">{node.label}</span>
-                {ref.description && <span className="branch-desc">{ref.description}</span>}
-              </span>
-              {(mark || metaInfo) && (
-                <span className="ref-trailing">
-                  {metaInfo && (
-                    <span className="ref-sync" title={metaInfo.title} aria-label={metaInfo.title}>
-                      {metaInfo.text}
-                    </span>
-                  )}
-                  {mark && <span className="tag">{mark}</span>}
-                </span>
-              )}
-            </button>
-          </li>
-        );
-      })}
-    </>
-  );
-}
-
-/** 通用引用分组：标题可折叠 + 按 `/` 目录折叠的引用列表。 */
+/**
+ * 引用分区：标题可折叠，引用按输入顺序完整平铺。
+ * 分支名中的 `/` 是名称的一部分，不构建目录分组，也不截断前缀。
+ */
 export function RefTreeSection({
   sectionKey,
   title,
@@ -130,13 +44,13 @@ export function RefTreeSection({
   badge,
   meta,
 }: RefTreeSectionProps) {
-  const nodes = useMemo(() => buildRefTree(refs), [refs]);
   const sectionId = `section:${sectionKey}`;
   const collapsed = isCollapsed(sectionId);
   return (
     <section className="ref-section">
       <div className="ref-section-head">
         <button
+          type="button"
           className="ref-toggle ref-section-toggle"
           aria-expanded={!collapsed}
           onClick={() => onToggleCollapse(sectionId)}
@@ -146,25 +60,49 @@ export function RefTreeSection({
           <span className="ref-section-title">{title}</span>
           <span className="ref-count muted">{refs.length}</span>
         </button>
+        {actions && <div className="ref-section-actions">{actions}</div>}
       </div>
-      {actions && <div className="ref-section-actions">{actions}</div>}
       {!collapsed &&
         (refs.length === 0 ? (
           <p className="muted ref-empty">{emptyText}</p>
         ) : (
           <ul className="ref-tree">
-            <TreeList
-              nodes={nodes}
-              depth={0}
-              sectionKey={sectionKey}
-              isCollapsed={isCollapsed}
-              onToggleCollapse={onToggleCollapse}
-              onActivate={onActivate}
-              onActivateDouble={onActivateDouble}
-              onMenu={onMenu}
-              badge={badge}
-              meta={meta}
-            />
+            {refs.map((ref) => {
+              const text = ref.description ? `${ref.short_name} — ${ref.description}` : ref.short_name;
+              const mark = badge?.(ref);
+              const metaInfo = meta?.(ref);
+              return (
+                <li key={ref.full_name}>
+                  <button
+                    type="button"
+                    className={ref.is_head ? "branch-item active" : "branch-item"}
+                    title={text}
+                    onClick={() => onActivate(ref)}
+                    onDoubleClick={onActivateDouble ? () => onActivateDouble(ref) : undefined}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      onMenu(event, ref);
+                    }}
+                  >
+                    <span
+                      className={`ref-ico${ref.kind === "remote_branch" ? " remote" : ref.kind === "tag" ? " tag" : ""}`}
+                      aria-hidden="true"
+                    />
+                    <span className="branch-name">{ref.short_name}</span>
+                    {(mark || metaInfo) && (
+                      <span className="ref-trailing">
+                        {metaInfo && (
+                          <span className="ref-sync" title={metaInfo.title} aria-label={metaInfo.title}>
+                            {metaInfo.text}
+                          </span>
+                        )}
+                        {mark && <span className="ref-tag">{mark}</span>}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         ))}
     </section>

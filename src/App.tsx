@@ -475,7 +475,6 @@ export default function App() {
       searchOpen={searchOpen}
       onToggleSearch={() => setSearchOpen((open) => !open)}
       closeSearch={closeSearch}
-      onCopyOid={(oid) => void refNav.copyOid(oid)}
       onOpenUpdate={() => setUpdateDialogOpen(true)}
       updateDialogOpen={updateDialogOpen}
       onCloseUpdateDialog={() => setUpdateDialogOpen(false)}

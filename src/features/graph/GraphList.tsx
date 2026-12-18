@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useI18n } from "../../i18n";
 import type { CommitSummaryDto } from "../../shared/types";
@@ -7,8 +15,19 @@ import { GraphRow } from "./GraphRow";
 import type { GraphView } from "./model";
 import { useCommitHover } from "./useCommitHover";
 
-const ROW_HEIGHT = 34;
+/** 缺省行高（方向 A）：行高与 GraphCell 的 SVG 高度必须同源，避免泳道错位。 */
+const DEFAULT_ROW_HEIGHT = 34;
 const LOAD_MORE_THRESHOLD = 12;
+
+/** 读取根节点 `--row-h`（三套方案 34 / 36 / 30px）；未定义或越界时回落到缺省值。 */
+function readCssRowHeight(): number {
+  if (typeof window === "undefined") {
+    return DEFAULT_ROW_HEIGHT;
+  }
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--row-h").trim();
+  const value = Number.parseFloat(raw);
+  return Number.isFinite(value) && value >= 22 && value <= 56 ? value : DEFAULT_ROW_HEIGHT;
+}
 
 /** 标签切换后的图谱滚动恢复请求；新仓库首屏落地（loadedPath 对齐）后才消费。 */
 export interface GraphScrollRestore {
@@ -78,13 +97,31 @@ export function GraphList({
     return max;
   }, [view.rows]);
 
+  // 方向切换（A/B/C）会改变 --row-h：监听根节点属性并重建行高，两侧保持同步。
+  const [rowHeight, setRowHeight] = useState(readCssRowHeight);
+  useEffect(() => {
+    const sync = () => setRowHeight(() => readCssRowHeight());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-ui-scheme", "data-theme", "class"],
+    });
+    return () => observer.disconnect();
+  }, []);
+
   const virtualizer = useVirtualizer({
     count: view.rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     overscan: 16,
     getItemKey: (index) => view.rows[index]?.layout.oid ?? index,
   });
+
+  // 行高变化后清空旧测量缓存，让偏移与总高度按新的 --row-h 重算。
+  useEffect(() => {
+    virtualizer.measure();
+  }, [rowHeight, virtualizer]);
 
   // 重置 view 时回到顶部；追加页面时保持滚动位置。
   useEffect(() => {
@@ -357,7 +394,7 @@ export function GraphList({
               layout={row.layout}
               laneCount={laneCount}
               start={item.start}
-              height={ROW_HEIGHT}
+              height={rowHeight}
               selected={selectedOid === oid}
               selectionIndex={selectionIndexOf(oid)}
               batchActive={selectedOids.length > 0}

@@ -1,12 +1,12 @@
 import type { IconSpec } from "./types";
 
 export const whitespace = {
-  viewBox: "0 0 16 16",
-  strokeWidth: 1.6,
+  viewBox: "0 0 24 24",
+  strokeWidth: 1.7,
   children: (
     <>
-      <path d="M3.5 6h9M3.5 10h9" />
-      <path d="M11 3.5 5 12.5" />
+      <path d="M5.25 9h13.5M5.25 15h13.5" />
+      <path d="M16.5 5.25 7.5 18.75" />
     </>
   ),
 } satisfies IconSpec;

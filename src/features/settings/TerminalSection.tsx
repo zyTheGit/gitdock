@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useI18n } from "../../i18n";
-
+import { SettingsCard } from "./SettingsCard";
+import { SettingsRow } from "./SettingsRow";
 
 interface TerminalSectionProps {
   active: boolean;
@@ -39,23 +40,25 @@ export function TerminalSection({
   }, [active, autoFocusLazygit]);
 
   return (
-    <section id="settings-terminal" hidden={!active}>
-      <h3>{t("settings.terminalTitle")}</h3>
-      <p className="muted settings-hint">{t("settings.terminalHint")}</p>
-      <label className="settings-field">
-        <span className="settings-field-label">{t("settings.terminalLazygitLabel")}</span>
-        <span className="tool-path">
-          <input
-            ref={lazygitInputRef}
-            value={lazygitPath}
-            placeholder={t("settings.terminalLazygitPlaceholder")}
-            onChange={(event) => onLazygitPathChange(event.target.value)}
-          />
-          <button type="button" onClick={() => void onBrowse()}>
-            {t("settings.browse")}
-          </button>
-        </span>
-      </label>
+    <section id="settings-terminal" className="set-panel" hidden={!active}>
+      <SettingsCard title={t("settings.terminalCardTitle")}>
+        <SettingsRow title={t("settings.terminalLazygitLabel")} description={t("settings.terminalHint")}>
+          <span className="path-field">
+            <input
+              ref={lazygitInputRef}
+              className="sinput mono"
+              value={lazygitPath}
+              placeholder={t("settings.terminalLazygitPlaceholder")}
+              aria-label={t("settings.terminalLazygitLabel")}
+              onChange={(event) => onLazygitPathChange(event.target.value)}
+            />
+            <button type="button" className="btn-sm" onClick={() => void onBrowse()}>
+              {t("settings.browse")}
+            </button>
+          </span>
+        </SettingsRow>
+      </SettingsCard>
+      <p className="snote">{t("settings.terminalNote")}</p>
     </section>
   );
 }

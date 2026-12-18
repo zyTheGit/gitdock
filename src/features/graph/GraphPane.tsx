@@ -2,19 +2,25 @@ import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } fro
 import { useI18n } from "../../i18n";
 import { Icon } from "../../assets/icons";
 import { consumeEsc, isEscConsumed } from "../../shared/esc";
-import type { CommitSummaryDto, RepoStateDto, GraphScope } from "../../shared/types";
-import type { RemoteActions as RemoteActionsState } from "../../app/useRemoteActions";
+import type {
+  CommitSummaryDto,
+  GraphScope,
+  RepoStateDto,
+  WorkspaceStatusDto,
+} from "../../shared/types";
 import type { ScrollRestore } from "../../app/useRepoTabState";
-import { FetchPruneDialog } from "../repository/FetchPruneDialog";
-import { PushUpstreamDialog } from "../repository/PushUpstreamDialog";
 import { BranchFilterPicker } from "./BranchFilterPicker";
 import { GraphList } from "./GraphList";
-import { RemoteActions } from "./RemoteActions";
+import { WorkspaceChangeRow } from "./WorkspaceChangeRow";
 import { useCommitSelection } from "./useCommitSelection";
 import type { GraphLoader } from "./useGraph";
 
 interface GraphPaneProps {
   repo: RepoStateDto;
+  /** 工作区状态：用于图谱首行「工作区更改」入口；为空、bare 或无改动时不渲染该行。 */
+  workspace?: WorkspaceStatusDto | null;
+  /** 点击「工作区更改」进入暂存区（由 AppShell 经 MainWorkspace 传入）。 */
+  onOpenStaging?: () => void;
   scope: GraphScope;
   firstParent: boolean;
   compareRefs?: [string, string] | null;
@@ -31,7 +37,6 @@ interface GraphPaneProps {
     commit: CommitSummaryDto,
     selectedCommits: CommitSummaryDto[],
   ) => void;
-  remote: RemoteActionsState;
   /** 打开 Reflog 恢复视图（只读弹窗，ADR-0029）；入口放在图谱工具栏。 */
   onOpenReflog: () => void;
   /** 写操作是否全局禁用（忙碌/中断态/bare/不支持的 Git 版本）。 */
@@ -41,14 +46,14 @@ interface GraphPaneProps {
   onBatchCherryPick?: (commits: CommitSummaryDto[]) => void;
   onBatchRevert?: (commits: CommitSummaryDto[]) => void;
   onCompareCommits?: (base: CommitSummaryDto, compare: CommitSummaryDto) => void;
-  /** 写操作成功后刷新仓库快照与图谱（与 App 的 stagingMutated 一致）。 */
-  onMutated: (message: string) => Promise<void>;
   /** 标签切换的滚动恢复与偏移上报（ADR-0032）；由 useRepoTabState 提供。 */
   scrollRestore?: ScrollRestore;
 }
 
 export function GraphPane({
   repo,
+  workspace = null,
+  onOpenStaging,
   scope,
   firstParent,
   compareRefs = null,
@@ -61,7 +66,6 @@ export function GraphPane({
   onSelect,
   onCtrlSelect,
   onContextMenu,
-  remote,
   onOpenReflog,
   writeDisabled = false,
   onSingleCherryPick,
@@ -69,11 +73,9 @@ export function GraphPane({
   onBatchCherryPick,
   onBatchRevert,
   onCompareCommits,
-  onMutated,
   scrollRestore,
 }: GraphPaneProps) {
   const { t } = useI18n();
-  const [pruneOpen, setPruneOpen] = useState(false);
   const [batchMode, setBatchMode] = useState(false);
   const localBranches = repo.refs.filter((ref) => ref.kind === "local_branch");
   const remoteBranches = repo.refs.filter((ref) => ref.kind === "remote_branch");
@@ -196,24 +198,10 @@ export function GraphPane({
         >
           <Icon name="restore" />
         </button>
-        <RemoteActions
-          remote={remote}
-          disabled={pruneOpen || remote.upstream !== null}
-          onFetchPrune={() => setPruneOpen(true)}
-        />
       </div>
 
       {error && <div className="banner danger">{error}</div>}
-      {remote.error && (
-        <div className="banner danger" role="alert">
-          <span className="banner-text">{remote.error}</span>
-          <div className="banner-actions">
-            <button className="link" onClick={remote.clearError}>
-              {t("common.close")}
-            </button>
-          </div>
-        </div>
-      )}
+      <WorkspaceChangeRow workspace={workspace} onOpenStaging={onOpenStaging} />
 
       <div className="graph-scroll">
         <GraphList
@@ -328,21 +316,6 @@ export function GraphPane({
         </div>
       )}
 
-      {pruneOpen && (
-        <FetchPruneDialog
-          remote={remote.selectedRemote ?? undefined}
-          onCancel={() => setPruneOpen(false)}
-          onMutated={onMutated}
-        />
-      )}
-      {remote.upstream && (
-        <PushUpstreamDialog
-          branch={remote.upstream.branch}
-          remotes={remote.upstream.remotes}
-          onCancel={remote.closeUpstream}
-          onMutated={onMutated}
-        />
-      )}
     </section>
   );
 }

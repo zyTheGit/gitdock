@@ -75,7 +75,6 @@ export interface AppShellProps {
   searchOpen: boolean;
   onToggleSearch: () => void;
   closeSearch: () => void;
-  onCopyOid: (oid: string) => void;
   onOpenUpdate: () => void;
   updateDialogOpen: boolean;
   onCloseUpdateDialog: () => void;

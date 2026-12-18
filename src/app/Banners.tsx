@@ -34,6 +34,8 @@ interface BannersProps {
   repo: RepoStateDto | null;
   info: AppInfoDto | null;
   error: string | null;
+  remoteError?: string | null;
+  onDismissRemoteError?: () => void;
   diagnostic: string | null;
   /** 继续/中止按钮自身是否不可用（与普通写操作的禁用条件不同，不含中断态）。 */
   interruptionDisabled: boolean;
@@ -47,6 +49,8 @@ export function Banners({
   repo,
   info,
   error,
+  remoteError,
+  onDismissRemoteError,
   diagnostic,
   interruptionDisabled,
   onInterruptionAction,
@@ -136,6 +140,17 @@ export function Banners({
             current: info.git_version ?? t("shell.unknown"),
             minimum: info.minimum_git_version,
           })}
+        </div>
+      )}
+
+      {remoteError && (
+        <div className="banner danger" role="alert">
+          <span className="banner-text">{remoteError}</span>
+          <div className="banner-actions">
+            <button className="link" onClick={onDismissRemoteError}>
+              {t("common.close")}
+            </button>
+          </div>
         </div>
       )}
 

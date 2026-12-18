@@ -1,3 +1,4 @@
+import { Icon } from "../../assets/icons";
 import { useI18n } from "../../i18n";
 import type { ExternalToolConfig } from "../../shared/types";
 
@@ -25,74 +26,98 @@ export function ToolsSection({
 }: ToolsSectionProps) {
   const { t } = useI18n();
   return (
-    <section id="settings-tools" className="settings-tools" hidden={!active}>
-      <h3>{t("settings.toolsTitle")}</h3>
-      <p className="muted settings-hint">
+    <section id="settings-tools" className="set-panel" hidden={!active}>
+      <p className="snote">
         {t("settings.toolsHintTemplateHead")}
         <code>$LOCAL</code> / <code>$REMOTE</code>
         {t("settings.toolsHintTemplateTail")}
         {t("settings.toolsHintDirVars")}
         {t("settings.toolsHintDetect")}
       </p>
-      <p className="muted settings-hint">
+      <p className="snote">
         {t("settings.toolsHintExampleHead")}
         <code>--diff $LOCAL $REMOTE</code>
         {t("settings.toolsHintExampleMid")}
         <code>$LOCAL $REMOTE</code>
         {t("settings.toolsHintExampleTail")}
       </p>
-      {tools.length === 0 && <p className="muted">{t("settings.toolsEmpty")}</p>}
-      <ul className="tool-list">
-        {tools.map((tool, index) => (
-          <li key={index}>
-            <label>
-              {t("settings.toolsNameLabel")}
-              <input
-                value={tool.name}
-                placeholder={t("settings.toolsNamePlaceholder")}
-                onChange={(event) => onUpdate(index, { name: event.target.value })}
-              />
-            </label>
-            <label>
-              {t("settings.toolsExecutableLabel")}
-              <span className="tool-path">
-                <input
-                  value={tool.executable}
-                  placeholder={t("settings.toolsExecutablePlaceholder")}
-                  onChange={(event) => onUpdate(index, { executable: event.target.value })}
-                />
-                <button type="button" onClick={() => void onBrowse(index)}>
-                  {t("settings.browse")}
+      {tools.length === 0 && <p className="snote">{t("settings.toolsEmpty")}</p>}
+      <div className="tool-cards">
+        {tools.map((tool, index) => {
+          const isDefault = defaultTool === tool.name && tool.name !== "";
+          return (
+            <div className="tool-card" key={index}>
+              <div className="tool-h">
+                <span className={`tool-dot${isDefault ? "" : " off"}`} aria-hidden="true" />
+                <b>{tool.name.trim() || t("settings.toolsUnnamed")}</b>
+                {isDefault && <span className="tool-def">{t("settings.toolsDefaultBadge")}</span>}
+                <span className="tool-grow" />
+                <button
+                  type="button"
+                  className="link-danger"
+                  onClick={() => onRemove(index)}
+                >
+                  {t("settings.toolsRemove")}
                 </button>
-              </span>
-            </label>
-            <label>
-              {t("settings.toolsArgsTemplateLabel")}
-              <input
-                className="mono"
-                value={tool.args_template}
-                onChange={(event) => onUpdate(index, { args_template: event.target.value })}
-              />
-            </label>
-            <div className="tool-actions">
-              <label className="settings-check">
-                <input
-                  type="radio"
-                  name="default-tool"
-                  checked={defaultTool === tool.name && tool.name !== ""}
-                  disabled={!tool.name.trim()}
-                  onChange={() => onSetDefault(tool.name)}
-                />
-                {t("settings.toolsSetDefault")}
-              </label>
-              <button className="link danger-text" onClick={() => onRemove(index)}>
-                {t("settings.toolsRemove")}
-              </button>
+              </div>
+              <div className="tool-grid">
+                <label className="tfield">
+                  <span className="tfield-cap">{t("settings.toolsNameLabel")}</span>
+                  <input
+                    className="sinput"
+                    value={tool.name}
+                    placeholder={t("settings.toolsNamePlaceholder")}
+                    aria-label={t("settings.toolsNameLabel")}
+                    onChange={(event) => onUpdate(index, { name: event.target.value })}
+                  />
+                </label>
+                <label className="tfield">
+                  <span className="tfield-cap">{t("settings.toolsArgsTemplateLabel")}</span>
+                  <input
+                    className="sinput mono"
+                    value={tool.args_template}
+                    aria-label={t("settings.toolsArgsTemplateLabel")}
+                    onChange={(event) => onUpdate(index, { args_template: event.target.value })}
+                  />
+                </label>
+                <div className="tfield tfield-wide">
+                  <label className="tfield-cap" htmlFor={`settings-tool-exec-${index}`}>
+                    {t("settings.toolsExecutableLabel")}
+                  </label>
+                  <span className="path-field">
+                    <input
+                      id={`settings-tool-exec-${index}`}
+                      className="sinput mono"
+                      value={tool.executable}
+                      placeholder={t("settings.toolsExecutablePlaceholder")}
+                      onChange={(event) => onUpdate(index, { executable: event.target.value })}
+                    />
+                    <button type="button" className="btn-sm" onClick={() => void onBrowse(index)}>
+                      {t("settings.browse")}
+                    </button>
+                  </span>
+                </div>
+              </div>
+              <div className="tool-f">
+                <label className="check">
+                  <input
+                    type="radio"
+                    name="default-tool"
+                    checked={isDefault}
+                    disabled={!tool.name.trim()}
+                    onChange={() => onSetDefault(tool.name)}
+                  />
+                  <span>{t("settings.toolsSetDefault")}</span>
+                </label>
+              </div>
             </div>
-          </li>
-        ))}
-      </ul>
-      <button onClick={onAdd}>{t("settings.toolsAdd")}</button>
+          );
+        })}
+      </div>
+      <button type="button" className="add-tool" onClick={onAdd}>
+        <Icon name="plus" />
+        {t("settings.toolsAdd")}
+      </button>
     </section>
   );
 }

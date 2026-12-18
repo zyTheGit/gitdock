@@ -6,7 +6,7 @@ import "@xterm/xterm/css/xterm.css";
 import { i18next } from "../../i18n";
 import { errorText } from "../../shared/error";
 import { ipc } from "../../shared/ipc";
-import { useResolvedTheme } from "../../shared/theme";
+import { useResolvedTheme, useUiScheme } from "../../shared/theme";
 import type { TerminalEvent } from "../../shared/types";
 import { buildTerminalTheme } from "./terminalTheme";
 
@@ -80,6 +80,7 @@ export function useTerminalSession({
   const [lazygitPath, setLazygitPath] = useState<string | null | undefined>(undefined);
   const [gitBashPath, setGitBashPath] = useState<string | null | undefined>(undefined);
   const resolvedTheme = useResolvedTheme();
+  const uiScheme = useUiScheme();
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -187,12 +188,12 @@ export function useTerminalSession({
     }
   }, [repoPath, stop, onRunningChange, onRepoChanged]);
 
-  // 终端配色跟随设置主题（浅色/深色/跟随系统）：运行中的 xterm 直接换主题并重绘。
+  // 终端配色跟随主题与界面风格（A/B/C 的方案令牌）：运行中的 xterm 直接换主题并重绘。
   useEffect(() => {
     if (termRef.current) {
       termRef.current.options.theme = buildTerminalTheme(resolvedTheme);
     }
-  }, [resolvedTheme]);
+  }, [resolvedTheme, uiScheme]);
 
   // 重新显示时隐藏期间尺寸为 0，必须重新 fit 并恢复焦点。
   useEffect(() => {
@@ -287,7 +288,7 @@ export function useTerminalSession({
           });
       });
     },
-    [fit, stop, resolvedTheme],
+    [fit, stop, resolvedTheme, uiScheme],
   );
 
   useEffect(() => {

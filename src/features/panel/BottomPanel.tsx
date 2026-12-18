@@ -35,8 +35,6 @@ interface BottomPanelProps {
   terminalShortcut: string;
   onCollapse: () => void;
   onTabChange: (tab: BottomPanelTab) => void;
-  /** 面板未打开时经标签快捷键直达：打开面板并激活指定标签。 */
-  onOpenTab: (tab: BottomPanelTab) => void;
   /** 终端内容视图；挂载后由面板以 hidden 切换保活（卸载会结束 PTY）。 */
   terminalView: ReactNode;
   /** 命令日志内容视图。 */
@@ -55,7 +53,6 @@ export function BottomPanel({
   terminalShortcut,
   onCollapse,
   onTabChange,
-  onOpenTab,
   terminalView,
   logView,
 }: BottomPanelProps) {
@@ -93,39 +90,34 @@ export function BottomPanel({
     }
   }, [open, activeTab]);
 
-  // 全屏还原（Esc）与终端全屏切换（Ctrl/Cmd+Shift+Enter）沿用原终端面板行为，仅面板打开时生效；
-  // 标签切换 Ctrl/Cmd+PageUp/PageDown 在面板未打开时也生效（直接打开面板并切标签），
-  // 弹窗打开时不触发。onOpenTab 与 onTabChange 区分：前者确保面板展开。
+  // 全屏还原（Esc）与终端全屏切换（Ctrl/Cmd+Shift+Enter）沿用原终端面板行为，仅面板打开时生效。
+  // 监听放在捕获阶段：xterm 聚焦时会 stopPropagation 吞掉按键，既退不出全屏，也会把转义序列写进 PTY；
+  // 捕获阶段处理后阻断继续传播。弹窗打开时让路，一次按键只退出一层。
+  // 标签切换 Ctrl/Cmd+PageUp/PageDown 需在面板挂载前也可用，放在 useBottomPanel 中监听。
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (open) {
-        // 放大 diff 已消费的 Esc 不再还原面板全屏，一次按键只退出一层。
-        if (event.key === "Escape" && fullscreen && !isEscConsumed(event)) {
-          setFullscreen(false);
-        }
-        if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "enter") {
-          if (activeTab === "terminal") {
-            event.preventDefault();
-            setFullscreen((current) => !current);
-          }
-        }
+      if (document.querySelector(".modal-backdrop") !== null) {
+        return;
       }
-      if ((event.ctrlKey || event.metaKey) && (event.key === "PageUp" || event.key === "PageDown")) {
-        if ((event.target as HTMLElement | null)?.closest(".modal-backdrop") != null) {
-          return;
-        }
+      const modifier = event.ctrlKey || event.metaKey;
+      if (open && fullscreen && event.key === "Escape" && !isEscConsumed(event)) {
+        // 放大 diff 已消费的 Esc 不再还原面板全屏，一次按键只退出一层。
         event.preventDefault();
-        const tab = event.key === "PageUp" ? "terminal" : "log";
-        if (open) {
-          onTabChange(tab);
-        } else {
-          onOpenTab(tab);
+        event.stopPropagation();
+        setFullscreen(false);
+        return;
+      }
+      if (open && modifier && event.shiftKey && event.key.toLowerCase() === "enter") {
+        if (activeTab === "terminal") {
+          event.preventDefault();
+          event.stopPropagation();
+          setFullscreen((current) => !current);
         }
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, fullscreen, activeTab, onTabChange, onOpenTab]);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [open, fullscreen, activeTab]);
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (fullscreen) return;

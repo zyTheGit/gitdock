@@ -1,11 +1,11 @@
 import type { IconSpec } from "./types";
 
 export const remote = {
-  viewBox: "0 0 16 16",
-  strokeWidth: 1.5,
+  viewBox: "0 0 24 24",
+  strokeWidth: 1.7,
   children: (
     <>
-      <path d="M4.5 12.5h7a2.5 2.5 0 0 0 .4-4.97 3.8 3.8 0 0 0-7.4-.3A2.6 2.6 0 0 0 4.5 12.5z" />
+      <path d="M6.75 18.75h10.5a3.75 3.75 0 0 0 0.6-7.46 5.7 5.7 0 0 0-11.1-0.45A3.9 3.9 0 0 0 6.75 18.75z" />
     </>
   ),
 } satisfies IconSpec;

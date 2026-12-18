@@ -1,4 +1,7 @@
 import type { HighlighterCore, ThemedToken } from "shiki/core";
+import { SYNTAX_THEME_NAMES, type SyntaxTheme } from "./syntaxTheme";
+
+export type { SyntaxTheme } from "./syntaxTheme";
 
 // `createHighlighter` 会把 shiki 内置的全部语法（约 250 个语言模块）一起打进产物；
 // 这里只按需加载 MVP 常见语言，未知语言直接降级为纯文本，不阻塞 diff 展示。
@@ -81,8 +84,6 @@ const ALIASES: Record<string, string> = {
   svelte: "svelte",
 };
 
-const THEME_NAMES = { light: "github-light", dark: "github-dark" } as const;
-export type SyntaxTheme = keyof typeof THEME_NAMES;
 export const MAX_HIGHLIGHT_LINES = 2000;
 
 /**
@@ -100,14 +101,18 @@ const SFC_TRUST_SCORE = 3;
 const SFC_SCORE_GAIN = 2;
 
 async function createHighlighter(): Promise<HighlighterCore> {
-  const [core, engine, lightTheme, darkTheme] = await Promise.all([
+  const [core, engine, aLight, aDark, bLight, bDark, cLight, cDark] = await Promise.all([
     import("shiki/core"),
     import("shiki/engine/oniguruma"),
     import("shiki/themes/github-light.mjs"),
     import("shiki/themes/github-dark.mjs"),
+    import("shiki/themes/catppuccin-latte.mjs"),
+    import("shiki/themes/nord.mjs"),
+    import("shiki/themes/vitesse-light.mjs"),
+    import("shiki/themes/vitesse-black.mjs"),
   ]);
   return core.createHighlighterCore({
-    themes: [lightTheme.default, darkTheme.default],
+    themes: [aLight.default, aDark.default, bLight.default, bDark.default, cLight.default, cDark.default],
     langs: [],
     engine: engine.createOnigurumaEngine(import("shiki/wasm")),
   });
@@ -323,7 +328,7 @@ export async function highlightLines(
     );
   }
   const tokenize = (id: string) =>
-    highlighter.codeToTokens(text, { lang: id, theme: THEME_NAMES[theme] }).tokens;
+    highlighter.codeToTokens(text, { lang: id, theme: SYNTAX_THEME_NAMES[theme] }).tokens;
   let tokens = tokenize(lang);
   if (SFC_LANGS.has(lang)) {
     tokens = pickSfcFragmentTokens(tokenize, tokens);

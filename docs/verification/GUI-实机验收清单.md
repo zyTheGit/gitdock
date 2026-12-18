@@ -1,8 +1,8 @@
 # GUI 实机验收清单（当前产品范围）
 
-- **适用版本**：`v0.3.1`（`27198c7`）+ `docs/18` T30–T32（2026-11-27）
-- **更新日期**：2026-12-16
-- **范围**：原 92 项按风险与验证成本拆分为 **P0 发版阻断核心集（20 项，须人工实机过账）** 与 **P1 体验/布局回归集（72 项，由 CDP 自动化脚本与抽检覆盖）**
+- **适用版本**：`v0.3.1`（`27198c7`）+ `docs/18` T30–T32（2026-11-27）+ `feat/ui-redesign-v1`（基于 `main@ee57885` 的工作区，未提交）
+- **更新日期**：2026-12-17
+- **范围**：原 92 项按风险与验证成本拆分为 **P0 发版阻断核心集（20 项，须人工实机过账）** 与 **P1 体验/布局回归集（72 项，由 CDP 自动化脚本与抽检覆盖）**；另增第 13 节 UI 重构 v1 走查 20 项（P1 类，release CDP 自动化覆盖 18 项、1 项未覆盖、1 项仅代码与门禁验证）
 - **勾选规则**：以真实实测结果为依据可勾选并更新条目；须在条目中记录证据来源（用户实机、release CDP 自动化或集成测试）、环境、日期与可复核结果，禁止无证据勾选
 
 ## 0. 状态词、分级治理与证据索引
@@ -60,6 +60,7 @@
 | **E-USER-G1** | `docs/05` §1.1（2026-11-03）：用户确认英文长文本/窄窗口/缩放布局。只覆盖当时 G1 界面，不能扩展到当前全部界面 |
 | **E-PLATFORM** | `docs/verification/Linux-安装验收.md`、`docs/verification/macOS-实机验收清单.md`：CI/构建与待实机边界 |
 | **E-AUTO-2026-12-16** | 2026-12-16 自动化实测：Windows 11 10.0.26300 / Git 2.53.0.windows.2 / 中文界面；release exe 由 `main` `3e5dea3` 构建（`target/release/gitdock-app.exe`，隔离 APPDATA）+ WebView2 CDP 驱动，配合 `cargo test --workspace` 集成测试（真实临时 Git 仓库）；3.6 与新增 ADR-0041/0043 功能 UI 冒烟使用合并后工作树构建的 release exe（含 2026-12-16 修复）。仅覆盖各条目记录的操作，不等同人工 GUI/安装包验收 |
+| **E-UI-2026-12-17** | 2026-12-17 UI 重构 v1 release 走查：Windows 11 10.0.26300 / Git 2.53.0.windows.2 / 中文界面 / 1280×800 / 缩放 100%；`target/release/gitdock-app.exe` 由 `feat/ui-redesign-v1` 工作区（基于 `main@ee57885`，含 T1–T4、走查键盘修复、第二/三/四轮修复（设计稿对齐、多仓配置同步、图标统一），均未提交）以 `npm run tauri build -- --no-bundle` 构建（非安装包）；WebView2 CDP 自动化驱动，夹具仓库 `target/tmp/ui-redesign-walkthrough/repo`（main 领先 1 提交、`feature/demo`、tag `v0.1.0`、bare `remote.git`；第四轮补 `copy-a` / `copy-b` 两个目标仓库与源仓库的 4 项 `--local` 配置），环境变量 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`；报告 `walk-report.json`、`cold-report2.json`、`cold-report4.json`、`highlight-probe.json`、`settings-probe.json`、`probe-redesign2.json` 与截图 `shots/01–19.png`（均在 `target/tmp/ui-redesign-walkthrough/`，不入库）；第四轮全量回归 `walk.mjs` / `cold.mjs` / `probe-redesign2.mjs` 均 exit 0、控制台/CSP 违规 0，`npm run check` 全绿（含新增「图标规格一致性」门禁，`scripts/check-icons.mjs` 已接入 `verify.mjs`）；第五轮侧栏平铺改动已完成 release 构建与全量门禁（node --test 74 项），但 GUI 启动被运行环境安全策略拦截，未取得第五轮 release 截图/CDP 报告；仅覆盖各条目记录的操作，不等同安装包/人工 GUI 验收 |
 
 ## 1. 批次 1：提交创建与 amend（ADR-0007）
 
@@ -163,8 +164,8 @@
 
 ## 7. 命令日志（ADR-0023）
 
-- [ ] 7.1 日志入口收敛到底部面板；`Ctrl+PageDown` 直接打开日志，再按切回终端\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-LOG。
+- [x] 7.1 日志入口收敛到底部面板；`Ctrl+PageDown` 直接打开日志，再按切回终端\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17（冷启动面板未挂载时 `Ctrl+PageDown` 直接打开面板并激活命令日志、`Ctrl+PageUp` 切回终端且 PTY 输出保留，日志 54 条；弹窗打开时两键让路）、E-LOG。
 - [ ] 7.2 最新在前；搜索匹配命令/目录/stderr；清除按钮可用\
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-LOG。
 - [ ] 7.3「只看失败」与统计行随筛选更新\
@@ -189,9 +190,9 @@
 ## 8. 终端与 Shell（ADR-0023）
 
 - [ ] 8.1 底部终端/日志标签与 `Ctrl+PageUp/PageDown`、方向键/Home/End 正确\
-  状态：代码已实现；CI 未绑定；release 部分覆盖（终端面板存在，未逐键验证标签导航）；用户实机待验收。证据：E-TERM、E-LOG。
+  状态：代码已实现；CI 未绑定；release 部分覆盖（2026-12-17：`Ctrl+PageUp/PageDown` 冷启动直达与标签切换实测，方向键/Home/End 未逐键验证）；用户实机待验收。证据：E-TERM、E-LOG、E-UI-2026-12-17。
 - [ ] 8.2 运行中切日志再切回/收起：进程不退出、输出保留、xterm 尺寸正确\
-  状态：代码已实现；CI 未绑定；release 部分覆盖（跨标签 PTY 保活与面板收起，未逐项验证日志切换/xterm 尺寸）；用户实机待验收。证据：E-TERM、E-T12。
+  状态：代码已实现；CI 未绑定；release 部分覆盖（2026-12-17：运行中 `Ctrl+PageDown` 切日志再 `Ctrl+PageUp` 切回，回显输出保留；收起重开 running 点保持、输出保留；xterm 尺寸未逐项测量）；用户实机待验收。证据：E-TERM、E-T12、E-UI-2026-12-17。
 - [ ] 8.3 Windows 新配置默认 Git Bash；显式 `default` 老配置仍 PowerShell\
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-LOG、E-TERM。
 - [ ] 8.4 Shell 下拉：未启动只保存；运行中两段确认后重启并持久化\
@@ -203,9 +204,9 @@
 - [ ] 8.7 设置终端分区无 Shell Profile 入口\
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-LOG。
 - [ ] 8.8 终端全屏仅终端可用；切标签/收起退出；Esc 还原\
-  状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-REG。
+  状态：代码已实现；CI 未绑定；release 部分覆盖（2026-12-17：全屏 0,0,1280×800、`Esc` 还原、`Ctrl+Shift+Enter` 开关、终端聚焦时按键不被 xterm 吞掉且不泄漏转义序列至 PTY；切标签/收起退出未单独复测）；用户实机待验收。证据：E-REG、E-UI-2026-12-17。
 - [ ] 8.9 `Ctrl+\``、状态栏与暂存区终端入口行为正确\
-  状态：代码已实现；CI 未绑定；release 部分覆盖（状态栏与快捷键，未测暂存区直达）；用户实机待验收。证据：E-TERM。
+  状态：代码已实现；CI 未绑定；release 部分覆盖（2026-12-17：状态栏入口与 `Ctrl+\`` 收起/展开实测；暂存区直达终端入口未测）；用户实机待验收。证据：E-TERM、E-UI-2026-12-17。
 - [ ] 8.10 面板高度拖拽/持久化与上次活动标签跨会话恢复\
   状态：代码已实现；CI 未绑定；release 部分覆盖（高度与开合，未测跨会话标签恢复）；用户实机待验收。证据：E-TERM、E-LOG。
 - [ ] 8.11 LazyGit 可启动；macOS 全屏键为 ⌘\
@@ -222,13 +223,13 @@
 - [ ] 9.2 中英文切换后当前界面文案完整、无硬编码中文、按钮不拆行\
   状态：代码已实现；CI 未绑定；release 无完整覆盖；用户实机待验收。证据：E-USER-G1（仅 2026-11-03 G1 布局）。
 - [ ] 9.3 浅色/深色下新增按钮、危险色与徽标对比度正常\
-  状态：代码已实现；CI 未绑定；release 部分覆盖（主题与部分新增界面）；用户实机待验收。证据：E-REG、E-SEARCH。
+  状态：代码已实现；CI 未绑定；release 部分覆盖（2026-12-17：三方案 × 深浅 6 组令牌对比度门禁全达标且零提示，修复 B 浅色 text-3/lane-2 并将 canvas 组合升为阻断；A/B/C 切换与浅深主题走查；用户实机待验收）。证据：E-REG、E-SEARCH、E-UI-2026-12-17。
 - [ ] 9.4 `Esc` 只关闭最上层弹框；忙碌态不误关\
-  状态：代码已实现；CI 未绑定；release 部分覆盖（历史回归场景）；用户实机待验收。证据：E-REG。
+  状态：代码已实现；CI 未绑定；release 部分覆盖（历史回归场景；2026-12-17：设置弹窗 `Esc` 关闭、终端全屏 `Esc` 还原、弹窗打开时全局快捷键让路）；用户实机待验收。证据：E-REG、E-UI-2026-12-17。
 - [ ] 9.5 Windows/Linux 顶栏设置与快捷键、macOS 应用菜单、关于/更新/反馈入口正确\
-  状态：代码已实现；CI 未绑定；release 部分覆盖（Windows 设置，macOS 未测）；用户实机待验收。证据：E-REG、E-PLATFORM。
+  状态：代码已实现；CI 未绑定；release 部分覆盖（Windows 设置整页浮层与快捷键分区 2026-12-17 实测；macOS 未测）；用户实机待验收。证据：E-REG、E-PLATFORM、E-UI-2026-12-17。
 - [ ] 9.6 设置七分区图标、主题着色与窄窗口布局正确\
-  状态：代码已实现；CI 未绑定；release 未覆盖逐项图标；用户实机待验收。证据：E-REG。
+  状态：代码已实现；CI 未绑定；release 部分覆盖（2026-12-17：7 分区导航、分区搜索、导航激活样式随 A/B/C 方案变化实测；逐项图标与窄窗口布局未覆盖）；用户实机待验收。证据：E-REG、E-UI-2026-12-17。
 - [ ] 9.7 目录对比真实启动两侧完整目录，退出后清理容器；未配置工具时禁用\
   状态：相关 UI 入口已在 v0.3.11（`88c77f0`）移除，本项不再有用户入口；未执行实机验收。证据：E-DIR。
 
@@ -249,7 +250,8 @@
 | 回归 | 0 | 0 | 7 | 部分 |
 | 11 当前产品范围 | 0 | 0 | 15 | 4 项通过；7 项部分；4 项无 |
 | 12 作者日期搜索 | 0 | 0 | 5 | 2 项通过；1 项部分；2 项无 |
-| **合计** | **0** | **0** | **92** | 不等于用户验收 |
+| 13 UI 重构 v1 | 0 | 0 | 23 | 19 项通过；1 项未覆盖；3 项仅代码/门禁验证（见第 13 节） |
+| **合计** | **0** | **0** | **115** | 不等于用户验收 |
 
 > 失败时先停止 amend/rebase/drop/push 等破坏性后续用例。记录操作步骤、预期、实际、截图/stderr、构建 commit 与验收人/日期；不得仅写「测试通过」。
 
@@ -298,3 +300,54 @@
   状态：代码已实现；CI 未绑定；release 未覆盖；用户实机待验收。证据：E-SEARCH、ADR-0037。
 - [ ] 12.5 切换仓库或搜索 scope 才重置；普通关闭不重置\
   状态：代码已实现；CI 未绑定；release 未覆盖 scope 切换；用户实机待验收。证据：E-SEARCH、ADR-0037。
+
+## 13. UI 重构 v1 走查（`feat/ui-redesign-v1`，2026-12-17）
+
+- 说明：本节记录 A/B/C 三套界面方案重构（T1–T4 及走查修复）的 release 实测结果；证据均来自 E-UI-2026-12-17，用户实机验收一律待执行。
+
+- [x] 13.1 三方案窗口壳层尺寸、行高、无溢出与键位标签显隐正确\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——A 深色 hdr/ctx/sb = 40/36/24px、行高 34px（CSS `--row-h` 与 SVG 行高一致）、topbar (0,0,1280×40)、ctxbar (0,40,1280×36)、statusbar (0,776,1280×24)，1280×800 无横纵溢出；B 浅色 46/42/26px、行高 36px；C 深色 34/32/22px、行高 30px，`1/2/3` 键位标签 C 为 `display:block`、A/B 为 `display:none`。
+- [x] 13.2 三方案 × 深浅主题切换与持久化正确（含 B 跟随系统默认浅色）\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——`localStorage["gitdock.uiScheme"]` 切 A/B/C 写入正确；B 跟随系统（本机 `prefers-color-scheme: dark` 为 false）时 `data-theme` 移除、canvas `#f4f1ea`、surface `#fffdf8`、行高 36px；C 深色 canvas `#0a0c0e`、surface `#0f1215`、accent `#c9f26a`。
+- [x] 13.3 设置页居中浮层尺寸、可读字体、7 分区导航、分区搜索与导航激活样式随方案变化\
+  状态：release 实测通过（自动化，2026-12-17；含用户反馈后的尺寸/搜索框/字体修复）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——`.settings-sheet` 居中上限 1040×680：1536×903 视口实测 (248,112,1040×680)，900×600 窄视口 (24,24,852×552)；左侧 `.set-rail` 宽 A 226px / B 238px / C 220px、7 分区导航含「对比工具 2」徽标；`.set-search` 为单行横排（`flex-direction: row`、高 30px，图标与输入框中心线同为 y=293，`stacked:false`），输入「外观」后仅「外观」可见、Enter 跳转到外观分区；C 方案中文字体经平台字体查询为 `Microsoft YaHei UI`、Latin 为 `Cascadia Mono`，设置页标题 16px / 行标题 12.5px 600 / 说明 11.5px；导航激活底色/圆角 A 为 `rgba(91,147,255,0.15)`/5px、B 为 `rgb(223,240,241)`/9px、C 为 `rgba(201,242,106,0.11)`/2px（A 的 3px 左边线为 `::before` 伪元素）。
+- [x] 13.4 主题与风格单选预览卡 3 项且切换立即生效\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——主题 radiogroup 3 项（深/浅/跟随系统）与风格 radiogroup 3 项（A/B/C）选中态随当前值变化；外观分区显示「修改后立即生效，无需点击保存」，草稿类分区显示底部「取消 / 保存」与草稿提示。
+- [x] 13.5 快捷键分区可改键与固定键位展示正确\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——可改键 10 项（含「切换到对比视图 Alt+3」「打开命令面板 Ctrl+K」）、固定键位折叠区 1 个含 13 项、底部「全部恢复默认 / 完成」按钮可见。
+- [x] 13.6 图谱首行工作区更改入口进入暂存区并展示文件统计与 hunk 操作\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——首行「工作区更改 4 个文件 已暂存 1 未暂存 1 未跟踪 2 进入暂存区 →」，点击后模式切到「暂存区 4」，暂存区含「暂存此块 / 丢弃此块」与「Ctrl+Enter」提交区；返回图谱正常。
+- [x] 13.7 提交详情 diff 高亮按 A/B/C 方案 × 深浅独立校色\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——`.detail-pane` (613,134,657×634) 贴右、`src/demo.ts` diff 渲染 116–134 个 span、6 组方案/主题各有 12–15 种着色且组合间颜色不同（A 用 GitHub、B 浅色 Catppuccin Latte、B 深色 Nord、C 用 Vitesse），均无 `.diff-note` 降级提示与 danger banner；`highlight-probe.json` 控制台事件 0。
+- [x] 13.8 命令面板 `Ctrl+K`、`Ctrl+Shift+P` 别名与输入态保护正确\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——`Ctrl+K` 打开 `.pal-row` 18 行并自动聚焦输入框、底部提示「↑↓ 选择 · Enter 执行 · Esc 关闭」；`Ctrl+Shift+P` 同样可打开；输入「2」后仍留在图谱、过滤 0 行、C 方案数字键不触发；`Esc` 关闭。
+- [x] 13.9 C 方案 1/2/3 按槽位切视图与对比直达\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——按 `2` 切「2 暂存区 4」且暂存区可见、按 `1` 回「1 图谱」、无对比槽位时按 `3` 不切视图；打开分支对比对话框（Base main / Compare feature/demo）确认后生成对比视图且槽位齐全，再按 `1`、`3` 直接回到「3 对比」且无对话框。
+- [x] 13.10 终端 PTY 启动、标签切换保活、全屏与入口快捷键正确\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——状态栏入口打开面板 (0,287,1280×491)，Shell 下拉默认 `git_bash`（Git Bash），点「启动 Shell」起 xterm/PTY，输入 `echo gitdock-walkthrough-ok` 回显与输出出现 2 次；`Ctrl+PageDown/PageUp` 切命令日志/终端（日志 54 条、终端输出保留）；全屏 (0,0,1280×800)、`Esc` 还原、`Ctrl+Shift+Enter` 开关；收起/重开 running 点与输出保留；`Ctrl+\`` 收起/展开；终端聚焦时快捷键在捕获阶段处理，不泄漏 `;5~` 至 PTY。
+- [x] 13.11 冷启动 `Ctrl+PageUp/PageDown` 直达与模态层让路\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——页面重载后面板未挂载（`panelExists=false`），直接按 `Ctrl+PageDown` 打开面板并激活命令日志、`Ctrl+PageUp` 切到终端；打开设置弹窗（`.modal-backdrop`）后按 `Ctrl+PageDown` 激活标签保持不变，关闭弹窗后恢复可切；`cold-report2.json` 控制台事件 0。
+- [x] 13.12 release 模式 CSP 零违规、`index.html` 无内联样式/脚本\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——全流程 `consoleEvents=[]`、`cspViolations=[]`、`errors=[]`；`stylesheets=8`；运行时 4 个 `<style>` 节点为 xterm/Shiki 等第三方库注入（非 `index.html` 内联），未触发 CSP；Shiki 运行时样式表 `style[data-shiki-diff]` 正常挂载。
+- [x] 13.13 设计令牌对比度覆盖画布实际绘制场景\
+  状态：自动化实测通过（门禁，2026-12-17）。证据：修复 B 浅色 `--text-3` `#69707a→#666d77`（canvas 4.43→4.63:1、surface 4.92→5.14:1）与 `--lane-2` `#c67a34→#c07430`（canvas 2.99→3.22:1、surface 3.31→3.57:1）；`scripts/check-contrast.mjs` 将 `text-3/canvas` 与 8 条 `lane/canvas` 从「提示」改为阻断校验，6 组令牌全部达标、零提示；`node --test` 新增 `syntaxTheme.test.mjs`、`terminalTheme.test.mjs` 5 项通过。
+- [ ] 13.14 真实中文 IME 在 xterm 输入、原生目录选择器、多仓多标签切换与关闭标签回收 PTY、macOS/Linux 实机、安装包安装/升级与应用内更新\
+  状态：未覆盖。本次仅 Windows 单仓夹具的 release exe（`--no-bundle`）CDP 走查；上述场景待后续专项验收，用户实机待验收。证据：E-UI-2026-12-17（未覆盖边界）。
+- [x] 13.15 窗口条收敛为设计定稿布局并展示当前分支与上传/更新提交数\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——`.hdr-branch-sync` 显示「main ↑1 ↓0」、title「推送 1 个提交到 origin/main」；右侧常驻按钮收敛为搜索（带 `Ctrl K` kbd）、终端、设置三个（后两个 icon-only），刷新改由 F5 / 命令面板、引用侧栏窄窗口保留图标入口；`probe-redesign2.json` 中 `chip`、`kbd`、`hdrButtons` 与预期一致。
+- [x] 13.16 左侧引用栏补齐设计定稿的过滤框、形状标记与底部事实区\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——`.ref-filter` 含搜索图标与 `Ctrl F` 键位，按 `Ctrl+F` 后焦点落在过滤输入框（`inFilter:true`，捕获阶段接管且模态层让路）；`.branch-item .ref-ico` 按本地/远程/标签渲染圆点/菱形/折角；`.side-foot` 三条事实（路径 / 对象格式 SHA1 / Git 2.53.0.windows.2）贴底；`probe-redesign2.json` 控制台事件 0。
+- [x] 13.17 提交搜索弹框与命令面板弹框顶部位置一致\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——`.modal-backdrop:has(> .command-palette)` 与 `.search-backdrop` 统一 `align-items: flex-start; padding-top: clamp(16px, 11.5vh, 92px)`；1280×800 下命令面板 `.command-palette` 顶部 92px、搜索弹框 `.search-dialog` 顶部 92px，`topDiff=0`（各自截图与 `probe-redesign2.json`）；命令面板 `max-height` 同步按视口收缩，避免小窗溢出。
+- [x] 13.18 产品图标规格统一且无字符字形图标混排\
+  状态：自动化门禁 + release 实测通过（2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——45 个 SVG 图标统一 `viewBox 0 0 24 24` / `strokeWidth 1.7`（原 16 个 16×16 图标等比映射，14 个非标准描边归一）；新增 `close` / `plus` / `swap` / `dock` 图标替换命令面板与对比栏关闭 `×`、交换 `⇄`、工具添加 `+`、品牌标 `⎇`、下拉 `▾` 等字符字形；`scripts/check-icons.mjs` 校验规格、注册表、弧命令标志位与字符图标残留并接入 `verify.mjs`；release 页面 svg 规格分布为 `0 0 24 24/1.7`（另 1 个 `0 0 30 34` 为图谱行内装饰 SVG），控制台事件 0。
+- [x] 13.19 项目级 Git 配置支持多仓库选择并一次同步\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——目录选择框改 `multiple: true`，`copyToMany` 顺序复用 `copy_git_config_to_repo` 并汇总成功/失败；新增「批量选择最近仓库…」入口与 `GitConfigTargetPicker`（候选来自 `open_repositories` + `recent_repositories`，排除源仓库去重）；实测弹层列出 `copy-a` / `copy-b` 两个候选、全选后「已选 2 个」、确认后提示「已复制 8 项到 2 个仓库」，两目标 `.git/config` 均含 `user.name` / `user.email` / `core.autocrlf` / `pull.rebase` 四项源仓库 `--local` 配置；`probe-redesign2.json` 控制台/CSP 事件 0。
+- [ ] 13.20 引用侧栏严格按 UI 稿平铺：分支/远程引用完整单行展示，不按前缀拆分，分区动作与标题同行\
+  状态：代码已实现 + 自动化门禁通过（2026-12-17）；release 构建通过，但本轮 GUI 启动被运行环境安全策略拦截，未取得 release 截图/CDP 证据；用户实机待验收。证据：`RefTreeSection.tsx` 直接渲染完整 `ref.short_name`，删除目录组构建与折叠逻辑；`refTree.test.mjs` 2 项验证斜线名称、顺序与过滤；分区标题行 24px、引用行高 A/B/C = 28/32/25px，当前分支显示 `HEAD`，Worktree 默认按分区折叠状态展示；`npm run check` 全绿（node --test 74 项）。E-UI-2026-12-17（第五轮边界）。
+- [ ] 13.21 引用侧栏顶部分支名与短 OID 摘要按最新要求移除，过滤框上移\
+  状态：代码已实现 + 前端构建通过（2026-12-17）；未取得本轮 release GUI 截图/CDP 证据；用户实机待验收。证据：`RepositorySidebar.tsx` 删除 `.repo-summary` 整块（当前分支徽标、裸仓库/链接工作树/浅克隆标签、短 OID 复制按钮），移除不再使用的 `headLabel` / `onCopyOid` 属性及 App 接线；清理 `refinement.css` 与 `shellRedesign.css` 对应样式。`npm run build` 与 `git diff --check` 通过。
+- [ ] 13.22 左侧引用过滤框聚焦时不出现额外阴影\
+  状态：代码已实现 + 前端构建通过（2026-12-17）；未取得本轮 release GUI 截图/CDP 证据；用户实机待验收。证据：`shellRedesign.css` 为 `.sidebar .ref-filter input:focus-visible` 设置 `outline: none; box-shadow: none`，聚焦反馈仅保留外层 `.ref-filter:focus-within` 的强调色边框，避免全局焦点光晕叠加；`npm run build` 与 `git diff --check` 通过。
+- [x] 13.23 分支同步状态移至左下角，远程操作收进 Zed 风格下拉菜单，顶栏与图谱工具栏重复入口移除\
+  状态：release 实测通过（自动化，2026-12-17）；CI 未绑定；用户实机待验收。证据：E-UI-2026-12-17——新增 `StatusBarSync.tsx`，状态栏左侧显示当前分支与 `↑领先 / ↓落后`，菜单包含 Fetch、Fetch & prune、Pull（ff-only / merge / rebase）、Push，多远程选择内置于菜单；顶栏分支 chip、上下文条一键同步和图谱工具栏 `RemoteActions` 均删除，Fetch prune / Push upstream 弹窗与远程错误统一上移到应用壳层。夹具仓库 main 领先 origin/main 1 提交时，实测 `topbarBranchChip=false`、`graphRemoteActions=0`、状态栏 `main ↑1`、菜单 6 项且矩形 (14,500.6,264×271.9) 完全位于 1280×800 视口内；方向键与 Esc 焦点回收正常；菜单执行 Fetch 成功并提示「已 fetch 远程更新，图谱已刷新」；`probe-status-sync.json` 控制台/CSP 事件 0，截图 `status-sync-menu.png`。`npm run check` 全绿（74 项 Node 测试、前端构建、cargo fmt/clippy/test）；环境已还原。

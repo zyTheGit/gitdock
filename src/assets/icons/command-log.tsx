@@ -2,7 +2,7 @@ import type { IconSpec } from "./types";
 
 export const commandLog = {
   viewBox: "0 0 24 24",
-  strokeWidth: 2,
+  strokeWidth: 1.7,
   children: (
     <>
       <path d="M8 6h13" />
