@@ -92,8 +92,8 @@
 .ref-section + .ref-section { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
 .ref-section-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 /* 分组操作独占一行：窄侧栏下不再与标题/计数挤在一起。 */
-.ref-section-actions { display: flex; justify-content: flex-end; gap: 2px; padding: 0 4px 3px; }
-.ref-section-actions .link { padding: 2px 4px; font-size: 12px; }
+.ref-section-actions { display: flex; flex: none; justify-content: flex-end; gap: 2px; padding: 0 4px 3px; white-space: nowrap; }
+.ref-section-actions .link { padding: 2px 4px; font-size: 12px; white-space: nowrap; }
 .ref-toggle {
   display: flex;
   flex: 1;
