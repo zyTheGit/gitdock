@@ -2,7 +2,7 @@ import { useMemo, useRef, type MouseEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Icon } from "../../assets/icons";
 import { useI18n } from "../../i18n";
-import { statusLabelKey } from "../../shared/fileStatus";
+import { STATUS_LETTER } from "../../shared/fileStatus";
 import { FileListModeToggle } from "../../shared/FileListModeToggle";
 import { buildFileTree, flattenVisibleTree, type FileTreeRow } from "../../shared/fileTree";
 import { useFileListMode } from "../../shared/useFileListMode";
@@ -127,7 +127,7 @@ export function DiffFileSidebar({
                     aria-current={row.item.path === activePath ? "true" : undefined}
                   >
                     <span className={`file-status file-status-${row.item.status}`}>
-                      {t(statusLabelKey(row.item.status))}
+                      {STATUS_LETTER[row.item.status]}
                     </span>
                     <span className="file-path">{row.name}</span>
                     <span className="file-stats">

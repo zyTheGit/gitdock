@@ -17,6 +17,7 @@
   - 用 merge-base + 有界 rev walk 数两侧提交；单侧上限 500（`MAX_UPSTREAM_COMMITS`），参与计数的分支上限 200（`MAX_UPSTREAM_BRANCHES`）。
   - 超限、引用缺失或任何单分支错误一律返回 `None`（只展示上游名，不展示计数），绝不让 `open_repository` 失败或明显变慢。
 - 计数不进入 generation 之外的缓存；每次 `read_refs` 按当前引用现算。
+- 上游配置（`branch.<name>.remote` / `merge`）参与 generation 指纹：外部修改上游配置后 generation 变化，按代际缓存的引用快照随之失效，刷新即可反映新的上游与 ahead/behind。
 
 ### 2. 四个新写操作（WriteKind 白名单）
 

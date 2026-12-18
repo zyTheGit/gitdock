@@ -205,7 +205,7 @@ impl GitReadModule {
         Ok(snapshot)
     }
 
-    /// 当前仓库的 generation 指纹。refs、HEAD、对象格式或中断态变化都会递增语义。
+    /// 当前仓库的 generation 指纹。refs、HEAD、对象格式、分支上游配置或中断态变化都会递增语义。
     pub fn current_generation(&self) -> Result<u64> {
         let repo = self.repo()?;
         self.fingerprint(&repo)
@@ -240,12 +240,13 @@ impl GitReadModule {
             };
             parts.push(format!("ref:{name}={target}"));
         }
-        parts.sort();
         for (marker, _) in MARKERS {
             if self.git_dir.join(marker).exists() {
                 parts.push(format!("marker:{marker}"));
             }
         }
+        parts.extend(upstream::config_fingerprint_parts(repo));
+        parts.sort();
         let mut hasher = Sha256::new();
         for part in parts {
             hasher.update(part.as_bytes());

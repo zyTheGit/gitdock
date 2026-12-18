@@ -55,6 +55,15 @@ pub(crate) fn read_upstream_states(repo: &gix::Repository) -> HashMap<String, Up
     states
 }
 
+/// 上游配置参与仓库指纹：`branch.<name>.remote` / `merge` 变化时 generation 必须变化，
+/// 否则按代际缓存的引用快照会继续展示旧的「无上游 / 未设置」状态。
+pub(crate) fn config_fingerprint_parts(repo: &gix::Repository) -> Vec<String> {
+    configured_upstreams(repo)
+        .into_iter()
+        .map(|(branch, upstream)| format!("upstream:{branch}={}|{}", upstream.display, upstream.full_ref))
+        .collect()
+}
+
 /// 从 local config 收集 `branch.<name>.remote` + `branch.<name>.merge` 配对完整的分支。
 fn configured_upstreams(repo: &gix::Repository) -> Vec<(String, ConfiguredUpstream)> {
     let snapshot = repo.config_snapshot();

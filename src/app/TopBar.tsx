@@ -14,8 +14,8 @@ interface TopBarProps {
   activeRepoId: RepoId | null;
   recent: RecentRepository[];
   busy: boolean;
-  /** 命令面板键位展示文案（Ctrl+K / Cmd+K）。 */
-  commandPaletteShortcut: string;
+  /** 提交搜索键位展示文案（Ctrl+/ / ⌘+/）。 */
+  searchShortcut: string;
   /** ≤640px 时打开引用浮层；宽窗口时切换普通侧栏。 */
   narrow: boolean;
   refsOpen: boolean;
@@ -46,7 +46,7 @@ export function TopBar({
   activeRepoId,
   recent,
   busy,
-  commandPaletteShortcut,
+  searchShortcut,
   narrow,
   refsOpen,
   sidebarVisible,
@@ -70,7 +70,7 @@ export function TopBar({
     : sidebarVisible
       ? t("shell.hideSidebarTitle")
       : t("shell.showSidebarTitle");
-  const shortcutLabel = commandPaletteShortcut.replace(/\+/g, " ");
+  const shortcutLabel = searchShortcut;
   return (
     <header className="topbar hdr">
       <RepositorySwitcher

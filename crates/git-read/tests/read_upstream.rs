@@ -124,3 +124,36 @@ fn configured_upstream_without_tracking_ref_reports_name_only() {
     assert!(topic.ahead.is_none());
     assert!(topic.behind.is_none());
 }
+
+#[test]
+fn setting_upstream_invalidates_generation_and_snapshot() {
+    let temp = init_temp_repo();
+    let dir = temp.path();
+    commit(dir, "a.txt", "base\n", "c1");
+    git_ok(dir, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+
+    let read = module(dir);
+    let before = read.state().expect("读取设置上游前状态");
+    let main_before = before
+        .refs
+        .iter()
+        .find(|r| r.full_name == "refs/heads/main")
+        .expect("本地分支 main");
+    assert!(main_before.upstream.is_none());
+
+    // 外部写入上游配置不改变任何 refs，但必须让 generation 变化并重读引用快照，
+    // 否则界面会继续显示「未设置上游」与旧的 ahead/behind。
+    git_ok(dir, &["config", "branch.main.remote", "origin"]);
+    git_ok(dir, &["config", "branch.main.merge", "refs/heads/main"]);
+
+    let after = read.state().expect("读取设置上游后状态");
+    assert_ne!(after.generation, before.generation);
+    let main_after = after
+        .refs
+        .iter()
+        .find(|r| r.full_name == "refs/heads/main")
+        .expect("本地分支 main");
+    assert_eq!(main_after.upstream.as_deref(), Some("origin/main"));
+    assert_eq!(main_after.ahead, Some(0));
+    assert_eq!(main_after.behind, Some(0));
+}

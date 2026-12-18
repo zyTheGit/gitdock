@@ -171,12 +171,12 @@ a{color:inherit;text-decoration:none;}
 }
 
 /* =====================================================================
-   APP MOCK — 共享结构（1240 × 740 设计画布）
+   APP MOCK — 共享结构（1240 × 800 设计画布）
    ===================================================================== */
 .app{
   --font-ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
   --font-mono:"Cascadia Mono","JetBrains Mono",Consolas,monospace;
-  width:1240px;height:740px;display:flex;flex-direction:column;position:relative;overflow:hidden;
+  width:1240px;height:800px;display:flex;flex-direction:column;position:relative;overflow:hidden;
   background:var(--canvas);color:var(--text);font-family:var(--font-ui);font-size:13px;line-height:1.4;
   border-radius:var(--win-r,10px);user-select:none;text-align:left;letter-spacing:0;
 }
@@ -394,7 +394,7 @@ a{color:inherit;text-decoration:none;}
 .diff-head{display:flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-bottom:1px solid var(--line);font-size:12px;flex:none;background:var(--surface);white-space:nowrap;min-width:0;}
 .diff-head b{font-family:var(--font-mono);font-size:11.5px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;min-width:0;}
 .diff-stat{display:inline-flex;gap:6px;font-family:var(--font-mono);font-size:11px;flex:none;}
-.diffbody{flex:1 1 auto;min-height:0;overflow:hidden;background:var(--diff-bg,var(--surface));font-family:var(--font-mono);font-size:var(--diff-fs,11.5px);line-height:var(--diff-lh,20px);color:var(--text);}
+.diffbody{flex:1 1 auto;min-height:0;overflow:hidden;background:var(--diff-bg,var(--surface));font-family:var(--font-mono);font-size:var(--diff-fs,13px);line-height:var(--diff-lh,21px);color:var(--text);}
 .uline{display:flex;height:var(--diff-lh,20px);white-space:pre;}
 .uline .ln{width:38px;flex:none;text-align:right;padding-right:8px;color:var(--text-3);opacity:.75;}
 .uline .sign{width:18px;flex:none;text-align:center;color:var(--text-3);}
@@ -660,7 +660,7 @@ a{color:inherit;text-decoration:none;}
   --stg-left-w:286px;--cmp-left-w:276px;
   --font-ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
   --r-sm:5px;--r-md:6px;--r-lg:10px;--brand-r:6px;--lane-w:1.6;
-  --focus-ring:rgba(91,147,255,.26);--diff-lh:20px;--diff-fs:11.5px;
+  --focus-ring:rgba(91,147,255,.26);--diff-lh:21px;--diff-fs:13px;
   border:1px solid var(--line);
 }
 .dir-a[data-theme="dark"]{
@@ -704,7 +704,7 @@ a{color:inherit;text-decoration:none;}
   --stg-left-w:290px;--cmp-left-w:282px;
   --font-ui:"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --r-sm:7px;--r-md:9px;--r-lg:14px;--brand-r:8px;--lane-w:1.75;
-  --focus-ring:var(--accent-soft);--diff-lh:21px;--diff-fs:11.5px;
+  --focus-ring:var(--accent-soft);--diff-lh:22px;--diff-fs:13px;
 }
 .dir-b[data-theme="light"]{
   --canvas:#f4f1ea;--surface:#fffdf8;--surface-2:#f6f2e9;--overlay:#fffdf8;
@@ -826,7 +826,7 @@ a{color:inherit;text-decoration:none;}
   --stg-left-w:280px;--cmp-left-w:270px;
   --font-ui:"Cascadia Mono","JetBrains Mono","Sarasa Mono SC",Consolas,"Courier New",monospace;
   --r-sm:3px;--r-md:4px;--r-lg:6px;--brand-r:3px;--lane-w:1.6;
-  --diff-lh:19px;--diff-fs:11px;
+  --diff-lh:21px;--diff-fs:12.5px;
 }
 .dir-c[data-theme="dark"]{
   --canvas:#0a0c0e;--surface:#0f1215;--surface-2:#14181c;--overlay:#171c21;
@@ -1410,7 +1410,7 @@ a{color:inherit;text-decoration:none;}
       <span>v1.3：窗口条去除终端按钮（终端入口收进底部状态栏）· 底部左下角分支旁新增常驻 fetch 图标按钮（手动刷新远程跟踪分支）· Worktree 图标下移至与首行文字视觉居中 · 原型同步</span>
       <span>v1.2：Worktree 行改左右布局（左虚线方框图标位与分支名顶部对齐，分支名 / 完整路径同起点两行、路径显示完整）· 原型同步实际实现</span>
       <span>v1.1：窗口条去除应用内品牌标识 · 产品图标统一 I.dock · 侧栏分区标题去 `-- ` 前缀 · 管理远程弹窗 600px</span>
-      <span>原型按 1240 × 740 设计并等比缩放 · A / B / C 三套定稿 · 未改动 src/ 源码</span>
+      <span>原型按 1240 × 800 设计并等比缩放 · A / B / C 三套定稿 · 未改动 src/ 源码</span>
     </div>
   </footer>
 </main>
@@ -2776,7 +2776,7 @@ a{color:inherit;text-decoration:none;}
     });
   });
 
-  /* stage scaling: 1240 × 740 design canvas, scaled to container width */
+  /* stage scaling: 1240 × 800 design canvas, scaled to container width */
   function fitStages() {
     document.querySelectorAll('.stage').forEach(function (stage) {
       var inner = stage.querySelector('.stage-inner');
@@ -2785,7 +2785,7 @@ a{color:inherit;text-decoration:none;}
       if (!w) return;
       var s = Math.min(1, w / 1240);
       inner.style.transform = 'scale(' + s + ')';
-      stage.style.height = Math.round(740 * s) + 'px';
+      stage.style.height = Math.round(800 * s) + 'px';
     });
   }
   window.addEventListener('resize', fitStages);

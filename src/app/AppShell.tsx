@@ -267,7 +267,7 @@ export function AppShell({
         recent={settings?.recent_repositories ?? []}
         busy={noticeBusy}
         narrow={refsUi.isNarrow}
-        commandPaletteShortcut={displaySpec(bindings["app.commandPalette"])}
+        searchShortcut={displaySpec(bindings["app.search"])}
         refsOpen={refsUi.isOpen}
         sidebarVisible={refsUi.sidebarVisible}
         onToggleRefs={() => actions.execute("shell:toggleRefs")}

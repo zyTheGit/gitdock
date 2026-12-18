@@ -151,7 +151,7 @@ export function RepositorySidebar({
                 ×
               </button>
             ) : (
-              <kbd aria-hidden="true">Ctrl F</kbd>
+              <kbd aria-hidden="true">Ctrl+F</kbd>
             )}
           </div>
 

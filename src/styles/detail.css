@@ -105,10 +105,9 @@
   padding: 10px 12px 14px;
 }
 
+/* 说明块自身不再滚动：只保留提交说明框内部的滚动条，避免与信息区套娃双滚动条。 */
 .detail-info {
   flex: none;
-  max-height: 38%;
-  overflow-y: auto;
   min-height: 0;
 }
 
@@ -280,11 +279,6 @@
 @container (max-width: 520px) {
   .detail-scroll {
     overflow-y: auto;
-  }
-
-  .detail-info {
-    max-height: none;
-    overflow: visible;
   }
 
   .detail-columns {
@@ -505,7 +499,7 @@
   border-radius: 4px;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
 }
 
