@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>GitDock UI 重构定稿 · 三套界面方案 v1.6</title>
+<title>GitDock UI 重构定稿 · 三套界面方案 v1.11</title>
 <style>
 /* =====================================================================
    PAGE — 提案页面（与三个方向无关的中性编辑设计）
@@ -231,9 +231,6 @@ a{color:inherit;text-decoration:none;}
 .mode-count{font-family:var(--font-mono);font-size:10px;padding:1px 5px;border-radius:999px;background:var(--surface-2);color:var(--text-2);line-height:1.3;}
 .mode-btn.is-on .mode-count{background:var(--accent);color:var(--accent-ink);}
 .mnum{display:none;}
-.ctx-right{display:flex;justify-content:flex-end;align-items:center;min-width:0;}
-.palette-btn{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 8px;border-radius:var(--r-md,6px);font-size:12px;color:var(--text-2);border:1px solid transparent;white-space:nowrap;}
-.palette-btn:hover{background:var(--surface-2);border-color:var(--line);color:var(--text);}
 
 /* body grid + views */
 .body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--side-w,222px) minmax(0,1fr) var(--insp-w,286px);}
@@ -442,6 +439,7 @@ a{color:inherit;text-decoration:none;}
 .drawer-hint{margin-left:auto;font-size:10.5px;color:var(--text-3);margin-right:8px;white-space:nowrap;}
 .statusbar{height:var(--sb-h,24px);flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 var(--pad-x,14px);background:var(--surface);border-top:1px solid var(--line);font-size:11px;color:var(--text-3);white-space:nowrap;}
 .sb-l,.sb-r{display:flex;align-items:center;gap:14px;min-width:0;}
+.sb-l{gap:8px;}
 .sb-item{display:inline-flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;}
 /* v1.3：状态栏常驻 fetch 图标按钮，与终端开关同族，点击手动刷新远程跟踪分支。 */
 .sb-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:18px;flex:none;padding:0;border:1px solid transparent;border-radius:var(--r-sm,5px);background:transparent;color:var(--text-3);cursor:pointer;}
@@ -744,7 +742,7 @@ a{color:inherit;text-decoration:none;}
 .dir-b .seg{border-radius:10px;background:var(--surface-2);}
 .dir-b .seg button{border-radius:7px;}
 .dir-b .seg button.is-on{background:var(--surface);box-shadow:0 1px 2px rgba(60,48,30,.14);}
-.dir-b .side{background:transparent;border-right:0;padding:14px 10px 10px 16px;}
+.dir-b .side{background:transparent;border-right:1px solid var(--line);padding:14px 10px 10px 16px;}
 .dir-b .side-filter{background:var(--surface);border-radius:10px;height:32px;}
 .dir-b .ref{border-radius:8px;}
 .dir-b .ref:hover{background:var(--surface-2);}
@@ -753,7 +751,7 @@ a{color:inherit;text-decoration:none;}
 .dir-b .ref.is-on .ref-ico{color:var(--accent);}
 .dir-b .ref-tag{border-radius:6px;background:var(--accent-soft);color:var(--accent);}
 .dir-b .v-graph{background:transparent;padding-left:2px;}
-.dir-b .gtool{background:transparent;border-bottom:0;padding:0 12px 0 8px;}
+.dir-b .gtool{background:transparent;border-bottom:0;padding:0 12px;}
 .dir-b .wt-row{margin:0 12px 8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(60,48,30,.05);padding:0 16px;min-height:54px;gap:12px;}
 .dir-b .wt-row:hover{border-color:var(--accent-line);}
 .dir-b .wt-rail{color:var(--accent);}
@@ -863,7 +861,6 @@ a{color:inherit;text-decoration:none;}
 .dir-c .sync-chip{border-radius:3px;background:transparent;border-color:var(--line-strong);}
 .dir-c .ctxbar{background:var(--surface);border-bottom:1px solid var(--line-strong);padding:0;}
 .dir-c .ctx-left{padding-left:12px;}
-.dir-c .ctx-right{padding-right:12px;}
 .dir-c .mnum{display:inline;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-right:5px;}
 .dir-c .modes{align-self:stretch;align-items:stretch;gap:0;height:100%;}
 .dir-c .mode-btn{height:100%;border-radius:0;padding:0 14px;border-bottom:2px solid transparent;font-size:12px;gap:5px;}
@@ -871,7 +868,6 @@ a{color:inherit;text-decoration:none;}
 .dir-c .mode-btn.is-on{background:var(--accent-soft);color:var(--accent);border-bottom-color:var(--accent);}
 .dir-c .mode-btn.is-on .mnum{color:var(--accent);}
 .dir-c .mode-count{border-radius:2px;}
-.dir-c .palette-btn{border-radius:3px;}
 .dir-c .side{background:var(--canvas);padding:10px 8px 8px;}
 .dir-c .side-filter{border-radius:3px;background:var(--surface);height:28px;}
 .dir-c .ref{border-radius:2px;font-family:var(--font-mono);}
@@ -936,7 +932,7 @@ a{color:inherit;text-decoration:none;}
 .dir-c .chip{border-radius:2px;}
 .dir-c .drawer{background:var(--canvas);border-top:1px solid var(--line-strong);}
 .dir-c .statusbar{background:var(--surface);border-top:1px solid var(--line-strong);padding-left:0;}
-.dir-c .sb-l{gap:12px;}
+.dir-c .sb-l{gap:8px;}
 .dir-c .sb-l .sb-item:first-child .dot{display:none;}
 .dir-c .sb-l .sb-item:first-child{background:var(--accent);color:var(--accent-ink);height:100%;padding:0 8px;font-weight:700;letter-spacing:.02em;}
 .dir-c .palette{border-radius:6px;}
@@ -999,7 +995,7 @@ a{color:inherit;text-decoration:none;}
       <a href="#settings-design">设置页</a>
       <a href="#compare">横向对比</a>
     </div>
-    <span class="nav-ver">v1.6 · 三套定稿</span>
+    <span class="nav-ver">v1.11 · 三套定稿</span>
   </div>
 </nav>
 
@@ -1012,7 +1008,7 @@ a{color:inherit;text-decoration:none;}
       <div class="hero-meta">
         <div><b>设计范围</b><span>全应用 · 图谱 / 暂存 / 对比 / 设置页 / 命令面板 / 面板</span></div>
         <div><b>阅读方式</b><span>自上而下依次查看 A → B → C，再看设置页小节与横向对比</span></div>
-        <div><b>当前状态</b><span>已定稿 v1.6 · A / B / C 三套并行定稿，可按产品策略择一或组合落地</span></div>
+        <div><b>当前状态</b><span>已定稿 v1.11 · A / B / C 三套并行定稿，可按产品策略择一或组合落地</span></div>
       </div>
       <div class="hero-index">
         <a class="hero-card" href="#dir-a"><span class="hc-letter">A</span><span class="hc-body"><span class="hc-name">深岩 Slate</span><span class="hc-desc">深色专业工具的精致化，迁移成本最低</span></span><span class="hc-arrow">↓</span></a>
@@ -1403,7 +1399,12 @@ a{color:inherit;text-decoration:none;}
 
   <footer class="site-foot">
     <div class="wrap">
-      <span>GitDock · UI 重构定稿 v1.6 · UI Designer · 2026-12-18</span>
+      <span>GitDock · UI 重构定稿 v1.11 · UI Designer · 2026-12-18</span>
+      <span>v1.11：侧栏开关图标与分支同步之间的间距收紧（按钮 24px→22px，状态栏左侧 gap 10px→2px，C 方案 12px→8px）· 原型同步</span>
+      <span>v1.10：状态栏侧栏开关只保留图标，去掉「展开/收起」文字文案（按钮收为 24px 纯图标，清理 i18n 与样式）· 原型同步</span>
+      <span>v1.9：状态栏侧栏开关图标重绘（左栏实心填充 + 右栏 chevron，展开态箭头朝左、收起态箭头朝右且左栏留空，随状态动态切换）· 原型同步</span>
+      <span>v1.8：B 方案恢复侧栏右侧分割线（深色下不再与图谱融为一体）· 图谱视图区左侧统一 12px 栅格（对比条 / 工具栏 / 工作区卡片 / 图谱行胶囊同线，节点列与卡片图标列对齐）· 状态栏侧栏开关与分支文字间距收紧 · 原型同步</span>
+      <span>v1.7：全局入口统一收进窗口条右上角（搜索 Ctrl+/ · 命令面板 Ctrl+K · 设置），上下文条右侧不再放命令面板按钮 · 恢复侧栏外层右侧分割线 · 状态栏左下角新增侧栏展开/收起按钮 · 原型同步</span>
       <span>v1.6：暂存区左列与右侧 diff 之间新增左右拖拽分隔条（拖动调整左列宽度，220–640px，双击复位，键盘 ←/→ 微调）· 原型同步</span>
       <span>v1.5：暂存区文件支持跨列拖拽（未暂存 ↔ 已暂存，拖到对侧分组即暂存 / 取消暂存，原行虚化 + 目标分组高亮）· 原型同步 · 提示栏补拖拽说明</span>
       <span>v1.4：移除侧栏底部事实区（路径 / 对象格式 / Git 版本，环境信息统一由底部状态栏承载，避免在侧栏与状态栏重复）· 原型三套方案同步移除 side-foot</span>
@@ -1425,6 +1426,9 @@ a{color:inherit;text-decoration:none;}
   var I = {
     dock: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="3.8" r="1.9"/><path d="M8 5.7v6.1M4.4 9.6 8 12.1l3.6-2.5"/></svg>',
     search: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.2"/><path d="m10.4 10.4 3 3"/></svg>',
+    sidebar: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.75" y="4.75" width="16.5" height="14.5" rx="2.25"/><path d="M9.25 4.75v14.5"/><path d="M6 4.75h3.25v14.5H6A2.25 2.25 0 0 1 3.75 17V7.25A2.25 2.25 0 0 1 6 4.75Z" fill="currentColor" stroke="none"/><path d="M16.2 9.5 13.7 12l2.5 2.5"/></svg>',
+    sidebarCollapsed: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.75" y="4.75" width="16.5" height="14.5" rx="2.25"/><path d="M9.25 4.75v14.5"/><path d="M13.8 9.5 16.3 12l-2.5 2.5"/></svg>',
+    palette: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13.5a5.5 5.5 0 1 1 5.5-5.5c0 1.5-.9 2.4-2.1 2.4h-.9a1.2 1.2 0 0 0-.9 2 1 1 0 0 1-.8 1.1Z"/><circle cx="5" cy="8" r=".7" fill="currentColor" stroke="none"/><circle cx="6.3" cy="5.4" r=".7" fill="currentColor" stroke="none"/><circle cx="9.2" cy="4.7" r=".7" fill="currentColor" stroke="none"/></svg>',
     term: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2"/><path d="m4.6 6.4 2 1.8-2 1.8M8.4 10h3"/></svg>',
     gear: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2.3"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></svg>',
     branch: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="5.5" r="1.8"/><path d="M4.5 5.3v5.4M4.5 8.6c0-2 2-1.6 3.3-1.6 1.6 0 3.7-.4 3.7-1.9"/></svg>',
@@ -1944,7 +1948,8 @@ a{color:inherit;text-decoration:none;}
     '</div>' +
     '<div class="hdr-right">' +
       '<span class="sync-chip" title="本地 main 领先 origin/main 2 个提交"><span class="up">↑2</span><span>↓0</span></span>' +
-      '<button class="hdr-btn" type="button" data-act="palette" title="搜索与命令面板 (Ctrl+K)">' + I.search + '<span class="hdr-btn-label">搜索</span><span class="kb">Ctrl K</span></button>' +
+      '<button class="hdr-btn" type="button" title="搜索提交 (Ctrl+/)">' + I.search + '<span class="hdr-btn-label">搜索</span><span class="kb">Ctrl+/</span></button>' +
+      '<button class="hdr-btn" type="button" data-act="palette" title="命令面板 (Ctrl+K)">' + I.palette + '<span class="hdr-btn-label">命令面板</span><span class="kb">Ctrl+K</span></button>' +
       '<button class="hdr-btn icon-only" type="button" data-act="settings" title="设置">' + I.gear + '</button>' +
       '<div class="win-ctl" aria-hidden="true"><span>─</span><span>▢</span><span>✕</span></div>' +
     '</div>' +
@@ -1963,9 +1968,6 @@ a{color:inherit;text-decoration:none;}
       '<button type="button" class="mode-btn" data-set-mode="staging"><span class="mnum">2</span>暂存区<span class="mode-count">3</span></button>' +
       '<button type="button" class="mode-btn" data-set-mode="compare"><span class="mnum">3</span>对比<span class="mode-count">2</span></button>' +
     '</nav>' +
-    '<div class="ctx-right">' +
-      '<button type="button" class="palette-btn" data-act="palette"><kbd>Ctrl K</kbd><span>命令面板</span></button>' +
-    '</div>' +
   '</div>' +
 
   '<div class="body">' +
@@ -2078,7 +2080,7 @@ a{color:inherit;text-decoration:none;}
     '</div>' +
   '</div>' +
   '<footer class="statusbar">' +
-    '<div class="sb-l"><span class="sb-item"><i class="dot ok"></i>main 与 origin/main 同步</span><span class="sb-item mono">↑2 ↓0</span><button class="sb-icon-btn" type="button" data-act="fetch" title="刷新远程跟踪分支 (git fetch)">' + I.refresh + '</button></div>' +
+    '<div class="sb-l"><button class="sb-icon-btn" type="button" data-act="toggle-sidebar" title="隐藏引用侧栏" aria-label="隐藏引用侧栏" aria-expanded="true">' + I.sidebar + '</button><span class="sb-item"><i class="dot ok"></i>main 与 origin/main 同步</span><span class="sb-item mono">↑2 ↓0</span><button class="sb-icon-btn" type="button" data-act="fetch" title="刷新远程跟踪分支 (git fetch)">' + I.refresh + '</button></div>' +
     '<div class="sb-r"><span class="sb-item">Git 2.53.0</span><span class="sb-item">Windows x64</span><span class="sb-item">缩放 100%</span></div>' +
   '</footer>' +
 
@@ -2562,6 +2564,19 @@ a{color:inherit;text-decoration:none;}
         if (a === 'copy') { toast('已复制完整 OID（原型演示）'); return; }
         if (a === 'fetch') { toast('正在获取远程跟踪分支…（原型演示）'); return; }
         if (a === 'settings') { if (settingsLayer.hidden) openSettings(); else closeSettings(); return; }
+        if (a === 'toggle-sidebar') {
+          var sideEl = app.querySelector('.side');
+          if (sideEl) {
+            var expand = sideEl.style.display === 'none';
+            sideEl.style.display = expand ? '' : 'none';
+            act.setAttribute('aria-expanded', expand ? 'true' : 'false');
+            act.title = expand ? '隐藏引用侧栏' : '显示引用侧栏';
+            act.setAttribute('aria-label', expand ? '隐藏引用侧栏' : '显示引用侧栏');
+            var ico = act.querySelector('svg');
+            if (ico) ico.outerHTML = expand ? I.sidebar : I.sidebarCollapsed;
+          }
+          return;
+        }
         if (a === 'set-close') { closeSettings(); return; }
         if (a === 'set-save') { closeSettings(); toast('设置已保存（原型演示）'); return; }
         if (a === 'set-kbreset') { resetAllKb(); return; }

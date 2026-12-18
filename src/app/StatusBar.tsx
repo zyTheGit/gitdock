@@ -25,6 +25,9 @@ export interface StatusBarProps {
   terminalActive: boolean;
   terminalRunning: boolean;
   terminalShortcut: string;
+  /** 左侧引用栏当前是否展开（窄窗口为引用浮层）。 */
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
   updateVersion: string | null;
   onToggleTerminal: () => void;
   onOpenUpdate: () => void;
@@ -64,7 +67,7 @@ function resolveUpdateChip(
 
 /**
  * 状态栏：左侧当前分支与同步数字（紧凑），右侧环境信息（Git 版本 / 平台 / 监听 / 缩放）、
- * 更新 chip 与终端开关。命令面板入口在上下文条右侧，不在此重复。
+ * 更新 chip 与终端开关。命令面板入口在窗口条右上角，不在此重复。
  */
 export function StatusBar({
   busy,
@@ -78,6 +81,8 @@ export function StatusBar({
   terminalActive,
   terminalRunning,
   terminalShortcut,
+  sidebarOpen,
+  onToggleSidebar,
   updateVersion,
   onToggleTerminal,
   onOpenUpdate,
@@ -104,6 +109,16 @@ export function StatusBar({
   return (
     <footer className="statusbar">
       <div className="sb-l">
+        <button
+          type="button"
+          className="sb-sidebar-button"
+          onClick={onToggleSidebar}
+          aria-label={sidebarOpen ? t("shell.hideSidebarTitle") : t("shell.showSidebarTitle")}
+          aria-expanded={sidebarOpen}
+          title={sidebarOpen ? t("shell.hideSidebarTitle") : t("shell.showSidebarTitle")}
+        >
+          <Icon name={sidebarOpen ? "sidebar" : "sidebarCollapsed"} />
+        </button>
         {repo ? (
           <>
             <StatusBarSync headLabel={headLabel} remote={remote} onFetchPrune={onFetchPrune} />

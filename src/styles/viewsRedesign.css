@@ -226,9 +226,10 @@ button.primary:hover:not(:disabled) { filter: brightness(1.06); border-color: tr
 .file-diff.expanded { background: var(--surface); border-color: var(--line); border-radius: var(--r-lg); }
 
 /* ============ 方案 B（晨纸 Paper）：卡片 / 呼吸 / 悬浮检查器 ============ */
-:root[data-ui-scheme="b"] .graph-toolbar { background: transparent; border-bottom: 0; padding: 0 12px 0 8px; }
+:root[data-ui-scheme="b"] .graph-toolbar { background: transparent; border-bottom: 0; padding: 0 12px; }
 :root[data-ui-scheme="b"] .graph-scroll { padding: 4px 0 10px; }
 :root[data-ui-scheme="b"] .graph-list { border: 0; border-radius: 0; background: transparent; }
+:root[data-ui-scheme="b"] .compare-bar { margin: 0 12px; }
 :root[data-ui-scheme="b"] .workspace-change-row {
   width: auto; margin: 0 12px 8px; min-height: var(--wt-h, 54px); padding: 0 16px; gap: 12px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
@@ -237,7 +238,9 @@ button.primary:hover:not(:disabled) { filter: brightness(1.06); border-color: tr
 :root[data-ui-scheme="b"] .workspace-change-row:hover:not(:disabled) { background: var(--surface); border-color: var(--accent-line); }
 :root[data-ui-scheme="b"] .wc-rail { color: var(--accent); }
 :root[data-ui-scheme="b"] .wc-cta { height: 26px; padding: 0 10px; border-radius: 8px; background: var(--accent-soft); }
-:root[data-ui-scheme="b"] .graph-row { left: 6px; right: 6px; border-bottom-color: transparent; border-radius: 10px; }
+:root[data-ui-scheme="b"] .graph-row { left: 12px; right: 12px; border-bottom-color: transparent; border-radius: 10px; }
+/* 图谱行与上方工具栏 / 工作区卡片共用 12px 左边线；勾选热区收窄，让泳道节点中心与上方图标列对齐。 */
+:root[data-ui-scheme="b"] .graph-row-check-hit { width: 18px; }
 :root[data-ui-scheme="b"] .graph-row.selected { background: var(--sel-bg); box-shadow: inset 0 0 0 1px var(--accent-line); }
 :root[data-ui-scheme="b"] .graph-row.selected::before { left: 3px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; }
 :root[data-ui-scheme="b"] .ref-badge { height: 19px; padding: 0 7px; border-radius: 6px; }

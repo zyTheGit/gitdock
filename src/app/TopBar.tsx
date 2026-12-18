@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 import { RepositorySwitcher } from "../features/repository/RepositorySwitcher";
 import type { RecentRepository, RepoId, RepoStateDto, RepoTabDto } from "../shared/types";
 
-function ActionIcon({ name }: { name: "search" | "settings" | "gitBranch" }) {
+function ActionIcon({ name }: { name: "search" | "settings" | "gitBranch" | "palette" }) {
   return <Icon name={name} className="topbar-action-icon" />;
 }
 
@@ -16,6 +16,8 @@ interface TopBarProps {
   busy: boolean;
   /** 提交搜索键位展示文案（Ctrl+/ / ⌘+/）。 */
   searchShortcut: string;
+  /** 命令面板键位展示文案（Ctrl+K / ⌘+K）。 */
+  commandPaletteShortcut: string;
   /** ≤640px 时打开引用浮层；宽窗口时切换普通侧栏。 */
   narrow: boolean;
   refsOpen: boolean;
@@ -32,10 +34,12 @@ interface TopBarProps {
   onCloseSettings: () => void;
   searchOpen: boolean;
   onToggleSearch: () => void;
+  onOpenCommandPalette: () => void;
 }
 
 /**
- * 窗口条 hdr：只保留「仓库切换 + 搜索 + 设置」。
+ * 窗口条 hdr：只保留「仓库切换 + 搜索 + 命令面板 + 设置」。
+ * 全局入口统一收在右上角动作组；上下文条只负责当前仓库上下文与视图切换。
  * 当前分支与上传（↑）/ 更新（↓）提交数收进左下角状态栏同步菜单；
  * 刷新走 F5 / 命令面板，引用侧栏在宽窗口常显、窄窗口保留一个图标入口。
  * 终端入口收进底部状态栏，不在窗口条重复放置。
@@ -62,6 +66,8 @@ export function TopBar({
   onCloseSettings,
   searchOpen,
   onToggleSearch,
+  commandPaletteShortcut,
+  onOpenCommandPalette,
 }: TopBarProps) {
   const { t } = useI18n();
   const refsExpanded = narrow ? refsOpen : sidebarVisible;
@@ -71,6 +77,7 @@ export function TopBar({
       ? t("shell.hideSidebarTitle")
       : t("shell.showSidebarTitle");
   const shortcutLabel = searchShortcut;
+  const paletteTitle = `${t("commands.title")} (${commandPaletteShortcut})`;
   return (
     <header className="topbar hdr">
       <RepositorySwitcher
@@ -116,6 +123,17 @@ export function TopBar({
               </button>
             </>
           )}
+          <button
+            type="button"
+            className="hdr-palette"
+            onClick={onOpenCommandPalette}
+            title={paletteTitle}
+            aria-label={t("commands.title")}
+          >
+            <ActionIcon name="palette" />
+            <span className="hdr-btn-label">{t("commands.title")}</span>
+            <kbd>{commandPaletteShortcut}</kbd>
+          </button>
           <button
             type="button"
             className={settingsOpen ? "icon-only active" : "icon-only"}

@@ -36,6 +36,8 @@ import { trash } from "./trash";
 import { check } from "./check";
 import { rocket } from "./rocket";
 import { palette } from "./palette";
+import { sidebar } from "./sidebar";
+import { sidebarCollapsed } from "./sidebar-collapsed";
 import { keyboard } from "./keyboard";
 import { gitBranch } from "./git-branch";
 import { branch } from "./branch";
@@ -87,6 +89,8 @@ const ICONS = {
   check,
   rocket,
   palette,
+  sidebar,
+  sidebarCollapsed,
   keyboard,
   gitBranch,
   branch,

@@ -16,13 +16,11 @@ export interface ContextBarProps {
   /** 可参与对比的引用数（本地分支 + 远程分支 + 标签）。 */
   refCount: number;
   onOpenBranchCompare: () => void;
-  commandPaletteShortcut: string;
-  onOpenCommandPalette: () => void;
 }
 
 /**
- * 上下文条 ctxbar：左侧当前分支 / 同步 / 工作区状态，中间三态视图切换（图谱 / 暂存区 / 对比），
- * 右侧命令面板入口。无仓库时只保留命令面板入口，避免出现空条。
+ * 上下文条 ctxbar：左侧当前分支 / 同步 / 工作区状态，中间三态视图切换（图谱 / 暂存区 / 对比）。
+ * 全局入口（搜索 / 命令面板 / 设置）统一在窗口条右上角，本条不重复放置。
  */
 export function ContextBar({
   repo,
@@ -33,8 +31,6 @@ export function ContextBar({
   compareReady,
   refCount,
   onOpenBranchCompare,
-  commandPaletteShortcut,
-  onOpenCommandPalette,
 }: ContextBarProps) {
   const { t } = useI18n();
   const changes =
@@ -51,7 +47,6 @@ export function ContextBar({
         : t("shell.compareButtonTitle", { modifier: primaryModifierLabel() });
   const stagingLabel =
     changes > 0 ? t("shell.modeStagingCount", { n: changes }) : t("shell.modeStaging");
-  const paletteTitle = `${t("commands.title")} (${commandPaletteShortcut})`;
   const onCompare = () => {
     if (refCount >= 2) {
       onOpenBranchCompare();
@@ -123,19 +118,6 @@ export function ContextBar({
           </button>
         </div>
       )}
-      <div className="ctx-right">
-        <button
-          type="button"
-          className="palette-btn"
-          onClick={onOpenCommandPalette}
-          title={paletteTitle}
-          aria-label={paletteTitle}
-        >
-          <Icon name="palette" className="palette-btn-icon" />
-          <span className="palette-btn-label">{t("commands.title")}</span>
-          <kbd>{commandPaletteShortcut}</kbd>
-        </button>
-      </div>
     </section>
   );
 }

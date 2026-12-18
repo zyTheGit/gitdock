@@ -89,15 +89,13 @@
   background: var(--canvas); border-bottom: 1px solid var(--line);
   color: var(--text-2); font-family: var(--font-ui); font-size: 12.5px; line-height: 1;
 }
-.ctx-left,
-.ctx-right {
+.ctx-left {
   display: flex; align-items: center; gap: 8px;
   min-width: 0; overflow: hidden; white-space: nowrap;
 }
-/* 三栏显式定位：无仓库（无模式切换）时命令面板入口仍贴右。 */
+/* 三栏显式定位：全局入口已统一到窗口条右侧，两侧等宽 1fr 让模式切换居中。 */
 .ctx-left { grid-column: 1; }
 .modes { grid-column: 2; }
-.ctx-right { grid-column: 3; justify-content: flex-end; overflow: visible; }
 .ctx-branch {
   display: inline-flex; align-items: center; gap: 6px; min-width: 0;
   color: var(--text); font-size: 12.5px; font-weight: 650;
@@ -152,22 +150,6 @@
 }
 .mode-btn.is-on .mode-count { background: var(--accent); color: var(--accent-ink); }
 
-.palette-btn {
-  display: inline-flex; align-items: center; gap: 7px;
-  height: 26px; padding: 0 8px;
-  border: 1px solid transparent; border-radius: var(--r-md);
-  background: transparent; color: var(--text-2);
-  font-size: 12px; line-height: 1; white-space: nowrap;
-}
-.palette-btn:hover:not(:disabled) {
-  background: var(--surface-2); border-color: var(--line); color: var(--text);
-}
-.palette-btn-icon { flex: none; width: 14px; height: 14px; }
-.palette-btn kbd {
-  padding: 2px 5px; border: 1px solid var(--line); border-radius: 4px;
-  background: var(--surface-2); color: var(--text-2);
-  font-family: var(--font-mono); font-size: 10px; line-height: 1;
-}
 
 /* ---------- 仓库标签条 ---------- */
 .repo-tabs {
@@ -193,6 +175,8 @@
 }
 .sb-l,
 .statusbar .sb-r { display: flex; align-items: center; gap: 14px; min-width: 0; }
+/* 侧栏开关与紧随其后的分支同步之间收紧间距，避免纯图标与分支区之间留白过宽。 */
+.statusbar .sb-l { gap: 2px; }
 .sb-item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sb-branch { color: var(--text-2); font-weight: 550; }
 .sb-branch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -271,12 +255,20 @@
 .statusbar .terminal-status-dot { background: var(--accent); }
 .statusbar .terminal-status-button { width: 24px; padding: 0; }
 .statusbar .terminal-status-button svg { width: 14px; height: 14px; }
+/* 左下角侧栏显隐开关：纯图标按钮，与右下角终端开关对角呼应。 */
+.statusbar .sb-sidebar-button {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 22px; height: calc(var(--sb-h) - 4px); padding: 0;
+  border: 1px solid transparent; border-radius: var(--r-sm);
+  background: transparent; color: var(--text-3);
+}
+.statusbar .sb-sidebar-button:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.statusbar .sb-sidebar-button svg { flex: none; width: 14px; height: 14px; }
 
 /* ---------- 焦点态：2px 描边 + 方向光晕 ---------- */
 .topbar button:focus-visible,
 .ctxbar button:focus-visible,
 .mode-btn:focus-visible,
-.palette-btn:focus-visible,
 .statusbar button:focus-visible,
 .repo-tabs button:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: 0 0 0 3px var(--focus-ring);
@@ -307,7 +299,6 @@
   padding: 0; background: var(--surface); border-bottom: 1px solid var(--line-strong);
 }
 :root[data-ui-scheme="c"] .ctxbar .ctx-left { padding-left: var(--pad-x); }
-:root[data-ui-scheme="c"] .ctxbar .ctx-right { padding-right: var(--pad-x); }
 :root[data-ui-scheme="c"] .ctxbar .modes {
   align-self: stretch; height: 100%; gap: 0; padding: 0;
   border: 0; border-radius: 0; background: transparent;
@@ -328,12 +319,11 @@
 }
 :root[data-ui-scheme="c"] .ctxbar .mode-btn.is-on .mode-key { color: var(--accent); }
 :root[data-ui-scheme="c"] .ctxbar .mode-count { border-radius: 2px; }
-:root[data-ui-scheme="c"] .ctxbar .palette-btn,
 :root[data-ui-scheme="c"] .ctx-left .workspace-badge { border-radius: 2px; }
 :root[data-ui-scheme="c"] .statusbar {
   padding-left: 0; background: var(--surface); border-top: 1px solid var(--line-strong);
 }
-:root[data-ui-scheme="c"] .sb-l { gap: 12px; height: 100%; }
+:root[data-ui-scheme="c"] .sb-l { gap: 8px; height: 100%; }
 :root[data-ui-scheme="c"] .sb-sync-trigger {
   height: 100%; padding: 0 8px;
   background: var(--accent); color: var(--accent-ink);
@@ -352,8 +342,7 @@
 
 @media (max-width: 720px) {
   .topbar .hdr-btn-label,
-  .topbar .topbar-actions kbd,
-  .palette-btn-label { display: none; }
+  .topbar .topbar-actions kbd { display: none; }
   .topbar .topbar-actions button { width: 28px; padding: 0; }
   .ctxbar { gap: 8px; }
   .ctx-left .workspace-badge { max-width: 26vw; }
@@ -362,14 +351,15 @@
 @media (max-width: 640px) {
   .topbar.hdr { flex-wrap: nowrap; }
   .topbar .topbar-actions { width: auto; justify-content: flex-end; }
-  .ctxbar { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .ctxbar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .ctx-left .workspace-badge { display: none; }
 }
 
-/* ---------- 侧栏：设计定稿的过滤框、引用形状标记与底部事实区 ---------- */
+/* ---------- 侧栏：设计定稿的过滤框与引用形状标记 ---------- */
 .sidebar {
   display: flex; flex-direction: column;
-  background: var(--surface); border-right-color: var(--line);
+  /* refinement.css 把 border-right 简写为 0（宽度清零），这里显式恢复外层分割线。 */
+  background: var(--surface); border-right: 1px solid var(--line);
 }
 .sidebar > .ref-filter,
 .sidebar > .ref-section { flex: none; }

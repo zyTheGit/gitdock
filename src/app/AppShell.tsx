@@ -212,6 +212,8 @@ export function AppShell({
     terminalActive: panel.panelOpen && panel.activeTab === "terminal",
     terminalRunning: panel.terminalRunning,
     terminalShortcut: displaySpec(bindings["terminal.toggle"]),
+    sidebarOpen: refsUi.isNarrow ? refsUi.isOpen : refsUi.sidebarVisible,
+    onToggleSidebar: refsUi.toggleRefs,
     updateVersion,
     onToggleTerminal: () => actions.execute("terminal:toggle"),
     onOpenUpdate,
@@ -284,6 +286,8 @@ export function AppShell({
         onCloseSettings={settingsEntry.closeSettings}
         searchOpen={searchOpen}
         onToggleSearch={onToggleSearch}
+        commandPaletteShortcut={displaySpec(bindings["app.commandPalette"])}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
       />
       <RepoTabBar
         tabs={tabs.tabs}
@@ -307,8 +311,6 @@ export function AppShell({
         compareReady={Boolean(slots.base && slots.compare)}
         refCount={refs.length}
         onOpenBranchCompare={() => actions.execute("compare:pickBranches")}
-        commandPaletteShortcut={displaySpec(bindings["app.commandPalette"])}
-        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
       />
       {refsUi.isNarrow && refsUi.isOpen && repo && (
         <RefsPopover
