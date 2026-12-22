@@ -1,4 +1,4 @@
-import type { GraphScope, RefBadgeDto } from "./types";
+import type { GraphScope, RefBadgeDto, RefDto } from "./types";
 
 /** 规范化引用名称列表：去空、去重并按字典码点排序，与 Rust 侧 BTreeSet 顺序一致。 */
 export function normalizeScopeRefs(refs: readonly string[]): string[] {
@@ -40,6 +40,36 @@ export function toggleScopeRef(scope: GraphScope, refName: string): GraphScope {
   const exists = current.includes(refName);
   const next = exists ? current.filter((item) => item !== refName) : [...current, refName];
   return scopeFromRefs(next);
+}
+
+/** 图谱过滤可解析的引用名：本地分支 / 远程分支 / 标签的 short_name。 */
+export function filterableRefNames(refs: readonly RefDto[]): Set<string> {
+  const names = new Set<string>();
+  for (const ref of refs) {
+    if (ref.kind === "local_branch" || ref.kind === "remote_branch" || ref.kind === "tag") {
+      names.add(ref.short_name);
+    }
+  }
+  return names;
+}
+
+/**
+ * 过滤中的引用失效回落：把已从仓库消失的过滤项剔除，全部消失时回到当前分支（head），
+ * 部分消失保留剩余引用；无需调整时返回 null，避免触发多余的 setState。
+ */
+export function reconcileScopeRefs(
+  scope: GraphScope,
+  existingNames: ReadonlySet<string>,
+): GraphScope | null {
+  const selected = selectedScopeRefs(scope);
+  if (selected.length === 0) {
+    return null;
+  }
+  const kept = selected.filter((name) => existingNames.has(name));
+  if (kept.length === selected.length) {
+    return null;
+  }
+  return scopeFromRefs(kept);
 }
 
 /** 把图谱范围折叠成稳定字符串键：与 Rust 侧 `GraphScope::view_key` 保持一致。 */

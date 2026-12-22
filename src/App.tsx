@@ -17,6 +17,7 @@ import { useRefNavigation } from "./app/useRefNavigation";
 import { useRemoteActions } from "./app/useRemoteActions";
 import { useStashActions } from "./app/useStashActions";
 import { useRepositorySession } from "./app/useRepositorySession";
+import { useScopeRefGuard } from "./app/useScopeRefGuard";
 import { useRepoTabs, type RepoOpenResult } from "./app/useRepoTabs";
 import { useRepoTabState, useTabSelectionGuard } from "./app/useRepoTabState";
 import { useSettingsEntry } from "./app/useSettingsEntry";
@@ -110,6 +111,9 @@ export default function App() {
   });
   const { repo, info, settings, busy, graph } = session;
   const { setError, setDiagnostic, setToast } = session;
+  // 删除/重命名分支或标签后，图谱过滤若仍指向已消失的引用，自动切回当前分支（或剩余引用）。
+  const activeTabPath = tabs.tabs.find((tab) => tab.repo_id === tabs.activeId)?.path ?? null;
+  useScopeRefGuard(repo, activeTabPath, scope, setScope);
   const zoom = useFontScale({ settings, setSettings: session.setSettings, onError: setError });
   const language = useAppLanguage(settings, session.setSettings, setError);
 

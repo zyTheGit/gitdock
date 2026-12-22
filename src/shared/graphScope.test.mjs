@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  filterableRefNames,
   normalizeScopeRefs,
+  reconcileScopeRefs,
   scopeFromRefs,
   scopeKey,
   selectedScopeRefs,
@@ -53,6 +55,44 @@ test("selectedScopeRefs, scopeFromRefs and toggleScopeRef handle 0 -> 1 -> 2 -> 
 
   const s4 = toggleScopeRef(s3, "origin/release-last");
   assert.deepEqual(s4, { kind: "head" });
+});
+
+test("reconcileScopeRefs drops deleted refs and falls back to head when all are gone", () => {
+  const existing = filterableRefNames([
+    { short_name: "main", kind: "local_branch" },
+    { short_name: "origin/dev", kind: "remote_branch" },
+    { short_name: "v1", kind: "tag" },
+    { short_name: "HEAD", kind: "head" },
+    { short_name: "other", kind: "other" },
+  ]);
+  assert.deepEqual([...existing].sort(), ["main", "origin/dev", "v1"]);
+
+  assert.equal(reconcileScopeRefs({ kind: "head" }, existing), null);
+  assert.equal(reconcileScopeRefs({ kind: "local_branches" }, existing), null);
+  assert.equal(reconcileScopeRefs({ kind: "all" }, existing), null);
+  assert.equal(reconcileScopeRefs({ kind: "branch", value: "main" }, existing), null);
+  assert.equal(reconcileScopeRefs({ kind: "branch", value: "origin/dev" }, existing), null);
+  assert.equal(reconcileScopeRefs({ kind: "branch", value: "v1" }, existing), null);
+
+  assert.deepEqual(reconcileScopeRefs({ kind: "branch", value: "test-11" }, existing), {
+    kind: "head",
+  });
+  assert.deepEqual(
+    reconcileScopeRefs(
+      { kind: "branches", value: ["origin/dev", "test-11", "main"] },
+      existing,
+    ),
+    // 保留剩余引用并沿用规范化排序；单条剩余仍折叠为 branch。
+    { kind: "branches", value: ["main", "origin/dev"] },
+  );
+  assert.deepEqual(
+    reconcileScopeRefs({ kind: "branches", value: ["origin/dev", "test-11"] }, existing),
+    { kind: "branch", value: "origin/dev" },
+  );
+  assert.deepEqual(
+    reconcileScopeRefs({ kind: "branches", value: ["gone-a", "gone-b"] }, existing),
+    { kind: "head" },
+  );
 });
 
 test("visibleRowBadges filters badges according to graph scope", () => {
