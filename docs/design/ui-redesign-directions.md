@@ -2,8 +2,8 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 版本 | **v1.11（定稿）** · A / B / C 三套并行定稿（含设置页重设计、图谱泳道修订、侧栏 Worktree 左右布局、窗口条终端入口收敛、侧栏底部事实区移除、暂存区跨列拖拽与暂存区左列宽度拖拽、命令面板入口收进窗口条右上角、B 方案侧栏分割线与图谱左侧栅格对齐、侧栏开关双态纯图标与紧凑间距） |
-| 日期 | 2026-12-18 |
+| 版本 | **v1.12（定稿）** · A / B / C 三套并行定稿（含设置页重设计、图谱泳道修订、侧栏 Worktree 左右布局、窗口条终端入口收敛、侧栏底部事实区移除、暂存区跨列拖拽与暂存区左列宽度拖拽、命令面板入口收进窗口条右上角、B 方案侧栏分割线与图谱左侧栅格对齐、侧栏开关双态纯图标与紧凑间距、状态栏刷新按钮落后时快进同步） |
+| 日期 | 2026-12-22 |
 | 设计 | UI Designer |
 | 配套原型 | [`docs/design/ui-redesign-directions.html`](./ui-redesign-directions.html)（单文件、零外部依赖，浏览器直接打开） |
 | 交付范围 | 仅设计定稿：三套方案的完整规范与可交互原型；**不改代码** |
@@ -388,6 +388,7 @@
 | **v1.8** | 2026-12-18 | **B 深色方案三项视觉修复**：① 侧栏右侧分割线：v1.7 为 B 方案补的 `border-right: 0` 仍让侧栏与图谱同色融合，`shellRedesign.css` 移除该覆盖，B 沿用 `.sidebar { border-right: 1px solid var(--line) }`；设计稿 `.dir-b .side` 同步为 `1px solid var(--line)`。② 图谱视图区左侧垂直对齐：源码 `viewsRedesign.css` B 方案将 `.graph-toolbar` 左内边距从 8px 改为 12px，`.compare-bar` 增加 `margin: 0 12px`，`.graph-row` 左右缩进从 6px 改为 12px，`.graph-row-check-hit` 宽度从 30px 收窄为 18px；对比条卡片、工具栏首项、工作区卡片（`margin 12 + padding 16`）、图谱行胶囊共用 12px 左基线，泳道节点列中心与 `wc-rail` 图标中心对齐。③ 状态栏左下角侧栏按钮与分支同步之间的间距收紧：`.statusbar .sb-l` 间距 14px → 10px，`.sb-sidebar-button` 增加 `margin-right: -6px`。原型同步 `.dir-b .gtool` 内边距 |
 | **v1.7** | 2026-12-18 | **命令面板入口收进窗口条右上角**：用户反馈右上角「搜索 Ctrl+/」与下一行「命令面板 Ctrl+K」上下堆叠别扭。源码 `TopBar.tsx` 新增 `commandPaletteShortcut` / `onOpenCommandPalette` props 与 `.hdr-palette` 按钮（调色盘图标 + 「命令面板」+ 键位），置于搜索与设置之间且无仓库时常驻；`ContextBar.tsx` 删除 `.ctx-right` 命令面板按钮及对应 props，`AppShell.tsx` 将传参从 `ContextBar` 移至 `TopBar`；`shellRedesign.css` 删除 `.ctx-right` / `.palette-btn*` 及 C 方案覆盖，`≤640px` 上下文条恢复三栏等宽使视图切换居中。原型顶栏同步为「搜索 Ctrl+/ · 命令面板 Ctrl+K · 设置」，移除上下文条右侧按钮；§7 交互表同步；另恢复侧栏外层右侧分割线（`refinement.css` 的 `border-right: 0` 清掉了宽度，`shellRedesign.css` 显式改回 `1px solid var(--line)`，B 方案按原稿保持无边框），并在状态栏左下角新增侧栏展开/收起按钮（`StatusBar.tsx` 的 `.sb-sidebar-button`，`Icon name="sidebar"`，与右下角终端开关对角呼应；`AppShell.tsx` 传入 `sidebarOpen` 与 `refsUi.toggleRefs`，窄窗口时切换引用浮层） |
 | **v1.6** | 2026-12-18 | **暂存区左列支持左右拖拽调宽**：用户澄清「拖拽」指左右拖动改宽度（保留 v1.5 的跨列拖文件）。源码新增 `useStagingListWidth`（宽度 220–640px，按容器宽度夹取并给右侧 diff 至少留 360px，持久化 `git-graph.staging-lists-width`，未拖过沿用方案 `--stg-left-w` 默认值），`StagingBody.tsx` 在 `.staging-lists` 与 `.staging-diff` 之间渲染共享 `PaneSplitter`（拖动 / 双击复位 / `←→` 微调），`staging.css` 调整左列 `min-width` 并隐藏窄窗堆叠时的分隔条；新增 i18n `staging.resizeListLabel`（zh/en）。另修复 Windows 下拖拽完全无效果：`tauri.conf.json` 窗口补 `"dragDropEnabled": false`（Tauri v2 默认原生拖放会屏蔽 WebView2 的 HTML5 drag/drop）。原型 `.v-staging` 在 `.stg-left` 与 `.stg-right` 间新增 `.stg-split` 并支持指针拖动 / 双击复位 / 键盘微调 |
+| **v1.12** | 2026-12-22 | **状态栏刷新按钮落后时快进同步**：用户反馈分支显示 `↓12` 时点击刷新后本地分支仍未更新（`fetch` 只刷新远程跟踪分支）。`StatusBarSync.tsx` 的 `.sb-fetch-button` 改由 `syncRefresh.ts` 的 `refreshAction`（附 `syncRefresh.test.mjs`）判定：当前分支仅落后上游（`behind > 0 && ahead === 0`）时执行 `remote.run("pull", "ff_only")` 把远程提交快进到本地，按钮 title / aria-label 复用 `shell.syncPullTitle`；领先、分叉、已同步或无上游时保留 `remote.run("fetch")`，不在刷新入口触发 push 或合并 / 变基。忙碌旋转同步覆盖 `pull`；原型 fetch 按钮 title 与演示 toast 同步更新 |
 
 ---
 

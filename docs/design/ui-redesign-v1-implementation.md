@@ -129,3 +129,6 @@ export function useResolvedTheme(): ResolvedTheme; // 同时监听 data-theme �
   - 样式：`shellRedesign.css` 增加状态栏触发器与向上弹出菜单样式，保留 A/B/C 语义令牌；C 方案状态栏分支按钮继续使用强调色底。删除旧顶栏 chip、上下文条同步 chip 的失效样式。
   - release 实测：重建 `target/release/gitdock-app.exe`；`probe-status-sync.mjs` 在夹具仓库（main 领先 origin/main 1 提交）验证 `topbarBranchChip=false`、`graphRemoteActions=0`、状态栏显示 `main ↑1`、菜单 6 项且位于视口内（14,500.6,264×271.9）、方向键移动与 Esc 焦点回收正常；从菜单执行 Fetch 成功，提示「已 fetch 远程更新，图谱已刷新」，控制台/CSP 事件均为 0。证据：`probe-status-sync.json`、`status-sync-menu.png`。
   - 门禁与环境：`npm run check` 全绿（node --test 74 项、前端构建、cargo fmt/clippy/test）；首次因 safe-delete 阻止 Vite 清理旧 `dist` 失败，移开旧产物后重跑通过。临时最近仓库条目已移除，settings.json 恢复为备份 MD5 `97ECEB2C6012B4D4948C33E6C15BFC16`，调试环境变量清除，应用进程退出。
+- **用户反馈修复（2026-12-22，状态栏刷新按钮同步语义）**：
+  - `StatusBarSync.tsx` 的 `.sb-fetch-button` 由固定 `remote.run("fetch")` 改为按同步状态分派：新增 `syncRefresh.ts` 的 `refreshAction`，当前分支仅落后上游（`behind > 0 && ahead === 0`）时执行 `remote.run("pull", "ff_only")`，把远程提交快进到本地，按钮 title / aria-label 复用 `shell.syncPullTitle`；领先、分叉、已同步或无上游时仍执行 `remote.run("fetch")`，不在刷新入口触发 push 或合并 / 变基；忙碌旋转覆盖 pull。
+  - 新增 `syncRefresh.test.mjs` 4 项回归测试；`npm run build` 与 `npm run check -- --skip-build` 全部通过。

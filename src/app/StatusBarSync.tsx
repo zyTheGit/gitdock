@@ -12,6 +12,7 @@ import { useI18n } from "../i18n";
 import { consumeEsc } from "../shared/esc";
 import type { PullMode } from "../shared/types";
 import type { GraphMessages } from "../i18n/locales/zh-CN/graph";
+import { refreshAction } from "./syncRefresh";
 import type { useRemoteActions } from "./useRemoteActions";
 
 type RemoteState = ReturnType<typeof useRemoteActions>;
@@ -111,6 +112,25 @@ export function StatusBarSync({
           : synced
             ? t("shell.synced")
             : headLabel;
+  // 刷新按钮：仅落后上游时 pull --ff-only 把远程提交快进到本地，其余状态保留 fetch。
+  const refresh = refreshAction(info);
+  const refreshLabel =
+    refresh === "pull"
+      ? t("shell.syncPullTitle", { n: behind, upstream: info?.upstream ?? "" })
+      : t("graph.fetchTitle");
+  const refreshBusy = remote.busy === "fetch" || (refresh === "pull" && remote.busy === "pull");
+  const refreshTitle = refreshBusy
+    ? remote.busy === "pull"
+      ? t("shell.syncBusy")
+      : t("graph.fetching")
+    : refreshLabel;
+  const triggerRefresh = () => {
+    if (refresh === "pull") {
+      remote.run("pull", "ff_only");
+    } else {
+      remote.run("fetch");
+    }
+  };
 
   const close = useCallback((returnFocus: boolean) => {
     setOpen(false);
@@ -248,11 +268,11 @@ export function StatusBarSync({
       </button>
       <button
         type="button"
-        className={remote.busy === "fetch" ? "sb-fetch-button is-busy" : "sb-fetch-button"}
-        onClick={() => remote.run("fetch")}
+        className={refreshBusy ? "sb-fetch-button is-busy" : "sb-fetch-button"}
+        onClick={triggerRefresh}
         disabled={remote.busy !== null || remote.disabled}
-        aria-label={t("graph.fetchTitle")}
-        title={remote.busy === "fetch" ? t("graph.fetching") : t("graph.fetchTitle")}
+        aria-label={refreshLabel}
+        title={refreshTitle}
       >
         <Icon name="refresh" />
       </button>

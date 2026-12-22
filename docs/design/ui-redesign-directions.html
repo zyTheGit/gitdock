@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>GitDock UI 重构定稿 · 三套界面方案 v1.11</title>
+<title>GitDock UI 重构定稿 · 三套界面方案 v1.12</title>
 <style>
 /* =====================================================================
    PAGE — 提案页面（与三个方向无关的中性编辑设计）
@@ -995,7 +995,7 @@ a{color:inherit;text-decoration:none;}
       <a href="#settings-design">设置页</a>
       <a href="#compare">横向对比</a>
     </div>
-    <span class="nav-ver">v1.11 · 三套定稿</span>
+    <span class="nav-ver">v1.12 · 三套定稿</span>
   </div>
 </nav>
 
@@ -1008,7 +1008,7 @@ a{color:inherit;text-decoration:none;}
       <div class="hero-meta">
         <div><b>设计范围</b><span>全应用 · 图谱 / 暂存 / 对比 / 设置页 / 命令面板 / 面板</span></div>
         <div><b>阅读方式</b><span>自上而下依次查看 A → B → C，再看设置页小节与横向对比</span></div>
-        <div><b>当前状态</b><span>已定稿 v1.11 · A / B / C 三套并行定稿，可按产品策略择一或组合落地</span></div>
+        <div><b>当前状态</b><span>已定稿 v1.12 · A / B / C 三套并行定稿，可按产品策略择一或组合落地</span></div>
       </div>
       <div class="hero-index">
         <a class="hero-card" href="#dir-a"><span class="hc-letter">A</span><span class="hc-body"><span class="hc-name">深岩 Slate</span><span class="hc-desc">深色专业工具的精致化，迁移成本最低</span></span><span class="hc-arrow">↓</span></a>
@@ -1399,7 +1399,8 @@ a{color:inherit;text-decoration:none;}
 
   <footer class="site-foot">
     <div class="wrap">
-      <span>GitDock · UI 重构定稿 v1.11 · UI Designer · 2026-12-18</span>
+      <span>GitDock · UI 重构定稿 v1.12 · UI Designer · 2026-12-22</span>
+      <span>v1.12：状态栏刷新按钮在分支仅落后上游时执行 pull --ff-only 把远程提交快进到本地，其余状态保留 fetch · 原型同步</span>
       <span>v1.11：侧栏开关图标与分支同步之间的间距收紧（按钮 24px→22px，状态栏左侧 gap 10px→2px，C 方案 12px→8px）· 原型同步</span>
       <span>v1.10：状态栏侧栏开关只保留图标，去掉「展开/收起」文字文案（按钮收为 24px 纯图标，清理 i18n 与样式）· 原型同步</span>
       <span>v1.9：状态栏侧栏开关图标重绘（左栏实心填充 + 右栏 chevron，展开态箭头朝左、收起态箭头朝右且左栏留空，随状态动态切换）· 原型同步</span>
@@ -2080,7 +2081,7 @@ a{color:inherit;text-decoration:none;}
     '</div>' +
   '</div>' +
   '<footer class="statusbar">' +
-    '<div class="sb-l"><button class="sb-icon-btn" type="button" data-act="toggle-sidebar" title="隐藏引用侧栏" aria-label="隐藏引用侧栏" aria-expanded="true">' + I.sidebar + '</button><span class="sb-item"><i class="dot ok"></i>main 与 origin/main 同步</span><span class="sb-item mono">↑2 ↓0</span><button class="sb-icon-btn" type="button" data-act="fetch" title="刷新远程跟踪分支 (git fetch)">' + I.refresh + '</button></div>' +
+    '<div class="sb-l"><button class="sb-icon-btn" type="button" data-act="toggle-sidebar" title="隐藏引用侧栏" aria-label="隐藏引用侧栏" aria-expanded="true">' + I.sidebar + '</button><span class="sb-item"><i class="dot ok"></i>main 与 origin/main 同步</span><span class="sb-item mono">↑2 ↓0</span><button class="sb-icon-btn" type="button" data-act="fetch" title="刷新：落后时拉取远程提交到本地 (pull --ff-only)，否则更新远程跟踪分支 (git fetch)">' + I.refresh + '</button></div>' +
     '<div class="sb-r"><span class="sb-item">Git 2.53.0</span><span class="sb-item">Windows x64</span><span class="sb-item">缩放 100%</span></div>' +
   '</footer>' +
 
@@ -2562,7 +2563,7 @@ a{color:inherit;text-decoration:none;}
         if (a === 'palette') { openPalette(); return; }
         if (a === 'commit') { toast('已提交到 main：38 个字符（原型演示）'); return; }
         if (a === 'copy') { toast('已复制完整 OID（原型演示）'); return; }
-        if (a === 'fetch') { toast('正在获取远程跟踪分支…（原型演示）'); return; }
+        if (a === 'fetch') { toast('正在同步远程提交：仅落后时 pull --ff-only 快进本地分支，否则 fetch 更新远程跟踪分支…（原型演示）'); return; }
         if (a === 'settings') { if (settingsLayer.hidden) openSettings(); else closeSettings(); return; }
         if (a === 'toggle-sidebar') {
           var sideEl = app.querySelector('.side');
