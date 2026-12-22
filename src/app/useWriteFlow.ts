@@ -277,7 +277,10 @@ export function useWriteFlow({
           branch: target.branch,
           ...(isMerge ? { mainline: 1 } : {}),
         };
-        if (kind === "switch_branch" || (kind === "revert" && !isMerge)) {
+        if (
+          kind === "switch_branch" ||
+          ((kind === "revert" || kind === "cherry_pick") && !isMerge)
+        ) {
           const result = await fetchGate(request, { updatePrompt: false });
           if (result.stale) {
             return;

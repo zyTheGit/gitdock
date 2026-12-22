@@ -49,6 +49,7 @@ export function releaseWriteFlowLock(lock: WriteFlowRefLock, token: symbol): voi
 
 /**
  * 仅对无破坏性且工作区干净的切换/继续操作跳过二次确认弹窗；
+ * 单个非 merge 的 revert / cherry-pick 只在当前分支新建提交、不改写历史，同样免确认；
  * 存在本地改动警告、受影响文件、Gate 拒绝或高危/历史改写操作时仍弹出确认框。
  */
 export function shouldSkipWriteConfirm(
@@ -56,8 +57,9 @@ export function shouldSkipWriteConfirm(
   gate: GateReportDto,
   isBatch = false,
 ): boolean {
-  const isCleanRevert = kind === "revert" && !isBatch && !gate.is_merge_commit;
-  if (kind !== "switch_branch" && kind !== "continue_operation" && !isCleanRevert) {
+  const isCleanSingleCommitOp =
+    (kind === "revert" || kind === "cherry_pick") && !isBatch && !gate.is_merge_commit;
+  if (kind !== "switch_branch" && kind !== "continue_operation" && !isCleanSingleCommitOp) {
     return false;
   }
   return (

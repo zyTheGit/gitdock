@@ -81,11 +81,9 @@ function separatorBefore(id: string): boolean {
 export function StatusBarSync({
   headLabel,
   remote,
-  onFetchPrune,
 }: {
   headLabel: string;
   remote: RemoteState;
-  onFetchPrune: () => void;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -178,9 +176,7 @@ export function StatusBarSync({
       return;
     }
     close(true);
-    if (item.action.kind === "fetch_prune") {
-      onFetchPrune();
-    } else if (item.action.kind === "pull") {
+    if (item.action.kind === "pull") {
       remote.run("pull", item.action.mode);
     } else {
       remote.run(item.action.kind);

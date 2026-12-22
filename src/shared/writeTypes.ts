@@ -16,6 +16,7 @@ export type WriteKind =
   | "create_commit"
   | "amend_commit"
   | "create_branch"
+  | "create_branch_checkout"
   | "delete_branch"
   | "delete_branch_remote"
   | "rename_branch"
@@ -30,6 +31,7 @@ export type WriteKind =
   | "fetch"
   | "pull"
   | "push"
+  | "push_branch"
   | "merge"
   | "rebase"
   /** 丢弃所选路径的未暂存改动；未跟踪路径按删除处理（ADR-0026）。 */
@@ -75,7 +77,7 @@ export type WriteKind =
   /** 移除 linked worktree：只接 path，绝不 `--force`，工作区不干净时由 Git 拒绝。 */
   | "remove_worktree";
 
-export type RemoteSyncKind = Extract<WriteKind, "fetch" | "pull" | "push">;
+export type RemoteSyncKind = Extract<WriteKind, "fetch" | "pull" | "push" | "fetch_prune">;
 export type PullMode = "ff_only" | "merge" | "rebase";
 /** 重置模式：soft 只移动指针，mixed 再清空索引，hard 还会永久丢弃已跟踪改动（ADR-0029）。 */
 export type ResetMode = "soft" | "mixed" | "hard";

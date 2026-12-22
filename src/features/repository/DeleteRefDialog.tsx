@@ -26,6 +26,9 @@ interface DeleteRefDialogProps {
   remoteOnly?: boolean;
   /** 远程删除的目标 remote；缺省由后端按 origin → 唯一 remote 解析。 */
   remoteName?: string;
+  /** 安全删除直执被拒后回退打开时的初始问题与错误（ADR-0045）。 */
+  initialIssues?: GateIssueDto[] | null;
+  initialError?: string | null;
   onCancel: () => void;
   onMutated: (message: string) => Promise<void>;
 }
@@ -37,6 +40,8 @@ export function DeleteRefDialog({
   remote,
   remoteOnly,
   remoteName,
+  initialIssues = null,
+  initialError = null,
   onCancel,
   onMutated,
 }: DeleteRefDialogProps) {
@@ -44,8 +49,8 @@ export function DeleteRefDialog({
   const [busy, setBusy] = useState(false);
   const [force, setForce] = useState(false);
   const [armed, setArmed] = useState(false);
-  const [issues, setIssues] = useState<GateIssueDto[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [issues, setIssues] = useState<GateIssueDto[] | null>(initialIssues);
+  const [error, setError] = useState<string | null>(initialError);
 
   const busyRef = useRef(false);
 
@@ -285,6 +290,8 @@ export function DeleteRefDialog({
               onChange={(event) => {
                 setForce(event.target.checked);
                 setArmed(false);
+                setError(null);
+                setIssues(null);
               }}
             />
             {t("repository.forceDeleteBranchLabel")}

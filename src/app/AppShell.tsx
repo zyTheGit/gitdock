@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useCallback, useEffect, useSyncExternalStore } from "react";
 import { AppDialogs } from "./AppDialogs";
 import type { AppShellProps } from "./appShellTypes";
 import { ContextBar } from "./ContextBar";
@@ -22,7 +22,6 @@ import {
   type OperationNoticeAction,
 } from "./operationNotice";
 import { normalizeRepositoryPath } from "../features/repository/repositoryEntries";
-import { FetchPruneDialog } from "../features/repository/FetchPruneDialog";
 import { PushUpstreamDialog } from "../features/repository/PushUpstreamDialog";
 import { useI18n } from "../i18n";
 import { PaneSplitter } from "../shared/PaneSplitter";
@@ -110,7 +109,6 @@ export function AppShell({
   actions,
 }: AppShellProps) {
   const { t } = useI18n();
-  const [pruneOpen, setPruneOpen] = useState(false);
   const { repo, info, settings, workspace, busy, opening, error, diagnostic, toast, setToast, setError, setDiagnostic, setSettings } =
     session;
   const {
@@ -127,7 +125,6 @@ export function AppShell({
   const bindings = useBindings();
   const updateVersion = pendingUpdate(updateState)?.latest_version ?? null;
   const repoPath = repo?.path ?? null;
-  useEffect(() => setPruneOpen(false), [repoPath]);
   bindOperationNoticeRepo(repoPath, tabs.activeId);
   const noticeSnapshot = useSyncExternalStore(
     subscribeOperationNotice,
@@ -205,7 +202,6 @@ export function AppShell({
     repo,
     headLabel,
     remote,
-    onFetchPrune: () => setPruneOpen(true),
     info,
     settings,
     fontScale: zoom.fontScale,
@@ -412,13 +408,6 @@ export function AppShell({
         terminalShortcut={displaySpec(bindings["terminal.toggle"])}
       />
       <StatusBar {...statusBarProps} />
-      {pruneOpen && (
-        <FetchPruneDialog
-          remote={remote.selectedRemote ?? undefined}
-          onCancel={() => setPruneOpen(false)}
-          onMutated={stagingMutated}
-        />
-      )}
       {remote.upstream && (
         <PushUpstreamDialog
           branch={remote.upstream.branch}

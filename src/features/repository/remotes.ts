@@ -21,6 +21,22 @@ export function remoteNamesFromRefs(refs: RefDto[]): string[] {
   return [...names].sort();
 }
 
+/** 分支 `branch` 在各远程上的本地跟踪引用 OID 映射（remote → oid）；不存在的远程不列入。 */
+export function remoteTrackingOids(refs: RefDto[], branch: string): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const ref of refs) {
+    if (ref.kind !== "remote_branch") {
+      continue;
+    }
+    const slash = ref.short_name.indexOf("/");
+    if (slash <= 0 || ref.short_name.slice(slash + 1) !== branch) {
+      continue;
+    }
+    map[ref.short_name.slice(0, slash)] = ref.target_oid;
+  }
+  return map;
+}
+
 /** 缺省 remote：有 origin 用 origin；唯一远程用它；多远程且无 origin 返回 null（要求用户选择）。 */
 export function defaultRemote(remotes: string[]): string | null {
   if (remotes.includes("origin")) {

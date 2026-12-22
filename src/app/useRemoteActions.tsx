@@ -5,6 +5,7 @@ import {
   writeOutcomeNotice,
 } from "./operationNotice";
 import { useConfiguredRemotes } from "../features/repository/useConfiguredRemotes";
+import { autoPushRemote } from "./quickActionPolicy";
 import { errorText, issueText, outcomeText } from "../shared/error";
 import { ipc } from "../shared/ipc";
 import type {
@@ -54,7 +55,7 @@ export interface RemoteActions {
   setSelectedRemote: (remote: string | null) => void;
 }
 
-/** fetch / pull / push 的直执入口（ADR 0010）；唯一例外是 push 缺上游时转入确认框（ADR-0028）。 */
+/** fetch / fetch_prune / pull / push 的直执入口（ADR 0010 / ADR 0045）；唯一例外是 push 缺上游且无法确定目标时转入确认框（ADR-0028）。 */
 export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteActionsParams) {
   const [busy, setBusy] = useState<RemoteSyncKind | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -129,26 +130,43 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
     ) => {
       for (const step of steps) {
         setBusy(step.kind);
-        const request: WriteRequest = {
+        let request: WriteRequest = {
           kind: step.kind,
           pull_mode: step.kind === "pull" ? step.pullMode ?? "ff_only" : undefined,
           remote: selectedRemote ?? undefined,
         };
-        const gate = await ipc.validateWrite(request);
+        let gate = await ipc.validateWrite(request);
         if (repoPathRef.current !== requestedRepoPath) {
           return;
         }
         if (!gate.ok) {
-          // 首次推送（ADR-0028）：不报死错误，改为确认「设置上游并推送」。
+          // 首次推送（ADR-0028 / ADR-0045）：远程唯一或用户已选定远程时内部直接 push -u，
+          // 只有多远程且无法确定目标时才弹确认框让用户选择。
           const prompt = step.kind === "push" ? upstreamPrompt(gate.issues) : null;
           if (prompt) {
-            setUpstream(prompt);
+            const auto = selectedRemote
+              ? { auto: true as const, remote: selectedRemote }
+              : autoPushRemote(prompt.remotes);
+            if (!auto.auto) {
+              setUpstream(prompt);
+              return;
+            }
+            request = {
+              kind: "push_set_upstream",
+              branch: prompt.branch,
+              ...(auto.remote ? { remote: auto.remote } : {}),
+            };
+            gate = await ipc.validateWrite(request);
+            if (repoPathRef.current !== requestedRepoPath) {
+              return;
+            }
+          }
+          if (!gate.ok) {
+            const message = gate.issues.map(issueText).join("\n");
+            setError(message);
+            publishOperationNotice(writeErrorNotice(request.kind, message), requestedRepoPath);
             return;
           }
-          const message = gate.issues.map(issueText).join("\n");
-          setError(message);
-          publishOperationNotice(writeErrorNotice(step.kind, message), requestedRepoPath);
-          return;
         }
         const outcome = await ipc.executeWrite(request);
         if (repoPathRef.current !== requestedRepoPath) {
@@ -158,12 +176,12 @@ export function useRemoteActions({ repo, writeDisabled, onMutated }: UseRemoteAc
           const message = outcomeText(outcome);
           setError(message);
           publishOperationNotice(
-            writeOutcomeNotice(step.kind, outcome, { summary: message }),
+            writeOutcomeNotice(request.kind, outcome, { summary: message }),
             requestedRepoPath,
           );
           return;
         }
-        publishOperationNotice(writeOutcomeNotice(step.kind, outcome), requestedRepoPath);
+        publishOperationNotice(writeOutcomeNotice(request.kind, outcome), requestedRepoPath);
         await onMutated(outcomeText(outcome));
       }
     },

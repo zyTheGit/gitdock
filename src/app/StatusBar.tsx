@@ -17,7 +17,6 @@ export interface StatusBarProps {
   headLabel: string;
   /** 当前仓库远程操作状态；左下角分支同步菜单与顶栏/图谱不再重复入口。 */
   remote: ReturnType<typeof useRemoteActions>;
-  onFetchPrune: () => void;
   info: AppInfoDto | null;
   settings: SettingsDto | null;
   fontScale: number;
@@ -74,7 +73,6 @@ export function StatusBar({
   repo,
   headLabel,
   remote,
-  onFetchPrune,
   info,
   settings,
   fontScale,
@@ -121,7 +119,7 @@ export function StatusBar({
         </button>
         {repo ? (
           <>
-            <StatusBarSync headLabel={headLabel} remote={remote} onFetchPrune={onFetchPrune} />
+            <StatusBarSync headLabel={headLabel} remote={remote} />
             {busy && <span className="sb-item sb-busy">{t("shell.busy")}</span>}
           </>
         ) : (

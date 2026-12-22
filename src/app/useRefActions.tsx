@@ -5,10 +5,14 @@ import { CreateTagDialog } from "../features/repository/CreateTagDialog";
 import { DeleteRefDialog, type DeleteKind } from "../features/repository/DeleteRefDialog";
 import { ForcePushDialog } from "../features/repository/ForcePushDialog";
 import { PushTagDialog } from "../features/repository/PushTagDialog";
+import { PushUpstreamDialog } from "../features/repository/PushUpstreamDialog";
+import { remoteTrackingOids, suggestedLocalBranch } from "../features/repository/remotes";
 import { RemoteManagerDialog } from "../features/repository/RemoteManagerDialog";
 import { RenameBranchDialog } from "../features/repository/RenameBranchDialog";
 import { useConfiguredRemotes } from "../features/repository/useConfiguredRemotes";
-import type { CommitSummaryDto, RefDto, RepoStateDto } from "../shared/types";
+import { autoPushRemote } from "./quickActionPolicy";
+import { publishDirectFailure, useDirectWrite } from "./useDirectWrite";
+import type { CommitSummaryDto, GateIssueDto, RefDto, RepoStateDto, WriteRequest } from "../shared/types";
 
 interface UseRefActionsParams {
   repo: RepoStateDto | null;
@@ -25,6 +29,9 @@ interface DeleteTarget {
   remoteOnly?: boolean;
   /** 远程删除的目标 remote；缺省由后端按 origin → 唯一 remote 解析。 */
   remoteName?: string;
+  /** 安全删除被拒/失败后回退到确认框时预填的问题与错误。 */
+  issues?: GateIssueDto[] | null;
+  error?: string | null;
 }
 
 function parseRemoteBranch(ref: RefDto): { remote: string; branch: string } | null {
@@ -60,6 +67,7 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
   const [checkoutRemote, setCheckoutRemote] = useState<string | null>(null);
   const [pushTag, setPushTag] = useState<string | null>(null);
   const [forcePushBranch, setForcePushBranch] = useState<RefDto | null>(null);
+  const [pushBranchPrompt, setPushBranchPrompt] = useState<string | null>(null);
   const [manageRemotesOpen, setManageRemotesOpen] = useState(false);
 
   const repoPath = repo?.path ?? null;
@@ -73,10 +81,12 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     setCheckoutRemote(null);
     setPushTag(null);
     setForcePushBranch(null);
+    setPushBranchPrompt(null);
     setManageRemotesOpen(false);
   }, [repoPath]);
 
   const available = Boolean(repo) && !writeDisabled;
+  const directWrite = useDirectWrite(onMutated);
   const localBranches = useMemo(
     () =>
       (repo?.refs ?? [])
@@ -89,22 +99,8 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
   const remoteNames = configured.names;
   // 安全强推的期望值来源：本地远程跟踪引用（ADR-0043）。
   const forceTrackingOids = useMemo(() => {
-    const map: Record<string, string> = {};
     const branch = forcePushBranch?.short_name;
-    if (!branch) {
-      return map;
-    }
-    const suffix = `/${branch}`;
-    for (const ref of repo?.refs ?? []) {
-      if (ref.kind !== "remote_branch" || !ref.short_name.endsWith(suffix)) {
-        continue;
-      }
-      const remote = ref.short_name.slice(0, -suffix.length);
-      if (remote) {
-        map[remote] = ref.target_oid;
-      }
-    }
-    return map;
+    return branch ? remoteTrackingOids(repo?.refs ?? [], branch) : {};
   }, [forcePushBranch, repo?.refs]);
   const forcePushUpstream = forcePushBranch?.upstream;
   const forcePushInitialRemote = forcePushUpstream?.includes("/")
@@ -131,7 +127,12 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
       if (!oid) {
         return;
       }
-      setCreateBranchStart({ oid, shortOid: oid.slice(0, 7), branchLabel: branch.short_name });
+      setCreateBranchStart({
+        oid,
+        shortOid: oid.slice(0, 7),
+        branchLabel: branch.short_name,
+        checkout: true,
+      });
       setCreateBranchOpen(true);
     },
     [available],
@@ -157,13 +158,21 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     [available],
   );
 
+  /** 删除本地分支（ADR-0045）：安全删除无影响时直执；仅未完全合并被拒时回退确认框提供强制删除。 */
   const openDeleteBranch = useCallback(
     (name: string) => {
-      if (available) {
-        setDeleteTarget({ kind: "delete_branch", name });
+      if (!available) {
+        return;
       }
+      void directWrite({ kind: "delete_branch", branch: name }).then((result) => {
+        if (result.status === "failed") {
+          setDeleteTarget({ kind: "delete_branch", name, error: result.message });
+          return;
+        }
+        publishDirectFailure("delete_branch", result);
+      });
     },
-    [available],
+    [available, directWrite],
   );
 
   const openDeleteBranchRemote = useCallback(
@@ -212,23 +221,53 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     [available],
   );
 
-  /** 远程分支短名（`origin/feat-a`）：检出为本地跟踪分支前先确认（ADR-0028）。 */
+  /** 远程分支检出处（ADR-0028 / ADR-0045）：预填本地名可用且 Gate 无 warning 时直执；
+   * 本地同名分支已存在或工作区改动与目标路径重叠时打开确认框。 */
   const openCheckoutRemote = useCallback(
     (remoteBranch: string) => {
-      if (available) {
-        setCheckoutRemote(remoteBranch);
+      if (!available) {
+        return;
       }
+      const suggested = suggestedLocalBranch(remoteBranch);
+      if (!suggested || localBranches.includes(suggested)) {
+        setCheckoutRemote(remoteBranch);
+        return;
+      }
+      const request: WriteRequest = {
+        kind: "checkout_remote_branch",
+        branch: remoteBranch,
+        new_name: suggested,
+      };
+      void directWrite(request, { confirmOnWarnings: true }).then((result) => {
+        if (result.status === "confirm") {
+          setCheckoutRemote(remoteBranch);
+          return;
+        }
+        publishDirectFailure("checkout_remote_branch", result);
+      });
     },
-    [available],
+    [available, directWrite, localBranches],
   );
 
+  /** 推送标签：远程唯一时直执；多远程才打开选择确认框（ADR-0041 / ADR-0045）。 */
   const openPushTag = useCallback(
     (tag: string) => {
-      if (available) {
-        setPushTag(tag);
+      if (!available) {
+        return;
       }
+      const auto = autoPushRemote(remoteNames);
+      if (!auto.auto) {
+        setPushTag(tag);
+        return;
+      }
+      const request: WriteRequest = {
+        kind: "push_tag",
+        branch: tag,
+        ...(auto.remote ? { remote: auto.remote } : {}),
+      };
+      void directWrite(request).then((result) => publishDirectFailure("push_tag", result));
     },
-    [available],
+    [available, directWrite, remoteNames],
   );
 
   const openForcePush = useCallback(
@@ -238,6 +277,33 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
       }
     },
     [available],
+  );
+
+  /** 推送指定分支（ADR-0046）：有上游直接推；无上游按远程唯一直执或弹选择框，全程不切换分支。 */
+  const openPushBranch = useCallback(
+    (branch: RefDto) => {
+      if (!available) {
+        return;
+      }
+      const name = branch.short_name;
+      if (branch.upstream) {
+        const request: WriteRequest = { kind: "push_branch", branch: name };
+        void directWrite(request).then((result) => publishDirectFailure("push_branch", result));
+        return;
+      }
+      const auto = autoPushRemote(remoteNames);
+      if (!auto.auto) {
+        setPushBranchPrompt(name);
+        return;
+      }
+      const request: WriteRequest = {
+        kind: "push_branch",
+        branch: name,
+        ...(auto.remote ? { remote: auto.remote } : {}),
+      };
+      void directWrite(request).then((result) => publishDirectFailure("push_branch", result));
+    },
+    [available, directWrite, remoteNames],
   );
 
   const openManageRemotes = useCallback(() => {
@@ -278,6 +344,8 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
           remote={deleteTarget.remote}
           remoteOnly={deleteTarget.remoteOnly}
           remoteName={deleteTarget.remoteName}
+          initialIssues={deleteTarget.issues}
+          initialError={deleteTarget.error}
           onCancel={() => setDeleteTarget(null)}
           onMutated={onMutated}
         />
@@ -308,6 +376,15 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
           onMutated={onMutated}
         />
       )}
+      {repo && pushBranchPrompt !== null && (
+        <PushUpstreamDialog
+          kind="push_branch"
+          branch={pushBranchPrompt}
+          remotes={remoteNames}
+          onCancel={() => setPushBranchPrompt(null)}
+          onMutated={onMutated}
+        />
+      )}
       {repo && manageRemotesOpen && (
         <RemoteManagerDialog
           onClose={() => setManageRemotesOpen(false)}
@@ -329,6 +406,7 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
     openPushTag,
     openManageRemotes,
     openForcePush,
+    openPushBranch,
     menuActions: {
       onNewBranch: openCreateBranch,
       onCreateBranchFromRef: openCreateBranchFromRef,
@@ -341,6 +419,7 @@ export function useRefActions({ repo, writeDisabled, onMutated }: UseRefActionsP
       onDeleteRemoteBranch: openDeleteRemoteBranch,
       onPushTag: (tag: RefDto) => openPushTag(tag.short_name),
       onForcePush: openForcePush,
+      onPushBranch: openPushBranch,
     },
     dialogs,
   };

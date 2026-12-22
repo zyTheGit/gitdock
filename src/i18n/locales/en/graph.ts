@@ -66,11 +66,6 @@ const graph = {
   fetchMenuTitle: "Fetch: update remote-tracking branches or prune deleted remote refs",
   fetchPrune: "Fetch & prune",
   fetchPruneTitle: "git fetch --prune: update remote-tracking branches and drop deleted ones",
-  fetchPruneTarget: "All remote-tracking refs (--prune)",
-  fetchPruneHint:
-    "Runs git fetch --prune: updates remote-tracking refs and removes local origin/* refs for branches deleted on the remote; local branches are not deleted.",
-  fetchPruneConfirm: "Fetch & prune",
-  fetchPruning: "Pruning…",
   pullMenuAria: "Pull options",
   pullMenuTitle: "Pull: sync the current branch with fast-forward-only or merge",
   pullFfOnlyOption: "Pull (ff-only)",

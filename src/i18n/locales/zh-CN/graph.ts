@@ -65,11 +65,6 @@ const graph = {
   fetchMenuTitle: "Fetch：更新远程跟踪分支，或清理远端已删除引用",
   fetchPrune: "Fetch 并清理",
   fetchPruneTitle: "git fetch --prune：更新远程跟踪分支并清理远端已删除的分支",
-  fetchPruneTarget: "所有远程跟踪引用（--prune）",
-  fetchPruneHint:
-    "将执行 git fetch --prune：更新远程跟踪引用，并清理远端已删除分支的本地 origin/* 引用；不会删除本地分支。",
-  fetchPruneConfirm: "Fetch 并清理",
-  fetchPruning: "清理中…",
   pullMenuAria: "Pull 选项",
   pullMenuTitle: "Pull：选择仅快进或合并方式同步当前分支",
   pullFfOnlyOption: "Pull（ff-only）",

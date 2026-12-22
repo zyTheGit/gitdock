@@ -172,7 +172,7 @@ test("write-flow ref lock rejects same-tick reentry and releases only its owner"
   assert.equal(typeof acquireWriteFlowLock(lock), "symbol");
 });
 
-test("shouldSkipWriteConfirm skips only clean switch_branch, continue_operation, and single non-merge revert", () => {
+test("shouldSkipWriteConfirm skips only clean switch_branch, continue_operation, and single non-merge revert/cherry-pick", () => {
   const cleanGate = {
     ok: true,
     issues: [],
@@ -189,6 +189,19 @@ test("shouldSkipWriteConfirm skips only clean switch_branch, continue_operation,
   assert.equal(shouldSkipWriteConfirm("revert", cleanGate, true), false);
   assert.equal(
     shouldSkipWriteConfirm("revert", { ...cleanGate, is_merge_commit: true }, false),
+    false,
+  );
+  assert.equal(shouldSkipWriteConfirm("cherry_pick", cleanGate, false), true);
+  assert.equal(shouldSkipWriteConfirm("cherry_pick", cleanGate, true), false);
+  assert.equal(
+    shouldSkipWriteConfirm("cherry_pick", { ...cleanGate, is_merge_commit: true }, false),
+    false,
+  );
+  assert.equal(
+    shouldSkipWriteConfirm("cherry_pick", {
+      ...cleanGate,
+      warnings: [{ code: "worktree_dirty", message: "dirty" }],
+    }),
     false,
   );
 
@@ -215,7 +228,7 @@ test("shouldSkipWriteConfirm skips only clean switch_branch, continue_operation,
     }),
     false,
   );
-  for (const kind of ["cherry_pick", "merge", "rebase", "abort_operation", "skip_operation"]) {
+  for (const kind of ["merge", "rebase", "abort_operation", "skip_operation"]) {
     assert.equal(shouldSkipWriteConfirm(kind, cleanGate), false);
   }
 });
