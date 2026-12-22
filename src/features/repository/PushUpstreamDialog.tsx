@@ -6,8 +6,10 @@ import { defaultRemote } from "./remotes";
 import type { WriteRequest } from "../../shared/types";
 
 interface PushUpstreamDialogProps {
-  /** 当前检出的本地分支。 */
+  /** 待推送的本地分支；不要求是当前检出分支（右键推送复用）。 */
   branch: string;
+  /** push_set_upstream = 首次推送当前分支；push_branch = 任意本地分支首次推送（ADR-0046）。 */
+  kind?: "push_set_upstream" | "push_branch";
   /** 仓库已配置的 remote 名（来自 Gate 的配置探测）。 */
   remotes: string[];
   onCancel: () => void;
@@ -21,6 +23,7 @@ interface PushUpstreamDialogProps {
  */
 export function PushUpstreamDialog({
   branch,
+  kind = "push_set_upstream",
   remotes,
   onCancel,
   onMutated,
@@ -33,7 +36,7 @@ export function PushUpstreamDialog({
   const needsPick = remotes.length > 1 || selected === null;
 
   const request: WriteRequest | null = selected
-    ? { kind: "push_set_upstream", branch, remote: selected }
+    ? { kind, branch, remote: selected }
     : null;
 
   return (

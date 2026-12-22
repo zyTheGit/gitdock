@@ -22,6 +22,8 @@ export interface BranchMenuActions {
   hasHead: boolean;
   /** 本地缓存里存在 origin/<branch> 远程跟踪引用；决定「删除本地和远程分支」是否可用。 */
   hasRemoteTracking: boolean;
+  /** 本地缓存里存在任意远程的 <remote>/<branch> 跟踪引用；决定当前分支菜单是否显示「安全强推」。 */
+  hasAnyRemoteTracking: boolean;
   onSwitchBranch: (branch: RefDto) => void;
   onCreateBranchFromRef: (branch: RefDto) => void;
   onFilterGraph: (ref: RefDto) => void;
@@ -34,6 +36,8 @@ export interface BranchMenuActions {
   onDeleteBranchRemote: (name: string) => void;
   /** 当前分支的安全强推（ADR-0043；仅当前本地分支可用）。 */
   onForcePush: (branch: RefDto) => void;
+  /** 推送指定本地分支（不切换当前分支，ADR-0046）；无上游时首次推送并建立上游。 */
+  onPushBranch: (branch: RefDto) => void;
   onMergeBranch: (shortName: string) => void;
   onRebaseBranch: (shortName: string) => void;
   /** 远程分支菜单「检出为本地分支…」（ADR-0028）。 */
@@ -57,6 +61,11 @@ export function branchMenuItems(branch: RefDto, actions: BranchMenuActions): Men
       label: i18next.t("repository.branchMenuCreateBranchFrom"),
       disabled: actions.writeDisabled || !(branch.commit_oid ?? branch.target_oid),
       onSelect: () => actions.onCreateBranchFromRef(branch),
+    },
+    {
+      label: i18next.t("repository.branchMenuPush"),
+      disabled: actions.writeDisabled,
+      onSelect: () => actions.onPushBranch(branch),
     },
     {
       label: i18next.t("repository.branchMenuEditDescription"),
@@ -86,7 +95,7 @@ export function branchMenuItems(branch: RefDto, actions: BranchMenuActions): Men
       disabled: actions.writeDisabled || branch.is_head,
       onSelect: () => actions.onRebaseBranch(branch.short_name),
     },
-    ...(branch.is_head
+    ...(branch.is_head && (branch.upstream || actions.hasAnyRemoteTracking)
       ? [
           {
             label: i18next.t("repository.branchMenuForcePush"),

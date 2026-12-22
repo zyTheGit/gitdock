@@ -47,7 +47,7 @@ pub(crate) fn remote_failure(
             "远端有本地没有的提交，pull --ff-only 无法快进；请先 fetch，并在终端 merge/rebase（批次 5）",
             "errors.outcomePullNotFastForward",
         )),
-        WriteKind::Push | WriteKind::PushSetUpstream
+        WriteKind::Push | WriteKind::PushSetUpstream | WriteKind::PushBranch
             if lower.contains("non-fast-forward")
                 || lower.contains("failed to push some refs")
                 || lower.contains("rejected") =>

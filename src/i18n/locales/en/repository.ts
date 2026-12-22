@@ -33,6 +33,7 @@ const repository = {
   branchMenuDeleteRemote: "Delete local & remote branch",
   branchMenuDeleteRemoteOnly: "Delete remote branch",
   branchMenuForcePush: "Safe force push (force-with-lease)…",
+  branchMenuPush: "Push branch",
   branchMenuCheckoutRemote: "Check out as local branch…",
   syncAhead: "{{n}} commits ahead of upstream",
   syncAheadWithUpstream: "{{n}} commits ahead of {{upstream}}",
@@ -43,8 +44,9 @@ const repository = {
   branchNameLabel: "Branch name",
   branchNamePlaceholder: "e.g. feature/login",
   branchStartCommit: "Starting commit: {{oid}}",
-  branchStartBranch: "Starting branch: {{branch}} ({{oid}}); stays on current branch",
+  branchStartBranch: "Starting branch: {{branch}} ({{oid}})",
   branchStartHead: "Starting point: current HEAD",
+  branchCheckoutAfterCreate: "Switch to the new branch after creating",
   noStartPoint: "No commit is available as a starting point",
   branchCreating: "Creating…",
 
@@ -71,9 +73,9 @@ const repository = {
   checkoutRemoteBusy: "Checking out…",
   pushUpstreamTitle: "First push and set upstream",
   pushUpstreamHint:
-    "Branch {{branch}} has no upstream; confirming runs git push -u {{remote}} {{branch}} and sets up tracking.",
+    "Local branch {{branch}} has no upstream; confirming runs git push -u {{remote}} {{branch}} and sets up tracking.",
   pushUpstreamHintPick:
-    "Branch {{branch}} has no upstream; choose the push remote, then confirming runs git push -u and sets up tracking.",
+    "Local branch {{branch}} has no upstream; choose the push remote, then confirming runs git push -u and sets up tracking.",
   pushUpstreamWarning:
     "The push creates or updates the same-name branch on the remote; this app does not provide force push.",
   pushUpstreamAmbiguous:

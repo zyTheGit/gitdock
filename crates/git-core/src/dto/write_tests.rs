@@ -149,6 +149,24 @@ fn hunk_request_round_trips_path_and_index() {
 }
 
 #[test]
+fn branch_checkout_and_push_branch_kinds_round_trip() {
+    // 创建并切换（ADR-0046）与指定分支推送（ADR-0046）：复用 branch 字段，不新增请求字段。
+    for (kind, text) in [
+        (WriteKind::CreateBranchCheckout, "create_branch_checkout"),
+        (WriteKind::PushBranch, "push_branch"),
+    ] {
+        let payload = format!(r#"{{"kind":"{text}","branch":"feat"}}"#);
+        let request: WriteRequest =
+            serde_json::from_str(&payload).expect("新 kind 请求应可反序列化");
+        assert_eq!(request.kind, kind);
+        assert_eq!(request.branch.as_deref(), Some("feat"));
+        let json = serde_json::to_string(&request).expect("序列化");
+        assert!(json.contains(&format!(r#""kind":"{text}""#)), "{json}");
+        assert!(json.contains(r#""branch":"feat""#), "{json}");
+    }
+}
+
+#[test]
 fn remote_sync_kinds_round_trip_remote_field() {
     // 远程同步增强（ADR-0028）：四个新 kind + 可选 remote 字段。
     for (kind, text) in [

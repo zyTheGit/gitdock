@@ -22,6 +22,8 @@ pub enum WriteKind {
     CreateCommit,
     AmendCommit,
     CreateBranch,
+    /// 创建本地分支并立即切换到新分支：`git switch --no-guess -c <name> [<start>]`（ADR-0046）。
+    CreateBranchCheckout,
     DeleteBranch,
     DeleteBranchRemote,
     RenameBranch,
@@ -36,6 +38,9 @@ pub enum WriteKind {
     Fetch,
     Pull,
     Push,
+    /// 推送指定本地分支到远程但不切换当前分支：有上游按上游目标推送，无上游则
+    /// `git push -u <remote> refs/heads/<branch>` 首次推送并建立上游（ADR-0046）。
+    PushBranch,
     Merge,
     Rebase,
     /// 丢弃所选路径的未暂存改动；未跟踪路径按删除处理（ADR-0026）。

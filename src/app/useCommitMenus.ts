@@ -1,5 +1,6 @@
 import { rowMenuItems, type CommitMenuActions } from "../features/graph/menus";
 import { branchMenuItems, tagMenuItems } from "../features/repository/branchMenus";
+import { remoteTrackingOids } from "../features/repository/remotes";
 import { useConfiguredRemotes } from "../features/repository/useConfiguredRemotes";
 import type { CommitSummaryDto, RefDto, RepoStateDto } from "../shared/types";
 import type { ActionExecutor } from "./useActionCatalog";
@@ -39,6 +40,7 @@ interface UseCommitMenusParams {
   onDeleteBranch: (shortName: string) => void;
   onDeleteBranchRemote: (name: string) => void;
   onForcePush: (branch: RefDto) => void;
+  onPushBranch: (branch: RefDto) => void;
   onCheckoutRemote: (branch: RefDto) => void;
   onDeleteRemoteBranch: (branch: RefDto) => void;
   onCreateBranchFromRef: (branch: RefDto) => void;
@@ -69,6 +71,7 @@ export function useCommitMenus({
   onDeleteBranch,
   onDeleteBranchRemote,
   onForcePush,
+  onPushBranch,
   onCheckoutRemote,
   onDeleteRemoteBranch,
   onCreateBranchFromRef,
@@ -129,6 +132,10 @@ export function useCommitMenus({
             ref.kind === "remote_branch" &&
             ref.short_name === `origin/${branchMenu.branch.short_name}`,
         ) ?? false,
+        hasAnyRemoteTracking:
+          Object.keys(
+            remoteTrackingOids(repo?.refs ?? [], branchMenu.branch.short_name),
+          ).length > 0,
         onEditDescription,
         onSwitchBranch: (branch) =>
           execute("refs:switchBranch", { kind: "ref", ref: branch }),
@@ -145,6 +152,7 @@ export function useCommitMenus({
         onDeleteBranch,
         onDeleteBranchRemote,
         onForcePush,
+        onPushBranch,
         onCheckoutRemote,
         onDeleteRemoteBranch,
         onMergeBranch,

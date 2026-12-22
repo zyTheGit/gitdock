@@ -47,6 +47,8 @@ function writeLabel(kind: WriteKind): string {
       return i18next.t("write.labelAmendCommit");
     case "create_branch":
       return i18next.t("write.labelCreateBranch");
+    case "create_branch_checkout":
+      return i18next.t("write.labelCreateBranchCheckout");
     case "delete_branch":
       return i18next.t("write.labelDeleteBranch");
     case "delete_branch_remote":
@@ -75,6 +77,8 @@ function writeLabel(kind: WriteKind): string {
       return i18next.t("write.labelPull");
     case "push":
       return i18next.t("write.labelPush");
+    case "push_branch":
+      return i18next.t("write.labelPushBranch");
     case "checkout_remote_branch":
       return i18next.t("write.labelCheckoutRemoteBranch");
     case "push_set_upstream":

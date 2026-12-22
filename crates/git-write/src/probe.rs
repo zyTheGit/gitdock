@@ -209,6 +209,38 @@ impl GitWriteModule {
         Ok((!oid.is_empty()).then_some(oid))
     }
 
+    /// 任意本地分支的上游配置（ADR-0046）：`branch.<name>.remote` + `branch.<name>.merge`
+    ///（merge 必须指向 `refs/heads/...`）；无上游或上游为本地 `.` 时返回 None。
+    pub(crate) fn branch_upstream(&self, branch: &str) -> Result<Option<(String, String)>> {
+        if branch.is_empty() || branch.starts_with('-') || branch.chars().any(char::is_control) {
+            return Ok(None);
+        }
+        let remote = self.config_get(&format!("branch.{branch}.remote"))?;
+        let merge = self.config_get(&format!("branch.{branch}.merge"))?;
+        let (Some(remote), Some(merge)) = (remote, merge) else {
+            return Ok(None);
+        };
+        if remote == "." || remote.is_empty() {
+            return Ok(None);
+        }
+        let Some(dest) = merge.strip_prefix("refs/heads/") else {
+            return Ok(None);
+        };
+        if !crate::remote::is_safe_name(&remote) || !crate::remote::is_safe_name(dest) {
+            return Ok(None);
+        }
+        Ok(Some((remote, dest.to_owned())))
+    }
+
+    fn config_get(&self, key: &str) -> Result<Option<String>> {
+        let output = self.run_readonly(&["config", "--get", key])?;
+        if !output.status.success() {
+            return Ok(None);
+        }
+        let value = text(&output.stdout).trim().to_owned();
+        Ok((!value.is_empty()).then_some(value))
+    }
+
     /// 当前分支上游引用（如 `origin/main`）；无 upstream 时返回 None。
     pub(crate) fn upstream(&self) -> Result<Option<String>> {
         let output =

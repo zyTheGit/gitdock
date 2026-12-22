@@ -18,6 +18,8 @@ export interface CreateBranchStart {
   shortOid: string;
   /** 起点分支名（本地或远程）；右键分支创建时展示。 */
   branchLabel?: string;
+  /** 分支右键入口默认创建后切换到新分支（ADR-0046）。 */
+  checkout?: boolean;
 }
 
 interface CreateBranchDialogProps {
@@ -36,6 +38,7 @@ export function CreateBranchDialog({
 }: CreateBranchDialogProps) {
   const { t } = useI18n();
   const [name, setName] = useState("");
+  const [checkout, setCheckout] = useState(Boolean(start?.checkout));
   const [busy, setBusy] = useState(false);
   const [issues, setIssues] = useState<GateIssueDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,8 +57,13 @@ export function CreateBranchDialog({
     setBusy(true);
     setError(null);
     setIssues(null);
+    const kind = checkout ? "create_branch_checkout" : "create_branch";
     try {
-      const request: WriteRequest = { kind: "create_branch", branch, oid: start?.oid };
+      const request: WriteRequest = {
+        kind,
+        branch,
+        oid: start?.oid,
+      };
       const gate = await ipc.validateWrite(request);
       if (captureOperationNoticeRepoPath() !== requestedRepoPath) {
         return;
@@ -63,7 +71,7 @@ export function CreateBranchDialog({
       if (!gate.ok) {
         const message = gate.issues.map(issueText).join("\n");
         setIssues(gate.issues);
-        publishOperationNotice(writeErrorNotice("create_branch", message), requestedRepoPath);
+        publishOperationNotice(writeErrorNotice(kind, message), requestedRepoPath);
         return;
       }
       const outcome = await ipc.executeWrite(request);
@@ -74,12 +82,12 @@ export function CreateBranchDialog({
         const message = outcomeText(outcome);
         setError(message);
         publishOperationNotice(
-          writeOutcomeNotice("create_branch", outcome, { summary: message }),
+          writeOutcomeNotice(kind, outcome, { summary: message }),
           requestedRepoPath,
         );
         return;
       }
-      publishOperationNotice(writeOutcomeNotice("create_branch", outcome), requestedRepoPath);
+      publishOperationNotice(writeOutcomeNotice(kind, outcome), requestedRepoPath);
       await onMutated(outcomeText(outcome));
       if (captureOperationNoticeRepoPath() === requestedRepoPath) {
         onCancel();
@@ -88,13 +96,13 @@ export function CreateBranchDialog({
       if (captureOperationNoticeRepoPath() === requestedRepoPath) {
         const message = errorText(err);
         setError(message);
-        publishOperationNotice(writeErrorNotice("create_branch", message), requestedRepoPath);
+        publishOperationNotice(writeErrorNotice(kind, message), requestedRepoPath);
       }
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [name, onCancel, onMutated, start?.oid]);
+  }, [checkout, name, onCancel, onMutated, start?.oid]);
 
   const shortStart = start?.shortOid ?? "";
   const canSubmit = name.trim().length > 0 && (start !== null || hasHead) && !busy;
@@ -143,6 +151,15 @@ export function CreateBranchDialog({
         {!hasHead && start === null && (
           <p className="danger-text confirm-hint">{t("repository.noStartPoint")}</p>
         )}
+        <label className="confirm-check">
+          <input
+            type="checkbox"
+            checked={checkout}
+            disabled={busy}
+            onChange={(event) => setCheckout(event.target.checked)}
+          />
+          {t("repository.branchCheckoutAfterCreate")}
+        </label>
         {issues && (
           <GateReportView gate={null} gateError={null} validating={false} issues={issues} />
         )}

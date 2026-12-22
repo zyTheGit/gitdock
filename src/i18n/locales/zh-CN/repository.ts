@@ -33,6 +33,7 @@ const repository = {
   branchMenuDeleteRemote: "删除本地和远程分支",
   branchMenuDeleteRemoteOnly: "删除远程分支",
   branchMenuForcePush: "安全强推（force-with-lease）…",
+  branchMenuPush: "推送分支",
   branchMenuCheckoutRemote: "检出为本地分支…",
   syncAhead: "领先上游 {{n}} 个提交",
   syncAheadWithUpstream: "领先 {{upstream}} {{n}} 个提交",
@@ -43,8 +44,9 @@ const repository = {
   branchNameLabel: "分支名",
   branchNamePlaceholder: "例如 feature/login",
   branchStartCommit: "起点提交：{{oid}}",
-  branchStartBranch: "起点分支：{{branch}}（{{oid}}），创建后不切换当前分支",
+  branchStartBranch: "起点分支：{{branch}}（{{oid}}）",
   branchStartHead: "起点：当前 HEAD",
+  branchCheckoutAfterCreate: "创建后切换到新分支",
   noStartPoint: "当前没有可用作起点的提交",
   branchCreating: "创建中…",
 
@@ -70,9 +72,9 @@ const repository = {
   checkoutRemoteBusy: "检出中…",
   pushUpstreamTitle: "首次推送并设置上游",
   pushUpstreamHint:
-    "当前分支 {{branch}} 没有上游；确认后将执行 git push -u {{remote}} {{branch}} 并建立跟踪关系。",
+    "本地分支 {{branch}} 没有上游；确认后将执行 git push -u {{remote}} {{branch}} 并建立跟踪关系。",
   pushUpstreamHintPick:
-    "当前分支 {{branch}} 没有上游；请选择推送远程，确认后将执行 git push -u 并建立跟踪关系。",
+    "本地分支 {{branch}} 没有上游；请选择推送远程，确认后将执行 git push -u 并建立跟踪关系。",
   pushUpstreamWarning: "推送会在远端创建或更新同名分支；本应用不提供 force push。",
   pushUpstreamAmbiguous: "仓库配置了多个远程，请先在下方选择推送目标。",
   pushUpstreamConfirm: "设置上游并推送",

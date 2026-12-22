@@ -168,8 +168,10 @@ const LABEL_KEYS: Partial<Record<WriteKind, string>> = {
   fetch: "write.labelFetch",
   pull: "write.labelPull",
   push: "write.labelPush",
+  push_branch: "write.labelPushBranch",
   rename_branch: "write.labelRenameBranch",
   create_branch: "write.labelCreateBranch",
+  create_branch_checkout: "write.labelCreateBranchCheckout",
   delete_branch: "write.labelDeleteBranch",
   delete_branch_remote: "write.labelDeleteBranchRemote",
   create_tag: "write.labelCreateTag",
@@ -212,7 +214,7 @@ function recoveryActions(
   ) {
     return [{ id: "open-conflicts", label: tLoose("notices.openConflicts"), target: "conflicts" }];
   }
-  if (outcome.status !== "succeeded" && (kind === "pull" || kind === "push")) {
+  if (outcome.status !== "succeeded" && (kind === "pull" || kind === "push" || kind === "push_branch")) {
     return [
       { id: "fetch", label: tLoose("notices.fetch"), target: "remote", operation: "fetch" },
       { id: "pull", label: tLoose("notices.pull"), target: "remote", operation: "pull" },

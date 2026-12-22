@@ -291,6 +291,7 @@ const errors = {
   gateRemoteDetached: "detached HEAD 不支持 pull / push，请先切换本地分支",
   gateRemoteNoUpstream: "当前分支没有上游分支，请先在终端设置 upstream",
   gatePushBranchNotCurrent: "只能为当前检出的分支建立上游；当前分支是 {{current}}，不是 {{branch}}",
+  gatePushBranchRemoteMismatch: "分支 {{branch}} 的上游是 {{upstream}}，不能改推到远程 {{remote}}",
   gatePushUpstreamExists: "分支 {{branch}} 已有上游 {{upstream}}，请直接使用 Push",
   gateRemoteAmbiguous: "仓库配置了多个远程且没有 origin，请显式指定其中一个：{{options}}",
   gateRemoteUnknown: "远程 {{remote}} 未配置；已配置的远程：{{options}}",
@@ -393,6 +394,7 @@ const errors = {
   gateSummaryContinueUnavailable: "无法继续当前操作",
   gateSummaryAbortUnavailable: "无法中止当前操作",
   gateSummaryBranchCreate: "将创建本地分支 {{branch}}",
+  gateSummaryBranchCreateCheckout: "将创建并切换到本地分支 {{branch}}（起点 {{oid}}）",
   gateSummaryBranchDelete: "将删除本地分支 {{branch}}",
   gateSummaryBranchForceDelete: "将强制删除本地分支 {{branch}}，未合并提交会丢失",
   branchForceDelete: "强制删除本地分支 {{branch}}，未合并提交不可恢复",
@@ -409,6 +411,7 @@ const errors = {
   gateSummaryFetch: "将 fetch 远程更新",
   gateSummaryPull: "将 pull --ff-only（{{upstream}}）",
   gateSummaryPush: "将 push 当前分支（{{upstream}}）",
+  gateSummaryPushBranch: "将推送本地分支 {{branch}} 到 {{remote}}/{{dest}}（不切换当前分支）",
   gateSummaryPushForceWithLease:
     "将安全强推（force-with-lease）{{branch}} 到 {{remote}}/{{branch}}；仅当远端仍指向 {{short_oid}} 时才会成功",
   gateSummaryFetchRemote: "将 fetch 远程 {{remote}} 的更新",
@@ -470,6 +473,7 @@ const errors = {
   outcomeSwitchRejected:
     "切换被 Git 拒绝，未执行 stash / reset / clean；请根据诊断信息处理（提交、暂存或在终端处理）后重试",
   outcomeBranchCreated: "已创建本地分支 {{branch}}，图谱已刷新",
+  outcomeBranchCreatedCheckout: "已创建并切换到本地分支 {{branch}}，图谱已刷新",
   outcomeBranchDeleted: "已删除本地分支 {{branch}}，图谱已刷新",
   outcomeBranchRenamed: "已将本地分支 {{branch}} 重命名为 {{new_name}}，图谱已刷新",
   outcomeTagCreated: "已创建本地标签 {{tag}}，图谱已刷新",
@@ -485,6 +489,7 @@ const errors = {
   outcomeFetchSucceeded: "已 fetch 远程更新，图谱已刷新",
   outcomePullSucceeded: "已拉取并快进当前分支，工作区已刷新",
   outcomePushSucceeded: "已推送当前分支",
+  outcomeBranchPushed: "已推送本地分支 {{branch}} 到 {{remote}}/{{dest}}，当前分支未切换",
   outcomePushForceWithLeaseSucceeded:
     "已安全强推（force-with-lease）{{branch}} 到 {{upstream}}，远端历史已改写",
   outcomePushForceWithLeaseRejected:

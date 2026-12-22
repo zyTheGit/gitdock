@@ -394,6 +394,7 @@ impl GitWriteModule {
                 (commit.summary, commit.summary_key, commit.summary_args)
             }
             WriteKind::CreateBranch
+            | WriteKind::CreateBranchCheckout
             | WriteKind::DeleteBranch
             | WriteKind::RenameBranch
             | WriteKind::CheckoutRemoteBranch => {
@@ -433,6 +434,12 @@ impl GitWriteModule {
             WriteKind::PushSetUpstream => {
                 // 首次推送并建立上游（ADR-0028）；bare 与中断态已由上方前置拒绝。
                 let change = crate::remote::gate::validate_push_set_upstream(self, request, &head)?;
+                issues.extend(change.issues);
+                (change.summary, change.summary_key, change.summary_args)
+            }
+            WriteKind::PushBranch => {
+                // 指定分支推送但不切换当前分支（ADR-0046）；bare 与中断态已由上方前置拒绝。
+                let change = crate::remote::push_branch::validate_push_branch(self, request)?;
                 issues.extend(change.issues);
                 (change.summary, change.summary_key, change.summary_args)
             }

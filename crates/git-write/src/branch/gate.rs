@@ -174,7 +174,14 @@ pub(crate) fn validate_branch_change(
             .with_key("errors.commandMissingBranch")
     })?;
     match request.kind {
-        WriteKind::CreateBranch => validate_create(module, branch, request.oid.as_ref(), head),
+        WriteKind::CreateBranch | WriteKind::CreateBranchCheckout => validate_create(
+            module,
+            branch,
+            request.oid.as_ref(),
+            head,
+            detail,
+            request.kind == WriteKind::CreateBranchCheckout,
+        ),
         WriteKind::DeleteBranch => {
             validate_delete(module, branch, head, request.force.unwrap_or(false))
         }
@@ -193,8 +200,13 @@ fn validate_create(
     branch: &str,
     oid: Option<&git_core::Oid>,
     head: &HeadInfo,
+    detail: &StatusDetail,
+    checkout: bool,
 ) -> Result<RefGateResult> {
     let mut issues = Vec::new();
+    let mut warnings = Vec::new();
+    let mut affected_paths = Vec::new();
+    let mut affected_total = 0;
 
     if invalid_ref_name(module, "refs/heads", branch)? {
         issues.push(issue(
@@ -229,22 +241,63 @@ fn validate_create(
         }
     }
 
-    let (summary, summary_args) = match start {
-        Some(oid) => (
-            format!("将创建本地分支 {branch}，起点提交 {}", short_oid(oid)),
-            args_map(&[("branch", branch), ("oid", short_oid(oid))]),
-        ),
-        None => (
-            format!("将基于当前 HEAD 创建本地分支 {branch}"),
-            args_map(&[("branch", branch)]),
-        ),
+    // 创建并切换到新分支（ADR-0046）：复用切换类工作区保护（冲突索引拒绝、dirty 重叠 warning）。
+    if checkout {
+        if detail.summary.conflicted > 0 {
+            issues.push(
+                issue(
+                    "gate_conflicted_index_switch",
+                    format!(
+                        "索引中还有 {} 个未解决冲突文件，请先在终端解决后再切换分支",
+                        detail.summary.conflicted
+                    ),
+                )
+                .with_arg("n", detail.summary.conflicted.to_string()),
+            );
+        }
+        let target_ref = start.unwrap_or("HEAD");
+        let dirty = dirty_switch_context(module, detail, target_ref);
+        warnings = dirty.warnings;
+        affected_paths = dirty.affected_paths;
+        affected_total = dirty.affected_total;
+    }
+
+    let (summary, summary_key, summary_args) = if checkout {
+        let start_label = start.map(short_oid).unwrap_or("HEAD");
+        (
+            match start {
+                Some(oid) => format!(
+                    "将创建并切换到本地分支 {branch}（起点提交 {}）",
+                    short_oid(oid)
+                ),
+                None => format!("将基于当前 HEAD 创建并切换到本地分支 {branch}"),
+            },
+            "errors.gateSummaryBranchCreateCheckout",
+            args_map(&[("branch", branch), ("oid", start_label)]),
+        )
+    } else {
+        match start {
+            Some(oid) => (
+                format!("将创建本地分支 {branch}，起点提交 {}", short_oid(oid)),
+                "errors.gateSummaryBranchCreate",
+                args_map(&[("branch", branch), ("oid", short_oid(oid))]),
+            ),
+            None => (
+                format!("将基于当前 HEAD 创建本地分支 {branch}"),
+                "errors.gateSummaryBranchCreate",
+                args_map(&[("branch", branch)]),
+            ),
+        }
     };
-    Ok(RefGateResult::plain(
+    Ok(RefGateResult {
         issues,
+        warnings,
+        affected_paths,
+        affected_total,
         summary,
-        "errors.gateSummaryBranchCreate",
+        summary_key,
         summary_args,
-    ))
+    })
 }
 
 fn validate_delete(

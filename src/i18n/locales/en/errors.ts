@@ -271,6 +271,8 @@ const errors = {
   gateRemoteNoUpstream: "The current branch has no upstream; set one in the terminal first",
   gatePushBranchNotCurrent:
     "An upstream can only be set for the checked-out branch; the current branch is {{current}}, not {{branch}}",
+  gatePushBranchRemoteMismatch:
+    "Branch {{branch}} tracks upstream {{upstream}} and cannot be pushed to remote {{remote}}",
   gatePushUpstreamExists:
     "Branch {{branch}} already has upstream {{upstream}}; use Push directly",
   gateRemoteAmbiguous:
@@ -379,6 +381,7 @@ const errors = {
   gateSummaryContinueUnavailable: "Cannot continue the current operation",
   gateSummaryAbortUnavailable: "Cannot abort the current operation",
   gateSummaryBranchCreate: "Will create local branch {{branch}}",
+  gateSummaryBranchCreateCheckout: "Will create and switch to local branch {{branch}} (start {{oid}})",
   gateSummaryBranchDelete: "Will delete local branch {{branch}}",
   gateSummaryBranchForceDelete: "Will force-delete local branch {{branch}}; unmerged commits will be lost",
   branchForceDelete: "Force-deleting local branch {{branch}}; unmerged commits cannot be recovered",
@@ -395,6 +398,7 @@ const errors = {
   gateSummaryFetch: "Will fetch remote updates",
   gateSummaryPull: "Will pull --ff-only ({{upstream}})",
   gateSummaryPush: "Will push the current branch ({{upstream}})",
+  gateSummaryPushBranch: "Will push local branch {{branch}} to {{remote}}/{{dest}} without switching the current branch",
   gateSummaryPushForceWithLease:
     "Will safely force-push (force-with-lease) {{branch}} to {{remote}}/{{branch}}; it only succeeds if the remote still points to {{short_oid}}",
   gateSummaryFetchRemote: "Will fetch updates from remote {{remote}}",
@@ -460,6 +464,7 @@ const errors = {
   outcomeSwitchRejected:
     "The switch was rejected by Git; no stash / reset / clean was performed. Resolve per the diagnostics (commit, stage, or handle in the terminal) and retry",
   outcomeBranchCreated: "Created local branch {{branch}}; graph refreshed",
+  outcomeBranchCreatedCheckout: "Created and switched to local branch {{branch}}; graph refreshed",
   outcomeBranchDeleted: "Deleted local branch {{branch}}; graph refreshed",
   outcomeBranchRenamed: "Renamed local branch {{branch}} to {{new_name}}; graph refreshed",
   outcomeTagCreated: "Created local tag {{tag}}; graph refreshed",
@@ -475,6 +480,7 @@ const errors = {
   outcomeFetchSucceeded: "Fetched remote updates; graph refreshed",
   outcomePullSucceeded: "Pulled and fast-forwarded the current branch; worktree refreshed",
   outcomePushSucceeded: "Pushed the current branch",
+  outcomeBranchPushed: "Pushed local branch {{branch}} to {{remote}}/{{dest}}; the current branch was not switched",
   outcomePushForceWithLeaseSucceeded:
     "Safely force-pushed (force-with-lease) {{branch}} to {{upstream}}; remote history has been rewritten",
   outcomePushForceWithLeaseRejected:

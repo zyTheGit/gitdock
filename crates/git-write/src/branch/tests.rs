@@ -275,6 +275,30 @@ fn rename_gate_rejects_same_and_existing_names() {
 }
 
 #[test]
+fn create_and_checkout_args_pin_start_and_disable_guess() {
+    assert_eq!(
+        super::create_and_checkout_args("topic", None),
+        vec![
+            "switch".to_owned(),
+            "--no-guess".to_owned(),
+            "-c".to_owned(),
+            "topic".to_owned(),
+        ]
+    );
+    let oid = "0123456789abcdef0123456789abcdef01234567";
+    assert_eq!(
+        super::create_and_checkout_args("topic", Some(oid)),
+        vec![
+            "switch".to_owned(),
+            "--no-guess".to_owned(),
+            "-c".to_owned(),
+            "topic".to_owned(),
+            oid.to_owned(),
+        ]
+    );
+}
+
+#[test]
 fn create_branch_from_unborn_but_staged_repo_is_refused() {
     // unborn HEAD 下即使有暂存文件也没有可命名的起点提交。
     let temp = init_temp_repo();

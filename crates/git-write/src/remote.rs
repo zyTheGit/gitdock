@@ -18,6 +18,8 @@ pub(crate) mod manage;
 
 pub(crate) mod manage_gate;
 
+pub(crate) mod push_branch;
+
 #[cfg(test)]
 mod tests;
 
@@ -117,6 +119,18 @@ pub(crate) fn push_tag_args(remote: &str, tag: &str) -> Vec<String> {
         "push".to_owned(),
         remote.to_owned(),
         format!("refs/tags/{tag}"),
+    ]
+}
+
+/// 推送指定本地分支但不切换当前分支（ADR-0046）：`git push -u <remote> refs/heads/<branch>:refs/heads/<dest>`。
+///
+/// `-u` 对已有上游保持原目标（同一 remote + merge ref），对无上游分支建立上游跟踪。
+pub(crate) fn push_branch_args(remote: &str, branch: &str, dest: &str) -> Vec<String> {
+    vec![
+        "push".to_owned(),
+        "-u".to_owned(),
+        remote.to_owned(),
+        format!("refs/heads/{branch}:refs/heads/{dest}"),
     ]
 }
 

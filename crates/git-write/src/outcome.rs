@@ -107,6 +107,14 @@ pub(crate) fn success_message(
                 args_map(&[("branch", branch)]),
             )
         }
+        WriteKind::CreateBranchCheckout => {
+            let branch = request.branch.as_deref().unwrap_or_default();
+            (
+                format!("已创建并切换到本地分支 {branch}，图谱已刷新"),
+                "errors.outcomeBranchCreatedCheckout",
+                args_map(&[("branch", branch)]),
+            )
+        }
         WriteKind::DeleteBranch => {
             let branch = request.branch.as_deref().unwrap_or_default();
             (
@@ -313,6 +321,16 @@ pub(crate) fn success_message(
             "errors.outcomePushSucceeded",
             None,
         ),
+        WriteKind::PushBranch => {
+            let branch = request.branch.as_deref().unwrap_or_default();
+            let remote = gate_arg(gate, "remote");
+            let dest = gate_arg(gate, "dest");
+            (
+                format!("已推送本地分支 {branch} 到 {remote}/{dest}，当前分支未切换"),
+                "errors.outcomeBranchPushed",
+                args_map(&[("branch", branch), ("remote", &remote), ("dest", &dest)]),
+            )
+        }
         // 安全强推（ADR-0043）：明确告知改写了远端历史，并回传分支/远程/期望提交。
         WriteKind::PushForceWithLease => {
             let branch = request.branch.as_deref().unwrap_or_default();

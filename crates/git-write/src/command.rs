@@ -158,6 +158,16 @@ impl GitWriteModule {
                 })?;
                 branch::create_args(&name, request.oid.as_ref().map(|oid| oid.as_str()))
             }
+            WriteKind::CreateBranchCheckout => {
+                let name = request.branch.clone().ok_or_else(|| {
+                    UserVisibleError::new(ErrorCode::InvalidArgument, "缺少分支名")
+                        .with_key("errors.commandMissingBranch")
+                })?;
+                branch::create_and_checkout_args(
+                    &name,
+                    request.oid.as_ref().map(|oid| oid.as_str()),
+                )
+            }
             WriteKind::DeleteBranch => {
                 let name = request.branch.as_deref().ok_or_else(|| {
                     UserVisibleError::new(ErrorCode::InvalidArgument, "缺少分支名")
@@ -268,6 +278,11 @@ impl GitWriteModule {
                 let branch = require_branch_name(request)?;
                 let remote = require_remote(self, request.remote.as_deref())?;
                 remote::push_set_upstream_args(&remote, branch)
+            }
+            WriteKind::PushBranch => {
+                let (remote, dest) = remote::push_branch::command_target(self, request)?;
+                let branch = require_branch_name(request)?;
+                remote::push_branch_args(&remote, branch, &dest)
             }
             WriteKind::PushTag => {
                 let tag = require_tag(request)?;
