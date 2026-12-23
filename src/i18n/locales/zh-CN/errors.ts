@@ -7,6 +7,17 @@ import type { MessageShape } from "../messages";
  * Rust 侧 message/summary 保留中文兜底；此处有翻译则优先。
  */
 const errors = {
+  conflictReadUnavailable: "冲突读取尚未就绪，请稍后重试",
+  conflictSaveUnavailable: "冲突保存尚未就绪，请稍后重试",
+  conflictOpenExternalFailed: "无法启动系统默认应用打开该文件",
+  conflictPathNotFound: "路径不在当前冲突列表中：{{path}}",
+  conflictFileTooLarge: "文件或阶段内容过大，不支持内嵌读取：{{path}}",
+  conflictSavePathInvalid: "保存被拒绝：路径非法或已不再处于冲突状态（{{path}}）",
+  conflictSaveTooLarge: "保存被拒绝：结果文本超出大小上限（{{path}}）",
+  conflictSaveVersionMismatch: "文件已被外部修改或冲突状态已变化，已停止覆盖。请重新载入后再处理（{{path}}）",
+  conflictSaveBusy: "已有写操作正在进行，请稍后再保存",
+  conflictSaveWriteFailed: "写入工作区文件失败，原文件未被部分覆盖（{{path}}）",
+  saveConflictResolutionDone: "已保存到工作区（尚未标记已解决）：{{path}}",
   // ---- WarningDto（git-read 仓库打开 / 图谱 / 对比 / 详情；git-write 暂存 / Gate）----
   sha256Repository: "该仓库使用 SHA-256 对象格式；请确认所有 Git 工具版本支持",
   shallowRepository: "浅克隆仓库：仅显示已经取回的提交历史",

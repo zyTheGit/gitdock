@@ -107,3 +107,17 @@ pub(crate) fn read_for_marker_scan(root: &Path, path: &str) -> Option<String> {
     }
     String::from_utf8(bytes).ok()
 }
+
+impl crate::GitWriteModule {
+    /// 保存冲突合并结果到工作区（ADR-0048；基线桩，由写入模块实现 Gate + 令牌校验 + 原子写）。
+    pub fn save_conflict_resolution(
+        &self,
+        _request: &git_core::ConflictSaveRequestDto,
+    ) -> Result<git_core::WriteOutcomeDto> {
+        Err(UserVisibleError::new(
+            ErrorCode::Internal,
+            "save conflict resolution not implemented",
+        )
+        .with_key("errors.conflictSaveUnavailable"))
+    }
+}

@@ -21,7 +21,7 @@ pub(crate) use paths::{
     configure_external_tool_env, enriched_terminal_path, executable_search_dirs, expand_user_path,
     same_path,
 };
-pub(crate) use reveal::{resolve_in_repo, reveal};
+pub(crate) use reveal::{open_file, resolve_in_repo, reveal};
 #[cfg(windows)]
 pub(crate) use shell::detect_git_bash;
 pub(crate) use shell::{resolve_shell, ShellProfile};

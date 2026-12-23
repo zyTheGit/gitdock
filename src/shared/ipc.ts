@@ -5,6 +5,9 @@ import type {
   CommandLogEntryDto,
   CommitBranchContextDto,
   CompareResultDto,
+  ConflictFileDto,
+  ConflictSaveRequestDto,
+  ConflictSessionDto,
   CommitDetailDto,
   CommitTemplateDto,
   FileBlameDto,
@@ -245,6 +248,21 @@ export const ipc = {
     call<InterruptionDto>("inspect_interruption", { repoId: repoTarget() }),
   workspaceStatus: () => call<WorkspaceStatusDto>("workspace_status", { repoId: repoTarget() }),
   stagingStatus: () => call<StagingStatusDto>("staging_status", { repoId: repoTarget() }),
+  /** 当前未合并冲突会话与文件摘要（ADR-0048）；只读。 */
+  listConflicts: () =>
+    call<ConflictSessionDto>("list_conflicts", { repoId: repoTarget() }),
+  /** 单冲突文件三方内容（stage 1/2/3 + 工作区）与版本令牌；只读。 */
+  readConflictFile: (path: string) =>
+    call<ConflictFileDto>("read_conflict_file", { path, repoId: repoTarget() }),
+  /** 保存合并结果到工作区：经 git-write Gate + version_token 校验，不自动 stage。 */
+  saveConflictResolution: (request: ConflictSaveRequestDto, repoId?: RepoId) =>
+    call<WriteOutcomeDto>("save_conflict_resolution", {
+      request,
+      repoId: repoTarget(repoId),
+    }),
+  /** 用系统默认应用打开当前仓库内的冲突文件（限仓库内已存在相对路径）。 */
+  openConflictFile: (path: string) =>
+    call<void>("open_conflict_file", { path, repoId: repoTarget() }),
   readStagingDiff: (path: string, staged: boolean, ignoreWhitespace = false) =>
     call<FileDiffDto>("read_staging_diff", {
       path,

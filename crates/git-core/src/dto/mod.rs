@@ -4,6 +4,7 @@
 //! `git_core::Foo`（经 `lib.rs` 的 `pub use dto::*`）与 `git_core::dto::Foo` 均可用。
 
 mod compare;
+mod conflict;
 mod diff;
 mod graph;
 mod history;
@@ -14,6 +15,7 @@ mod worktree;
 mod write;
 
 pub use compare::*;
+pub use conflict::*;
 pub use diff::*;
 pub use graph::*;
 pub use history::*;

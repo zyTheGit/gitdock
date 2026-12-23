@@ -8,6 +8,7 @@
 //! 引用形式与 `lib.rs` `invoke_handler` 的注册单点保持不变。
 
 mod app;
+mod conflict;
 mod gitlog;
 mod read;
 mod repo;
@@ -16,6 +17,7 @@ mod terminal;
 mod write;
 
 pub use self::app::*;
+pub use self::conflict::*;
 pub use self::gitlog::*;
 pub use self::read::*;
 pub use self::repo::*;

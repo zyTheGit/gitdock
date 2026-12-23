@@ -2,6 +2,17 @@ import type { ErrorsMessages } from "../zh-CN/errors";
 
 /** errors 域英文资源；用 satisfies 保证与 zh-CN 的 key 结构同构。 */
 const errors = {
+  conflictReadUnavailable: "Conflict reading is not ready yet, please retry shortly",
+  conflictSaveUnavailable: "Conflict saving is not ready yet, please retry shortly",
+  conflictOpenExternalFailed: "Could not open the file with the default system app",
+  conflictPathNotFound: "Path is not in the current conflict list: {{path}}",
+  conflictFileTooLarge: "File or stage content is too large for inline reading: {{path}}",
+  conflictSavePathInvalid: "Save rejected: path is invalid or no longer conflicted ({{path}})",
+  conflictSaveTooLarge: "Save rejected: result text exceeds the size limit ({{path}})",
+  conflictSaveVersionMismatch: "File was modified externally or conflict state changed; overwrite blocked. Reload and retry ({{path}})",
+  conflictSaveBusy: "Another write operation is in progress; please save shortly",
+  conflictSaveWriteFailed: "Failed to write worktree file; original file was not partially overwritten ({{path}})",
+  saveConflictResolutionDone: "Saved to worktree (not marked resolved yet): {{path}}",
   sha256Repository: "This repository uses the SHA-256 object format; make sure all your Git tooling supports it",
   shallowRepository: "Shallow clone: only the fetched portion of history is shown",
   gitMissing: "System Git not detected; write operations are unavailable. Read-only features are unaffected",

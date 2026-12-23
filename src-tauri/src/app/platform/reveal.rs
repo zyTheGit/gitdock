@@ -79,6 +79,38 @@ fn platform_command(path: &Path) -> std::process::Command {
     command
 }
 
+/// 用系统默认应用打开目标文件（用于二进制/文件级冲突的外部处理，参数数组不经 shell）。
+pub fn open_file(path: &Path) -> Result<()> {
+    let mut command = platform_open_command(path);
+    hide_console(&mut command);
+    command.spawn().map(|_| ()).map_err(|e| {
+        UserVisibleError::new(ErrorCode::ExternalToolFailed, "启动默认应用失败")
+            .with_key("errors.conflictOpenExternalFailed")
+            .with_detail(e.to_string())
+    })
+}
+
+#[cfg(windows)]
+fn platform_open_command(path: &Path) -> std::process::Command {
+    let mut command = std::process::Command::new("explorer");
+    command.arg(path.as_os_str());
+    command
+}
+
+#[cfg(target_os = "macos")]
+fn platform_open_command(path: &Path) -> std::process::Command {
+    let mut command = std::process::Command::new("open");
+    command.arg(path);
+    command
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn platform_open_command(path: &Path) -> std::process::Command {
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(path);
+    command
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

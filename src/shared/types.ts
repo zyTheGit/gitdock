@@ -318,6 +318,16 @@ export interface BranchDescriptionDto {
   shared_across_worktrees: boolean;
 }
 
+/** 文件冲突解决三方合并 DTO（ADR-0048）；实体在 conflictTypes.ts，此处统一导出。 */
+export type {
+  ConflictContentDto,
+  ConflictFileDto,
+  ConflictFileSummaryDto,
+  ConflictKind,
+  ConflictSaveRequestDto,
+  ConflictSessionDto,
+} from "./conflictTypes";
+
 /** 标签页 DTO（RepoId / RepoTabDto / RepoListDto）与 `repository-changed` 载荷在 repoTypes.ts。 */
 export type {
   RepoId,
