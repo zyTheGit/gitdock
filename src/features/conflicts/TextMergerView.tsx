@@ -1,0 +1,315 @@
+import { useEffect, useMemo, useRef } from "react";
+import { useI18n } from "../../i18n";
+import {
+  IconAlert,
+  IconCheck,
+  IconDown,
+  IconRefresh,
+  IconSave,
+  IconUp,
+} from "./ConflictIcons";
+import { DiffBlockCard } from "./DiffBlockCard";
+import { FlowCompareView } from "./FlowCompareView";
+import { ResultEditor } from "./ResultEditor";
+import { useTextMerger } from "./useTextMerger";
+import { deriveFileDisplayState, type FileStatusSnapshot } from "./conflictDisplayState";
+import type { ActiveEditorBridge } from "./mergerBridge";
+import type { useDialogs } from "./useDialogs";
+
+interface TextMergerViewProps {
+  path: string;
+  sides: { ours: string; theirs: string; inverted: boolean };
+  disabled?: boolean;
+  isResolved: boolean;
+  autoNext: boolean;
+  onAutoNextChange: (value: boolean) => void;
+  dialogs: ReturnType<typeof useDialogs>;
+  markBusy: boolean;
+  hasUnresolvedOthers: boolean;
+  onMarkResolved: (beforeMark?: () => Promise<boolean>) => void;
+  onFileState: (path: string, state: FileStatusSnapshot) => void;
+  onToast: (message: string) => void;
+  onRefreshSession: () => void;
+  onNextUnresolved: () => void;
+  registerBridge: (bridge: ActiveEditorBridge | null) => void;
+}
+
+export function TextMergerView({
+  path,
+  sides,
+  disabled,
+  isResolved,
+  autoNext,
+  onAutoNextChange,
+  dialogs,
+  markBusy,
+  hasUnresolvedOthers,
+  onMarkResolved,
+  onFileState,
+  onToast,
+  onRefreshSession,
+  onNextUnresolved,
+  registerBridge,
+}: TextMergerViewProps) {
+  const { t } = useI18n();
+  const m = useTextMerger({ path, dialogs, onFileState, onToast, onRefreshSession });
+  const currentBlockId = m.currentBlock;
+
+  const bridgeRef = useRef<ActiveEditorBridge | null>(null);
+  bridgeRef.current = {
+    isDirty: () => m.dirty,
+    save: m.save,
+    saveAndMark: () => onMarkResolved(m.beforeMark),
+    goBlock: m.degraded ? undefined : m.goBlock,
+    acceptCurrent: (side) => {
+      if (m.degraded) return;
+      const target =
+        m.blocks.find((block) => block.id === currentBlockId) ?? m.blocks[0];
+      if (target) void m.applyChoice(target, side);
+    },
+    undo: m.performUndo,
+    redo: m.performRedo,
+  };
+
+  useEffect(() => {
+    registerBridge(bridgeRef.current);
+    return () => registerBridge(null);
+  }, [registerBridge]);
+
+  const beforeCommonMap = useMemo(() => {
+    const map = new Map<number, string>();
+    let lastCommon = "";
+    for (const segment of m.segments) {
+      if (segment.type === "common") lastCommon = segment.text;
+      else map.set(segment.block.id, lastCommon);
+    }
+    return map;
+  }, [m.segments]);
+
+  const tailCommon =
+    m.segments.length > 0 && m.segments[m.segments.length - 1].type === "common"
+      ? (m.segments[m.segments.length - 1] as { type: "common"; text: string }).text
+      : "";
+
+  const displayState = deriveFileDisplayState({
+    isText: true,
+    isResolved,
+    dirty: m.dirty,
+    savedOnce: m.savedOnce,
+  });
+  const contentMeta = m.dto ? (m.dto.worktree ?? m.dto.ours) : null;
+  const missingOurs = m.dto?.ours == null;
+  const missingTheirs = m.dto?.theirs == null;
+  const currentIndex = Math.max(1, m.blocks.findIndex((b) => b.id === m.currentBlock) + 1);
+  const canBulk = !disabled && !isResolved && m.blocks.length > 0 && !m.degraded;
+
+  return (
+    <div className="cr-text-view">
+      <div className="cr-compare-toolbar">
+        <div className="cr-tool-group">
+          <button type="button" className="cr-icon-btn" disabled={m.blocks.length === 0} onClick={() => m.goBlock(-1)} title={t("staging.mergerPrevBlock")} aria-label={t("staging.mergerPrevBlock")}>
+            <IconUp />
+          </button>
+          <button type="button" className="cr-icon-btn" disabled={m.blocks.length === 0} onClick={() => m.goBlock(1)} title={t("staging.mergerNextBlock")} aria-label={t("staging.mergerNextBlock")}>
+            <IconDown />
+          </button>
+          <span className="cr-toolbar-text">
+            {t("staging.mergerBlockProgress", { current: m.blocks.length ? currentIndex : 0, total: m.blocks.length })}
+          </span>
+          <span className="cr-badge cr-status-unresolved">{t("staging.mergerPendingCount", { count: m.pendingCount })}</span>
+        </div>
+        <div className="cr-tool-group">
+          <label className="cr-select-label">
+            <span>{t("staging.mergerContextControl")}</span>
+            <select value={m.contextLines} onChange={(e) => m.setContextLines(Number(e.target.value))}>
+              <option value={0}>0</option>
+              <option value={3}>3</option>
+              <option value={8}>8</option>
+              <option value={-1}>{t("staging.mergerContextAll")}</option>
+            </select>
+          </label>
+          <div className="cr-segmented" role="group" aria-label={t("staging.mergerViewFocus")}>
+            <button type="button" className={m.viewMode === "focus" ? "is-active" : ""} onClick={() => m.setViewMode("focus")}>
+              {t("staging.mergerViewFocus")}
+            </button>
+            <button type="button" className={m.viewMode === "flow" ? "is-active" : ""} onClick={() => m.setViewMode("flow")}>
+              {t("staging.mergerViewFlow")}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="cr-action-toolbar">
+        <div className="cr-tool-group">
+          <button type="button" disabled={!canBulk} onClick={() => void m.bulkAccept("ours")}>
+            {t("staging.mergerBulkAcceptOurs")}
+          </button>
+          <button type="button" disabled={!canBulk} onClick={() => void m.bulkAccept("theirs")}>
+            {t("staging.mergerBulkAcceptTheirs")}
+          </button>
+        </div>
+        <div className="cr-tool-group cr-push-end">
+          <label className="cr-checkbox-label" title={t("staging.mergerAutoNext")}>
+            <input type="checkbox" checked={autoNext} onChange={(e) => onAutoNextChange(e.target.checked)} />
+            <span>{t("staging.mergerAutoNext")}</span>
+          </label>
+          <button type="button" className="cr-icon-btn" onClick={() => void m.reloadFromDisk()} title={t("staging.mergerReloadTitle")} aria-label={t("staging.mergerReloadTitle")}>
+            <IconRefresh />
+          </button>
+          <button type="button" disabled={disabled || m.saving || m.loading || isResolved} onClick={() => void m.save()}>
+            <IconSave size={14} />
+            <span>{m.saving ? t("staging.mergerSaving") : t("staging.mergerSave")}</span>
+          </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={disabled || m.saving || m.loading || isResolved || markBusy}
+            onClick={() => onMarkResolved(m.beforeMark)}
+            title="Alt+Enter"
+          >
+            <IconCheck size={14} />
+            <span>{t("staging.mergerSaveAndMark")}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="cr-mini-legend">
+        <span className="cr-side-chip cr-side-ours">{sides.ours}</span>
+        <span className="cr-side-chip cr-side-theirs">{sides.theirs}</span>
+        <span>{t("staging.mergerLegendContext")}</span>
+        <span>{t("staging.mergerLegendHighlight")}</span>
+      </div>
+
+      <div className="cr-banners">
+        {isResolved && (
+          <div className="cr-banner cr-banner-ok">
+            <IconCheck size={15} />
+            <span>{t("staging.mergerResolvedCardTitle")}</span>
+            {hasUnresolvedOthers && (
+              <button type="button" className="cr-inline-btn" onClick={onNextUnresolved}>
+                {t("staging.mergerGoNextUnresolved")}
+              </button>
+            )}
+          </div>
+        )}
+        {m.externalMismatch && (
+          <div className="cr-banner cr-banner-error" role="alert">
+            <IconAlert size={16} />
+            <span>{t("staging.mergerExternalBanner")}</span>
+            <button type="button" onClick={() => void m.reloadFromDisk()}>
+              {t("staging.mergerExternalReload")}
+            </button>
+          </div>
+        )}
+        {!m.externalMismatch && m.saveError && (
+          <div className="cr-banner cr-banner-error" role="alert">
+            <IconAlert size={15} />
+            <span>{m.saveError}</span>
+          </div>
+        )}
+        {contentMeta && !contentMeta.lossless_utf8 && (
+          <div className="cr-banner cr-banner-warn">
+            <IconAlert size={15} />
+            <span>
+              {t("staging.mergerEncodingBanner", {
+                encoding: contentMeta.encoding,
+                lineEnding: contentMeta.line_ending,
+              })}
+            </span>
+          </div>
+        )}
+        {m.dto && !m.dto.base && (
+          <div className="cr-banner cr-banner-warn">
+            <span>{t("staging.mergerNoCommonBase")}</span>
+          </div>
+        )}
+        {m.degraded && !m.loading && (
+          <div className="cr-banner cr-banner-warn">
+            <span>{t("staging.mergerDegradeBanner")}</span>
+          </div>
+        )}
+        {sides.inverted && (
+          <div className="cr-banner cr-banner-info">
+            <span>{t("staging.mergerRebaseInvertedNote", { ours: sides.ours, theirs: sides.theirs })}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="cr-compare-scroll">
+        {m.loading ? (
+          <div className="cr-state-card">{t("staging.mergerLoadingFiles")}</div>
+        ) : m.loadError ? (
+          <div className="cr-state-card cr-state-error" role="alert">
+            <p>{m.loadError}</p>
+            <button type="button" onClick={() => void m.reloadFromDisk(true)}>
+              {t("staging.mergerRetry")}
+            </button>
+          </div>
+        ) : m.degraded ? (
+          <div className="cr-state-card">{t("staging.mergerResultTitle")}</div>
+        ) : m.blocks.length === 0 ? (
+          <div className="cr-flow-common cr-tail-common">
+            <pre>{m.resultText || t("staging.mergerBaseEmpty")}</pre>
+            <pre>{m.resultText || t("staging.mergerBaseEmpty")}</pre>
+          </div>
+        ) : m.viewMode === "focus" ? (
+          <>
+            {m.segments.map((segment) => {
+              if (segment.type !== "block") return null;
+              const block = segment.block;
+              const applied = m.resolutions[block.id];
+              return (
+                <DiffBlockCard
+                  key={block.id}
+                  block={block}
+                  beforeCommonText={beforeCommonMap.get(block.id) ?? ""}
+                  contextLines={m.contextLines}
+                  expandedContext={Boolean(m.expandedCtx[block.id])}
+                  onExpandContext={(id) => m.setExpandedCtx((prev) => ({ ...prev, [id]: true }))}
+                  onCollapseContext={(id) => m.setExpandedCtx((prev) => ({ ...prev, [id]: false }))}
+                  isCurrent={m.currentBlock === block.id}
+                  onSelect={m.setCurrentBlock}
+                  choice={applied ?? (block.nonConflict !== "none" ? { choice: block.nonConflict } : undefined)}
+                  onChoice={(b, c) => void m.applyChoice(b, c)}
+                  sides={sides}
+                  missingOurs={missingOurs}
+                  missingTheirs={missingTheirs}
+                />
+              );
+            })}
+            {tailCommon && (
+              <div className="cr-context-box cr-tail-context">
+                <div className="cr-context-meta"><span>{t("staging.mergerContextLabel")}</span></div>
+                <pre className="cr-context-pre">{tailCommon}</pre>
+              </div>
+            )}
+          </>
+        ) : (
+          <FlowCompareView
+            segments={m.segments}
+            resolutions={m.resolutions}
+            currentBlock={m.currentBlock}
+            onSelectBlock={m.setCurrentBlock}
+            onChoice={(b, c) => void m.applyChoice(b, c)}
+            sides={sides}
+            missingOurs={missingOurs}
+            missingTheirs={missingTheirs}
+          />
+        )}
+      </div>
+
+      <ResultEditor
+        resultText={m.resultText}
+        onChange={m.handleEditorChange}
+        textareaRef={m.textareaRef}
+        displayState={displayState}
+        handEdited={m.handEdited}
+        canUndo={m.undoHistory.canUndo}
+        canRedo={m.undoHistory.canRedo}
+        onUndo={m.performUndo}
+        onRedo={m.performRedo}
+        expanded={m.degraded}
+      />
+    </div>
+  );
+}
