@@ -2,6 +2,7 @@ import { useI18n } from "../../i18n";
 import { gateSummaryText } from "../../shared/error";
 import { Modal } from "../../shared/Modal";
 import { useEscClose } from "../../shared/useEscClose";
+import { useConfirmEnter } from "../../shared/useConfirmEnter";
 import type { CommitSummaryDto, GateReportDto, WriteKind } from "../../shared/types";
 import { GateReportView } from "./GateReportView";
 
@@ -134,6 +135,8 @@ export function ConfirmWriteDialog({
     !validating &&
     gate!.warnings.length === 0 &&
     gate!.affected_paths.length === 0;
+
+  useConfirmEnter(onConfirm, blocked || busy || stashing);
 
   return (
     <Modal className="confirm-dialog">

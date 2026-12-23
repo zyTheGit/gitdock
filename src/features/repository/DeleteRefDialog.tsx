@@ -9,6 +9,7 @@ import {
 } from "../../app/operationNotice";
 import { useI18n } from "../../i18n";
 import { useEscClose } from "../../shared/useEscClose";
+import { useConfirmEnter } from "../../shared/useConfirmEnter";
 import { errorText, issueText, outcomeText } from "../../shared/error";
 import { ipc } from "../../shared/ipc";
 import { Modal } from "../../shared/Modal";
@@ -261,6 +262,8 @@ export function DeleteRefDialog({
     : armed
       ? t("repository.deleteConfirmAgain")
       : t("repository.deleteRef");
+
+  useConfirmEnter(() => void submit(), busy);
 
   return (
     <Modal className="confirm-dialog">

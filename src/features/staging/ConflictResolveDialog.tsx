@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useI18n } from "../../i18n";
 import { consumeEsc } from "../../shared/esc";
+import { useConfirmEnter } from "../../shared/useConfirmEnter";
 import { gateSummaryText, issueText, warningText } from "../../shared/error";
 import { Modal } from "../../shared/Modal";
 import type {
@@ -59,6 +60,7 @@ export function ConflictResolveDialog({
   const working = validating || busy;
   const workingRef = useRef(working);
   workingRef.current = working;
+  useConfirmEnter(onConfirm, working);
 
   // Esc 分层：本框是最内层，捕获阶段消费 Esc 只关闭自己（执行中只吞掉不关闭）。
   useEffect(() => {

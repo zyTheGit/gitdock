@@ -6,6 +6,7 @@ const repository = {
   groupRecent: "Recent repositories",
   switchRepoTitle: "Choose or open a repository",
   switchRepoMenu: "Repository selection",
+  spaceSwitchBranchHint: "Press Space to switch to this branch",
   openDialogTitle: "Open repository",
   closeDialog: "Close dialog",
   searchPlaceholder: "Search repositories by name or path…",

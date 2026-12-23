@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useI18n } from "../../i18n";
 import { consumeEsc } from "../../shared/esc";
 import { Modal } from "../../shared/Modal";
+import { useConfirmEnter } from "../../shared/useConfirmEnter";
 import type { GateIssueDto, GateReportDto } from "../../shared/types";
 import { GateReportView } from "../write/GateReportView";
 
@@ -60,6 +61,7 @@ export function DiscardConfirmDialog({
   const working = validating || busy;
   const workingRef = useRef(working);
   workingRef.current = working;
+  useConfirmEnter(onConfirm, working);
 
   // Esc 分层：本框是最内层，捕获阶段消费 Esc 只关闭自己（执行中只吞掉不关闭），
   // 避免连带触发暂存区视图退出。

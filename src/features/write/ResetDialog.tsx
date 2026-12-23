@@ -10,6 +10,7 @@ import { errorText, outcomeText } from "../../shared/error";
 import { ipc } from "../../shared/ipc";
 import { Modal } from "../../shared/Modal";
 import { useEscClose } from "../../shared/useEscClose";
+import { useConfirmEnter } from "../../shared/useConfirmEnter";
 import type { CommitSummaryDto, ResetMode, WriteRequest } from "../../shared/types";
 import { GateReportView } from "./GateReportView";
 import { useGatePreview } from "./useGatePreview";
@@ -109,6 +110,8 @@ export function ResetDialog({ commit, onCancel, onMutated }: ResetDialogProps) {
       setBusy(false);
     }
   }, [acknowledged, mode, onCancel, onMutated, preview.gate, request]);
+
+  useConfirmEnter(() => void execute(), blocked);
 
   return (
     <Modal

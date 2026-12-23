@@ -6,6 +6,7 @@ const repository = {
   groupRecent: "最近仓库",
   switchRepoTitle: "选择或打开仓库",
   switchRepoMenu: "仓库选择",
+  spaceSwitchBranchHint: "按空格键切换到该分支",
   openDialogTitle: "打开仓库",
   closeDialog: "关闭弹层",
   searchPlaceholder: "搜索仓库名或路径…",

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useI18n } from "../../i18n";
 import { consumeEsc } from "../../shared/esc";
 import { Modal } from "../../shared/Modal";
+import { useConfirmEnter } from "../../shared/useConfirmEnter";
 import type { GateReportDto } from "../../shared/types";
 import { GateReportView } from "../write/GateReportView";
 
@@ -41,6 +42,8 @@ export function AmendConfirmDialog({
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [onCancel]);
+
+  useConfirmEnter(onConfirm, busy);
 
   // 被替换的 HEAD 短 oid + 主题来自 Gate 摘要参数（summary_args 带 oid/subject）。
   const head = {

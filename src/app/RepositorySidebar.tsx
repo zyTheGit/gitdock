@@ -180,6 +180,15 @@ export function RepositorySidebar({
                     }
                   }
             }
+            onSpaceSwitch={
+              writeDisabled
+                ? undefined
+                : (ref) => {
+                    onSwitchBranch(ref);
+                    onNavigated?.();
+                  }
+            }
+            spaceHint={writeDisabled ? undefined : t("repository.spaceSwitchBranchHint")}
             onMenu={onBranchMenu}
             badge={(ref) => (ref.is_head ? "HEAD" : null)}
             meta={upstreamMeta}

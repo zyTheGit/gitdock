@@ -1,6 +1,8 @@
 import type { MouseEvent, ReactNode } from "react";
 import { Icon, type IconName } from "../../assets/icons";
 import type { RefDto } from "../../shared/types";
+import { isCapturing } from "../../shared/keybindings";
+import { isBranchSwitchSpaceKey } from "./branchSwitchKey";
 
 interface RefTreeSectionProps {
   /** 折叠状态 id 前缀：不同引用分区之间不会互相影响。 */
@@ -18,6 +20,10 @@ interface RefTreeSectionProps {
   onActivate: (ref: RefDto) => void;
   /** 仅本地分支提供：双击切换分支。 */
   onActivateDouble?: (ref: RefDto) => void;
+  /** 仅可切换的本地分支提供：聚焦分支行按空格切换分支（非当前 HEAD）。 */
+  onSpaceSwitch?: (ref: RefDto) => void;
+  /** 空格切换的悬浮提示文案（追加在 title 第二行）。 */
+  spaceHint?: string;
   onMenu: (event: MouseEvent, ref: RefDto) => void;
   /** 行尾徽标（当前 HEAD 等）；返回空则不渲染。 */
   badge?: (ref: RefDto) => string | null;
@@ -40,6 +46,8 @@ export function RefTreeSection({
   onToggleCollapse,
   onActivate,
   onActivateDouble,
+  onSpaceSwitch,
+  spaceHint,
   onMenu,
   badge,
   meta,
@@ -76,8 +84,35 @@ export function RefTreeSection({
                   <button
                     type="button"
                     className={ref.is_head ? "branch-item active" : "branch-item"}
-                    title={text}
+                    title={onSpaceSwitch && spaceHint ? `${text}\n${spaceHint}` : text}
                     onClick={() => onActivate(ref)}
+                    onKeyDown={
+                      onSpaceSwitch
+                        ? (event) => {
+                            if (
+                              isBranchSwitchSpaceKey(event, {
+                                capturing: isCapturing(),
+                                modalOpen: document.querySelector(".modal-backdrop") !== null,
+                              })
+                            ) {
+                              // 阻止 button 的 Space 合成 click，避免切分支的同时又触发定位提交。
+                              event.preventDefault();
+                              if (!ref.is_head) {
+                                onSpaceSwitch(ref);
+                              }
+                            }
+                          }
+                        : undefined
+                    }
+                    onKeyUp={
+                      onSpaceSwitch
+                        ? (event) => {
+                            if (event.key === " " || event.code === "Space") {
+                              event.preventDefault();
+                            }
+                          }
+                        : undefined
+                    }
                     onDoubleClick={onActivateDouble ? () => onActivateDouble(ref) : undefined}
                     onContextMenu={(event) => {
                       event.preventDefault();
