@@ -139,3 +139,68 @@ fn marker_scan_skips_binary_oversize_and_missing_files() {
     assert!(read_for_marker_scan(root, "missing.txt").is_none());
     assert!(read_for_marker_scan(root, "../outside.txt").is_none());
 }
+
+#[test]
+fn parse_ls_files_stages_filters_stage_and_parses_octal_mode() {
+    use crate::conflict::save::parse_ls_files_stages;
+
+    let raw = b"100644 1111111111111111111111111111111111111111 1\tother.txt\0\
+100755 2222222222222222222222222222222222222222 2\tsub/a.txt\0\
+120000 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1\tsub/a.txt\0\
+160000 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3\tsub/a.txt\0\
+100644 cccccccccccccccccccccccccccccccccccccccc 0\tsub/a.txt\0\
+malformed-record\0\
+100644 onlytwo 2\tsub/a.txt\0\
+100644 dddddddddddddddddddddddddddddddddddddddd 4\tsub/a.txt\0";
+    let stages = parse_ls_files_stages(raw, "sub/a.txt");
+    assert_eq!(
+        stages,
+        vec![
+            (
+                2,
+                "2222222222222222222222222222222222222222".to_owned(),
+                0o100755
+            ),
+            (
+                1,
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_owned(),
+                0o120000
+            ),
+            (
+                3,
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_owned(),
+                0o160000
+            ),
+        ]
+    );
+}
+
+#[test]
+fn temp_file_name_is_hidden_and_scoped_per_process() {
+    use crate::conflict::save::temp_file_name;
+
+    let name = temp_file_name("conflict.txt");
+    assert_eq!(
+        name,
+        format!(".conflict.txt.gitdock-merge-{}.tmp", std::process::id())
+    );
+    assert!(temp_file_name("").starts_with(".conflict.gitdock-merge-"));
+}
+
+#[test]
+fn save_rejects_when_write_lock_is_held() {
+    use git_core::{ConflictSaveRequestDto, WriteStatus};
+
+    let temp = test_support::init_temp_repo();
+    let module = crate::GitWriteModule::new(temp.path()).expect("打开写模块");
+    let _guard = module.write_lock.lock();
+    let outcome = module
+        .save_conflict_resolution(&ConflictSaveRequestDto {
+            path: "conflict.txt".to_owned(),
+            content: "x".to_owned(),
+            version_token: "token".to_owned(),
+        })
+        .expect("busy 返回 Ok(Rejected)");
+    assert_eq!(outcome.status, WriteStatus::Rejected);
+    assert_eq!(outcome.key.as_deref(), Some("errors.conflictSaveBusy"));
+}
