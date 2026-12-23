@@ -133,7 +133,7 @@ button.primary:hover:not(:disabled) { filter: brightness(1.06); border-color: tr
 }
 .staging-head-actions button:hover:not(:disabled) { color: var(--text); border-color: var(--line-strong); }
 .staging-body { gap: 10px; }
-.staging-lists { flex: 0 0 var(--stg-left-w, 320px); gap: 8px; }
+.staging-lists { flex: 0 0 var(--stg-left-w, 360px); gap: 8px; }
 .staging-group { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
 .staging-group-head { padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); font-size: 11.5px; }
 .staging-group-actions button, .staging-row-action {
@@ -254,7 +254,8 @@ button.primary:hover:not(:disabled) { filter: brightness(1.06); border-color: tr
 :root[data-ui-scheme="b"] .file-row { min-height: 30px; height: 30px; padding: 0 10px; border-radius: 8px; }
 :root[data-ui-scheme="b"] .staging-view { gap: 10px; }
 :root[data-ui-scheme="b"] .staging-head { border-bottom: 0; padding-bottom: 0; }
-:root[data-ui-scheme="b"] .staging-lists { flex-basis: var(--stg-left-w, 290px); }
+:root[data-ui-scheme="b"] .staging-body { --stg-left-w: 350px; }
+:root[data-ui-scheme="b"] .staging-lists { flex-basis: var(--stg-left-w, 350px); }
 :root[data-ui-scheme="b"] .staging-group { border-radius: var(--r-lg); }
 :root[data-ui-scheme="b"] .staging-group-head { background: transparent; border-bottom: 0; }
 :root[data-ui-scheme="b"] .staging-row { margin: 0 6px; border-radius: 8px; }
@@ -311,7 +312,8 @@ button.primary:hover:not(:disabled) { filter: brightness(1.06); border-color: tr
 :root[data-ui-scheme="c"] .file-row { height: 25px; min-height: 25px; padding: 0 6px; border-radius: 2px; font-family: var(--font-mono); font-size: 12px; }
 :root[data-ui-scheme="c"] .staging-head { padding-bottom: 5px; border-bottom: 1px dashed var(--line-strong); }
 :root[data-ui-scheme="c"] .staging-body { gap: 8px; }
-:root[data-ui-scheme="c"] .staging-lists { flex-basis: var(--stg-left-w, 280px); gap: 6px; }
+:root[data-ui-scheme="c"] .staging-body { --stg-left-w: 340px; }
+:root[data-ui-scheme="c"] .staging-lists { flex-basis: var(--stg-left-w, 340px); gap: 6px; }
 :root[data-ui-scheme="c"] .staging-group { border-color: var(--line-strong); border-radius: var(--r-lg); }
 :root[data-ui-scheme="c"] .staging-group-head { background: var(--canvas); border-bottom: 1px dashed var(--line-strong); font-family: var(--font-mono); font-size: 10.5px; }
 :root[data-ui-scheme="c"] .staging-row { min-height: 24px; border-radius: 2px; font-size: 11.5px; }

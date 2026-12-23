@@ -40,19 +40,22 @@
 }
 
 .staging-body {
+  --stg-left-w: 360px;
   flex: 1;
   min-height: 0;
   display: flex;
   gap: 10px;
 }
 
+/* 左栏自身不滚动：非空分组弹性分配剩余高度并各自滚动，提交表单固定在底部。 */
 .staging-lists {
-  flex: 0 0 380px;
+  flex: 0 0 360px;
   min-width: 220px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding-right: 2px;
 }
 
@@ -62,39 +65,73 @@
 }
 
 .staging-group {
-  flex: none;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg-panel);
   overflow: hidden;
 }
 
+.staging-group.is-empty {
+  flex: none;
+}
+
 .staging-group-head {
+  flex: none;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px 8px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 8px;
   border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
 
 .staging-group-check {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.staging-group-head > .muted {
+  flex: none;
 }
 
 .staging-group-actions {
   margin-left: auto;
+  flex: none;
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
-.staging-group-actions button,
-.staging-row-action {
-  padding: 2px 8px;
+.staging-group-actions button {
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
   font-size: 11px;
+  white-space: nowrap;
+}
+
+.staging-group-actions button.staging-group-icon-action {
+  width: 22px;
+  flex: none;
+  padding: 0;
+}
+
+.staging-group-icon-action svg {
+  width: 13px;
+  height: 13px;
 }
 
 /* 组头部的破坏性入口（仅未暂存一侧）：文字与边框走 danger 语义令牌。 */
@@ -109,11 +146,16 @@
 }
 
 .staging-list {
-  list-style: none;
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0;
   padding: 4px;
-  max-height: 32vh;
   overflow: auto;
+}
+
+.staging-list:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 .staging-row {
@@ -124,6 +166,8 @@
   border-radius: 4px;
   cursor: pointer;
   font-size: 12px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .staging-row:hover {
@@ -162,6 +206,23 @@
   white-space: nowrap;
 }
 
+/* 长路径头段可压缩省略，尾段（文件名差异）保持完整显示。 */
+.staging-path.is-split {
+  display: flex;
+}
+
+.staging-path-head {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staging-path-tail {
+  flex: none;
+  white-space: nowrap;
+}
+
 .staging-stats {
   flex: none;
   display: flex;
@@ -169,14 +230,46 @@
   font-size: 11px;
 }
 
-.staging-row-action {
+/* 行尾暂存/取消暂存图标按钮：固定占位避免悬停抖动，悬停/聚焦/选中行显现。 */
+.staging-row .staging-row-action {
   flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.staging-row .staging-row-action svg {
+  width: 14px;
+  height: 14px;
+}
+
+.staging-row:hover .staging-row-action,
+.staging-row:focus-within .staging-row-action,
+.staging-row.active .staging-row-action,
+.staging-row .staging-row-action:focus-visible {
+  opacity: 1;
+}
+
+.staging-row .staging-row-action:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  border-color: var(--border);
 }
 
 .staging-empty {
   margin: 0;
-  padding: 8px 10px;
-  font-size: 12px;
+  padding: 4px 10px 6px;
+  font-size: 11.5px;
+}
+
+.file-status-untracked {
+  color: var(--ok);
 }
 
 .file-status-renamed {
@@ -218,7 +311,7 @@
   font-size: 11px;
 }
 
-/* 暂存列表虚拟化：外层 .staging-list 仍是滚动容器（max-height 32vh），
+/* 暂存列表虚拟化：外层 .staging-list 是弹性高度的滚动容器，
    inner 撑起总高度、行绝对定位。 */
 .staging-list-inner {
   position: relative;
@@ -257,119 +350,20 @@
 
   .staging-lists {
     flex: none;
+    overflow: visible;
+  }
+
+  .staging-group {
+    flex: none;
+  }
+
+  .staging-list {
+    max-height: 240px;
   }
 
   .staging-diff {
     min-height: 320px;
   }
-}
-/* 提交消息对话框（复用确认框结构） */
-
-.commit-message-label {
-  display: block;
-  margin: 10px 0 4px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.commit-amend-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  font-size: 13px;
-}
-
-.commit-amend-row input {
-  accent-color: var(--accent);
-}
-
-.commit-amend-hints {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 6px 0 0;
-}
-
-.commit-amend-hints p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--warning);
-}
-
-/* Stash 面板（ADR 0009）。 */
-.stash-dialog .settings-hint {
-  margin: 4px 0 0;
-}
-
-.stash-save {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.stash-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-
-.stash-list ul {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.stash-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.stash-row-info {
-  display: flex;
-  flex: 1 1 260px;
-  min-width: 0;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.stash-row-message {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stash-row-actions {
-  display: flex;
-  gap: 4px;
-}
-
-.stash-row-actions button {
-  padding: 2px 8px;
-  font-size: 11px;
-}
-
-.stash-row-actions button.danger {
-  color: var(--danger);
-}
-
-.stash-row-hints {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 11px;
-}
-
-.stash-error {
-  white-space: pre-wrap;
 }
 
 /* 目录树模式：目录行沿用文件行外观，勾选框与展开按钮分离（避免按钮嵌套）。 */
@@ -397,81 +391,15 @@
 }
 
 .staging-mode-toggle {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .staging-mode-toggle button {
-  width: 22px;
+  width: 20px;
   height: 18px;
-}
-
-/* 内嵌提交表单（T03）：常驻左栏底部、可折叠，不遮挡右侧 diff。 */
-.commit-composer {
-  flex: none;
-  position: sticky;
-  bottom: 0;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-panel);
-  overflow: hidden;
-}
-
-.commit-composer-toggle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border: none;
-  background: transparent;
-  font-size: 12px;
-  text-align: left;
-}
-
-.commit-composer-toggle[aria-expanded="false"] .file-tree-chevron {
-  transform: rotate(-90deg);
-}
-
-.commit-composer-hint {
-  margin-left: auto;
-  font-size: 11px;
-}
-
-.commit-composer-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 0 8px 8px;
-}
-
-.commit-composer-input {
-  min-height: 84px;
-  margin: 0;
-  font-size: 12px;
-}
-
-.commit-composer-error {
-  margin: 0;
-  font-size: 12px;
-  white-space: pre-wrap;
-}
-
-/* 提交模板预填提示（ADR-0034）：只做一行轻提示，不抢占输入区高度。 */
-.commit-template-hint {
-  margin: 0;
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-
-.commit-composer-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 4px;
-}
-
-.commit-composer-actions button {
-  padding: 3px 12px;
-  font-size: 12px;
 }
 
 /* 丢弃改动确认框（ADR 0026）：沿用 .confirm-dialog 结构，只补路径清单与底部布局。 */

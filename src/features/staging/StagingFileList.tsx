@@ -18,6 +18,7 @@ import {
 import { STATUS_LETTER, statusLabelKey } from "../../shared/fileStatus";
 import type { StagingFileDto } from "../../shared/types";
 import type { FileListMode } from "../../shared/useFileListMode";
+import { splitPathTail } from "./pathEllipsis";
 
 /** 暂存区列别：未暂存或已暂存。 */
 export type Side = "staged" | "unstaged";
@@ -119,6 +120,8 @@ export function StagingFileList({
   }, [tree]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Shift 范围勾选的锚点路径（按路径而非下标记录，列表过滤/重排后仍准确）。
+  const anchorPathRef = useRef<string | null>(null);
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -151,8 +154,9 @@ export function StagingFileList({
     .map((file) => file.path);
 
   const fileMeta = (file: StagingFileDto) => {
+    // 未跟踪已由状态列 U 字母表达（tooltip 显示「未跟踪」），不再重复占一行尾文本宽度。
     if (file.untracked) {
-      return <span className="muted">{t("staging.untracked")}</span>;
+      return null;
     }
     if (file.gitlink) {
       return <span className="muted">{t("staging.submodule")}</span>;
@@ -211,11 +215,32 @@ export function StagingFileList({
     );
   };
 
+  // Shift 点击复选框：在捕获阶段拦截原生单次切换，改为按当前复选框目标状态批量勾选区间。
+  const onCheckClickCapture = (event: ReactMouseEvent, file: StagingFileDto, isChecked: boolean) => {
+    if (!event.shiftKey || !anchorPathRef.current || !onToggleCheckGroup) {
+      anchorPathRef.current = file.path;
+      return;
+    }
+    const anchorPos = fileRows.findIndex((entry) => entry.file.path === anchorPathRef.current);
+    const pos = fileRows.findIndex((entry) => entry.file.path === file.path);
+    if (anchorPos < 0 || pos < 0 || anchorPos === pos) {
+      anchorPathRef.current = file.path;
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const range = fileRows
+      .slice(Math.min(anchorPos, pos), Math.max(anchorPos, pos) + 1)
+      .map((entry) => entry.file.path);
+    onToggleCheckGroup(side, range, !isChecked);
+  };
+
   const renderFileRow = (row: Extract<FileTreeRow<StagingFileDto>, { kind: "file" }>) => {
     const file = row.item;
     const active = activePath === file.path;
     const isChecked = Boolean(checked[sideKey(side, file.path)]);
     const dragPaths = isChecked && checkedPaths.length > 0 ? checkedPaths : [file.path];
+    const parts = mode === "flat" ? splitPathTail(file.path) : null;
     return (
       <div
         className={[
@@ -230,6 +255,11 @@ export function StagingFileList({
         onDragStart={(event) => beginDrag(event, `file:${file.path}`, dragPaths)}
         onDragEnd={endDrag}
         onClick={() => onSelect(file, side)}
+        onDoubleClick={() => {
+          if (!disabled) {
+            onRowAction(side, file.path);
+          }
+        }}
         onContextMenu={
           onRowContextMenu ? (event) => onRowContextMenu(event, side, file.path) : undefined
         }
@@ -237,30 +267,48 @@ export function StagingFileList({
         <input
           className="staging-check"
           type="checkbox"
-          checked={Boolean(checked[sideKey(side, file.path)])}
+          checked={isChecked}
           onChange={() => onToggleCheck(side, file.path)}
+          onClickCapture={(event) => onCheckClickCapture(event, file, isChecked)}
           onClick={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
           aria-label={t("staging.selectFile", { path: file.path })}
         />
         <span
-          className={`file-status file-status-${file.status}`}
-          title={t(statusLabelKey(file.status))}
+          className={`file-status ${file.untracked ? "file-status-untracked" : `file-status-${file.status}`}`}
+          title={file.untracked ? t("staging.untracked") : t(statusLabelKey(file.status))}
         >
-          {STATUS_LETTER[file.status]}
+          {file.untracked ? "U" : STATUS_LETTER[file.status]}
         </span>
-        <span className="staging-path mono" title={pathLabel(file)}>
-          {mode === "tree" ? row.name : pathLabel(file)}
+        <span
+          className={parts?.head ? "staging-path mono is-split" : "staging-path mono"}
+          title={pathLabel(file)}
+        >
+          {parts?.head ? (
+            <>
+              <span className="staging-path-head">{parts.head}</span>
+              <span className="staging-path-tail">{parts.tail}</span>
+            </>
+          ) : mode === "tree" ? (
+            row.name
+          ) : (
+            pathLabel(file)
+          )}
         </span>
         <span className="staging-stats">{fileMeta(file)}</span>
         <button
+          type="button"
           className="staging-row-action"
           disabled={disabled}
+          title={action}
+          aria-label={`${action}: ${file.path}`}
           onClick={(event) => {
             event.stopPropagation();
             onRowAction(side, file.path);
           }}
+          onDoubleClick={(event) => event.stopPropagation()}
         >
-          {action}
+          <Icon name={side === "unstaged" ? "plus" : "minus"} />
         </button>
       </div>
     );
@@ -279,31 +327,74 @@ export function StagingFileList({
       return;
     }
     const target = event.target as HTMLElement | null;
-    if (target && (target.tagName === "INPUT" || target.tagName === "BUTTON")) {
+    const tag = target?.tagName;
+    if (tag === "TEXTAREA") {
       return;
     }
+    const onControl = tag === "INPUT" || tag === "BUTTON";
     const currentPos = activePath
       ? fileRows.findIndex((entry) => entry.file.path === activePath)
       : -1;
+
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const delta = event.key === "ArrowDown" ? 1 : -1;
       const nextPos =
         currentPos < 0
-          ? event.key === "ArrowDown"
+          ? delta > 0
             ? 0
             : fileRows.length - 1
           : Math.max(0, Math.min(fileRows.length - 1, currentPos + delta));
       const picked = fileRows[nextPos];
-      if (picked) {
-        onSelect(picked.file, side);
-        virtualizer.scrollToIndex(picked.index, { align: "auto" });
+      if (!picked) {
+        return;
       }
+      onSelect(picked.file, side);
+      virtualizer.scrollToIndex(picked.index, { align: "auto" });
+      // 焦点落在复选框/按钮上时收回列表容器：暂存后行被卸载也不会把焦点丢到 body。
+      if (onControl) {
+        scrollRef.current?.focus({ preventScroll: true });
+      }
+      if (event.shiftKey && onToggleCheckGroup) {
+        const anchorPos = anchorPathRef.current
+          ? fileRows.findIndex((entry) => entry.file.path === anchorPathRef.current)
+          : -1;
+        const fromPos = anchorPos >= 0 ? anchorPos : Math.max(0, currentPos);
+        anchorPathRef.current = fileRows[fromPos]?.file.path ?? picked.file.path;
+        const range = fileRows
+          .slice(Math.min(fromPos, nextPos), Math.max(fromPos, nextPos) + 1)
+          .map((entry) => entry.file.path);
+        onToggleCheckGroup(side, range, true);
+      } else if (!event.shiftKey) {
+        anchorPathRef.current = picked.file.path;
+      }
+      return;
+    }
+
+    // 复选框/按钮上的空格与回车保留原生行为（切勾选、触发按钮）。
+    if (onControl) {
       return;
     }
     if (event.key === " " && currentPos >= 0) {
       event.preventDefault();
       onToggleCheck(side, fileRows[currentPos].file.path);
+      anchorPathRef.current = fileRows[currentPos].file.path;
+      return;
+    }
+    if (event.key === "Enter" && currentPos >= 0) {
+      event.preventDefault();
+      if (!disabled) {
+        onRowAction(side, fileRows[currentPos].file.path);
+      }
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a" && onToggleCheckGroup) {
+      event.preventDefault();
+      onToggleCheckGroup(
+        side,
+        fileRows.map((entry) => entry.file.path),
+        true,
+      );
     }
   };
 
