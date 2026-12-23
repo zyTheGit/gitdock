@@ -9,8 +9,10 @@ const SIDEBAR_WIDTH_KEY = "git-graph.sidebar-width";
 const DETAIL_WIDTH_KEY = "git-graph.detail-width-v3";
 const LEGACY_DETAIL_WIDTH_KEY = "git-graph.detail-width";
 const LEGACY_DETAIL_RESET = 620;
-// 图谱至少保留的宽度，详情面板再宽也不能把图谱挤没。
-const GRAPH_MIN_WIDTH = 320;
+// 图谱至少保留的宽度，详情面板再宽也不能把图谱挤没（保证工具栏最多两行紧凑排列）。
+const GRAPH_MIN_WIDTH = 380;
+// 图谱+详情之外还要占掉的横向空间：侧栏分隔条 6px + 主区左右 padding 20px + 详情分隔条与两侧 gap 约 20px。
+const WORKSPACE_CHROME_WIDTH = 46;
 
 function clampWidth(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -130,7 +132,10 @@ export function usePaneWidths() {
 
   const detailMax = Math.max(
     DETAIL_WIDTH.min,
-    Math.min(DETAIL_WIDTH.max, viewportWidth - sidebarWidth - GRAPH_MIN_WIDTH),
+    Math.min(
+      DETAIL_WIDTH.max,
+      viewportWidth - sidebarWidth - WORKSPACE_CHROME_WIDTH - GRAPH_MIN_WIDTH,
+    ),
   );
   const detailWidth = Math.min(preferredDetailWidth, detailMax);
 

@@ -35,36 +35,38 @@ export function WorkspaceChangeRow({ workspace, onOpenStaging }: WorkspaceChange
   }
 
   return (
-    <button
-      type="button"
-      className="workspace-change-row"
-      onClick={() => onOpenStaging?.()}
-      aria-label={t("graph.workspaceChangesAria", { n: total })}
-      title={t("graph.workspaceChangesTitle")}
-    >
-      <span className="wc-rail" aria-hidden="true">
-        <Icon name="stage" />
-      </span>
-      <span className="wc-text">
-        <span className="wc-title">{t("graph.workspaceChangesTitle")}</span>
-        <span className="wc-count">{t("graph.workspaceChangesCount", { n: total })}</span>
-      </span>
-      {(breakdown.length > 0 || workspace.conflicted > 0) && (
-        <span className="wc-stats" aria-hidden="true">
-          {breakdown.map((item) => (
-            <span key={item}>{item}</span>
-          ))}
-          {workspace.conflicted > 0 && (
-            <span className="wc-conflict">
-              {t("graph.workspaceChangesConflicted", { n: workspace.conflicted })}
-            </span>
-          )}
+    <div className="workspace-change-wrap">
+      <button
+        type="button"
+        className="workspace-change-row"
+        onClick={() => onOpenStaging?.()}
+        aria-label={t("graph.workspaceChangesAria", { n: total })}
+        title={t("graph.workspaceChangesTitle")}
+      >
+        <span className="wc-rail" aria-hidden="true">
+          <Icon name="stage" />
         </span>
-      )}
-      <span className="wc-cta" aria-hidden="true">
-        {t("graph.workspaceChangesCta")}
-        <span className="arr">→</span>
-      </span>
-    </button>
+        <span className="wc-text">
+          <span className="wc-title">{t("graph.workspaceChangesTitle")}</span>
+          <span className="wc-count">{t("graph.workspaceChangesCount", { n: total })}</span>
+        </span>
+        {(breakdown.length > 0 || workspace.conflicted > 0) && (
+          <span className="wc-stats" aria-hidden="true">
+            {breakdown.map((item) => (
+              <span key={item}>{item}</span>
+            ))}
+            {workspace.conflicted > 0 && (
+              <span className="wc-conflict">
+                {t("graph.workspaceChangesConflicted", { n: workspace.conflicted })}
+              </span>
+            )}
+          </span>
+        )}
+        <span className="wc-cta" aria-hidden="true">
+          <span className="wc-cta-label">{t("graph.workspaceChangesCta")}</span>
+          <span className="arr">→</span>
+        </span>
+      </button>
+    </div>
   );
 }
