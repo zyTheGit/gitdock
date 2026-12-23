@@ -251,8 +251,12 @@ button.primary:hover:not(:disabled) { filter: brightness(1.06); border-color: tr
 :root[data-ui-scheme="b"] .wc-rail { color: var(--accent); }
 :root[data-ui-scheme="b"] .wc-cta { height: 26px; padding: 0 10px; border-radius: 8px; background: var(--accent-soft); }
 :root[data-ui-scheme="b"] .graph-row { left: 12px; right: 12px; border-bottom-color: transparent; border-radius: 10px; }
-/* 图谱行与上方工具栏 / 工作区卡片共用 12px 左边线；勾选热区收窄，让泳道节点中心与上方图标列对齐。 */
-:root[data-ui-scheme="b"] .graph-row-check-hit { width: 18px; }
+/* 图谱行与上方工具栏 / 工作区卡片共用 12px 左边线；
+ * 勾选热区向右内收 8px，避开选中行的左侧描边与 ::before 强调条（批量序号徽标不再切进圆角边框），
+ * 同时用负右边距抵消宽度增量，保持泳道节点中心与上方图标列对齐。 */
+:root[data-ui-scheme="b"] .graph-row-check-hit {
+  width: 26px; margin-right: -16px; justify-content: flex-start; padding-left: 8px;
+}
 :root[data-ui-scheme="b"] .graph-row.selected { background: var(--sel-bg); box-shadow: inset 0 0 0 1px var(--accent-line); }
 :root[data-ui-scheme="b"] .graph-row.selected::before { left: 3px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; }
 :root[data-ui-scheme="b"] .ref-badge { height: 19px; padding: 0 7px; border-radius: 6px; }
