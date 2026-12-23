@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { collectDirPaths, type FileTreeDir, type FileTreeItem } from "./fileTree";
+import { collectDirPaths, type FileTreeNode, type FileTreeItem } from "./fileTree";
 
 export interface TreeCollapseActions {
   hasDirs: boolean;
@@ -17,7 +17,7 @@ export interface TreeCollapseState {
 
 /** 管理单棵文件树的折叠集合与「全部展开 / 全部折叠」能力。 */
 export function useTreeCollapse<T extends FileTreeItem>(
-  tree: readonly FileTreeDir<T>[],
+  tree: readonly FileTreeNode<T>[],
 ): TreeCollapseState {
   const [collapsedDirs, setCollapsedDirs] = useState<ReadonlySet<string>>(() => new Set());
   const allDirPaths = useMemo(() => collectDirPaths(tree), [tree]);
