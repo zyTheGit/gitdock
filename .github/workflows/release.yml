@@ -8,15 +8,23 @@ on:
   push:
     tags:
       - "v*"
-  # 允许直接重跑指定 tag 的发布流程，无需删除并重推 tag。
+  # 允许从 main 显式重跑指定 tag 的发布流程，无需删除并重推 tag。
   workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 tag（如 v1.0.3）'
+        required: true
+        type: string
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: write
+
+env:
+  TAG_NAME: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   # 发布前在 Windows/Linux 执行同一套 npm run check；macOS 门禁由 verify-macos
@@ -30,6 +38,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
@@ -55,6 +65,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check licenses advisories
@@ -70,11 +82,18 @@ jobs:
       contents: read
     steps:
       - name: Verify macOS gate passed in CI for this commit
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMIT_SHA: ${{ github.sha }}
-        shell: bash
         run: |
+          tag_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG_NAME" --jq ".object.sha")
+          tag_type=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG_NAME" --jq ".object.type")
+          if [ "$tag_type" = "tag" ]; then
+            COMMIT_SHA=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$tag_ref" --jq ".object.sha")
+          else
+            COMMIT_SHA=$tag_ref
+          fi
+          echo "tag $TAG_NAME -> commit $COMMIT_SHA"
           for attempt in $(seq 1 40); do
             run_ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&per_page=50" \
               --jq ".workflow_runs[] | select(.head_sha == \"$COMMIT_SHA\" and .name == \"CI\") | .id" || true)
@@ -119,10 +138,10 @@ jobs:
             bundles: dmg
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    env:
-      TAG_NAME: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       # Tauri 2 Linux 前置 + 本项目特有的 libssl-dev（ureq native-tls → openssl-sys）。
       - name: Install Linux system dependencies
@@ -177,8 +196,6 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
-    env:
-      TAG_NAME: ${{ github.ref_name }}
     steps:
       - name: Download bundle artifacts
         uses: actions/download-artifact@v4
