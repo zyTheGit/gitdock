@@ -12,7 +12,6 @@ import { useI18n } from "../../i18n";
 import {
   collectFiles,
   flattenVisibleTree,
-  type FileTreeDir,
   type FileTreeNode,
   type FileTreeRow,
 } from "../../shared/fileTree";
@@ -51,7 +50,7 @@ interface StagingFileListProps {
   side: Side;
   files: StagingFileDto[];
   mode: FileListMode;
-  tree: FileTreeDir<StagingFileDto>[];
+  tree: FileTreeNode<StagingFileDto>[];
   collapsedDirs: ReadonlySet<string>;
   onToggleDir: (path: string) => void;
   /** 当前列选中的文件路径（与另一列的选择互不影响）。 */

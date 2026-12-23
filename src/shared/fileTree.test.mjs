@@ -47,3 +47,27 @@ test("flattenVisibleTree handles expand-all and collapse-all directory sets", ()
     ["dir:src:0"],
   );
 });
+
+test("root-level files stay visible alongside directories in tree mode", () => {
+  const tree = buildFileTree([
+    { path: "docs/16-guide.md" },
+    { path: "README.md" },
+    { path: "package.json" },
+  ]);
+
+  assert.deepEqual(
+    flattenVisibleTree(tree, new Set()).map((row) => `${row.kind}:${row.path}:${row.depth}`),
+    [
+      "dir:docs:0",
+      "file:docs/16-guide.md:1",
+      "file:README.md:0",
+      "file:package.json:0",
+    ],
+  );
+
+  // 折叠目录只隐藏其子树，根级文件仍在可视行中。
+  assert.deepEqual(
+    flattenVisibleTree(tree, new Set(["docs"])).map((row) => `${row.kind}:${row.path}:${row.depth}`),
+    ["dir:docs:0", "file:README.md:0", "file:package.json:0"],
+  );
+});

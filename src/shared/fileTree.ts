@@ -69,9 +69,9 @@ function joinPath(parent: string, name: string): string {
 
 /**
  * 构造目录树：目录优先、同层字典序；单子目录链压缩为一行（VS Code compact
- * folders 风格，例如 `src/features/compare`）。
+ * folders 风格，例如 `src/features/compare`）。根级文件与目录同级返回，不得丢弃。
  */
-export function buildFileTree<T extends FileTreeItem>(items: readonly T[]): FileTreeDir<T>[] {
+export function buildFileTree<T extends FileTreeItem>(items: readonly T[]): FileTreeNode<T>[] {
   const root = emptyRaw<T>();
   for (const item of items) {
     const segments = item.path.split("/").filter(Boolean);
@@ -126,7 +126,7 @@ export function buildFileTree<T extends FileTreeItem>(items: readonly T[]): File
     return node;
   };
 
-  return toNodes(root, "").filter((node): node is FileTreeDir<T> => node.kind === "dir");
+  return toNodes(root, "");
 }
 
 /** 目录（含全部子目录）下的文件总数。 */
