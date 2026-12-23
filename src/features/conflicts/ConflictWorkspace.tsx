@@ -238,7 +238,6 @@ export function ConflictWorkspace({
             markBusyPath={resolutionFlow.busyPath}
             onSelect={(path) => void requestSwitch(path)}
             onQuickMark={handleQuickMark}
-            onStepUnresolved={stepActive}
           />
         )}
 

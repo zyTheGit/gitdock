@@ -193,6 +193,8 @@
 
 .staging-conflicts {
   border-color: var(--danger);
+  flex: 1 1 160px;
+  min-height: 120px;
 }
 
 .staging-conflict-row {

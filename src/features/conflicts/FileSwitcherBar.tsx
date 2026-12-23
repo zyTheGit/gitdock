@@ -30,12 +30,13 @@ export function FileSwitcherBar({
     <div className="cr-switcher-bar">
       <button
         type="button"
-        className="cr-compact-btn"
+        className="cr-icon-btn"
         disabled={active.length === 0}
         onClick={() => onStepFile(-1)}
+        title={t("staging.mergerPrevFile")}
+        aria-label={t("staging.mergerPrevFile")}
       >
         <IconChevronLeft size={14} />
-        <span>{t("staging.mergerPrevFile")}</span>
       </button>
       <select
         className="cr-file-select mono"
@@ -59,11 +60,12 @@ export function FileSwitcherBar({
       </select>
       <button
         type="button"
-        className="cr-compact-btn"
+        className="cr-icon-btn"
         disabled={active.length === 0}
         onClick={() => onStepFile(1)}
+        title={t("staging.mergerNextFile")}
+        aria-label={t("staging.mergerNextFile")}
       >
-        <span>{t("staging.mergerNextFile")}</span>
         <IconChevronRight size={14} />
       </button>
       <span className="cr-position-tag">

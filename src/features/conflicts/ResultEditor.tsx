@@ -15,6 +15,7 @@ interface ResultEditorProps {
   onUndo: () => void;
   onRedo: () => void;
   expanded?: boolean;
+  height?: number;
 }
 
 export function ResultEditor({
@@ -28,11 +29,16 @@ export function ResultEditor({
   onUndo,
   onRedo,
   expanded,
+  height,
 }: ResultEditorProps) {
   const { t } = useI18n();
 
   return (
-    <section className={`cr-result-panel${expanded ? " is-expanded" : ""}`} aria-label={t("staging.mergerResultTitle")}>
+    <section
+      className={`cr-result-panel${expanded ? " is-expanded" : ""}`}
+      style={height === undefined ? undefined : { height }}
+      aria-label={t("staging.mergerResultTitle")}
+    >
       <header className="cr-result-head">
         <strong>{t("staging.mergerResultTitle")}</strong>
         <span className={`cr-badge cr-status-${displayState}`}>{statusLabel(t, displayState)}</span>

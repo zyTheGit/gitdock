@@ -29,6 +29,8 @@ export function useWorkspaceShortcuts(options: ShortcutOptions) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const state = ref.current;
+      // Dropdown menus handle Escape and other keys first; never close the workspace behind them.
+      if (document.documentElement.dataset.crMenuOpen === "1") return;
       if (event.key === "Escape") {
         if (isEscConsumed(event) || state.dialogsOpen) return;
         consumeEsc(event);

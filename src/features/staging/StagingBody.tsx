@@ -121,30 +121,6 @@ export function StagingBody({
     <>
     <div className="staging-body" ref={setBodyEl}>
       <div className="staging-lists" style={listsStyle}>
-        {(
-          [
-            ["unstaged", t("staging.groupUnstaged"), status.unstaged],
-            ["staged", t("staging.groupStaged"), status.staged],
-          ] as const
-        ).map(([side, title, files]) => (
-          <StagingGroup
-            key={side}
-            side={side}
-            title={title}
-            files={files}
-            checked={checked}
-            activePath={selection?.side === side ? selection.path : null}
-            disabled={disabled}
-            mode={fileListMode}
-            onModeChange={onFileListModeChange}
-            onMutate={onMutate}
-            onDiscardSelected={side === "unstaged" ? onOpenDiscard : undefined}
-            onToggleCheck={onToggleCheck}
-            onToggleCheckGroup={onToggleCheckGroup}
-            onSelect={onSelect}
-            onContextMenu={onOpenFileMenu}
-          />
-        ))}
         {status.conflicted_files.length > 0 ? (
           <ConflictFilesSection
             paths={status.conflicted_files}
@@ -170,6 +146,30 @@ export function StagingBody({
             />
           )
         )}
+        {(
+          [
+            ["unstaged", t("staging.groupUnstaged"), status.unstaged],
+            ["staged", t("staging.groupStaged"), status.staged],
+          ] as const
+        ).map(([side, title, files]) => (
+          <StagingGroup
+            key={side}
+            side={side}
+            title={title}
+            files={files}
+            checked={checked}
+            activePath={selection?.side === side ? selection.path : null}
+            disabled={disabled}
+            mode={fileListMode}
+            onModeChange={onFileListModeChange}
+            onMutate={onMutate}
+            onDiscardSelected={side === "unstaged" ? onOpenDiscard : undefined}
+            onToggleCheck={onToggleCheck}
+            onToggleCheckGroup={onToggleCheckGroup}
+            onSelect={onSelect}
+            onContextMenu={onOpenFileMenu}
+          />
+        ))}
         <CommitComposer
           repoPath={repo.path}
           unborn={status.unborn}

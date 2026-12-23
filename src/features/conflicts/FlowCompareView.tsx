@@ -30,11 +30,14 @@ export function FlowCompareView({
   return (
     <div className="cr-flow-view">
       <div className="cr-legend-row">
-        <span className="cr-side-tag cr-side-ours">
-          <strong>{sides.ours}</strong> · {t("staging.mergerOursStageTag")}
+        <span className="cr-side-tag cr-side-ours" title={`${sides.ours} · ${t("staging.mergerOursStageTag")}`}>
+          <span className="cr-side-mark" aria-hidden="true">−</span>
+          <span className="cr-side-text">ours</span>
         </span>
-        <span className="cr-side-tag cr-side-theirs">
-          <strong>{sides.theirs}</strong> · {t("staging.mergerTheirsStageTag")}
+        <span className="cr-legend-spacer" />
+        <span className="cr-side-tag cr-side-theirs" title={`${sides.theirs} · ${t("staging.mergerTheirsStageTag")}`}>
+          <span className="cr-side-mark" aria-hidden="true">+</span>
+          <span className="cr-side-text">theirs</span>
         </span>
       </div>
       {segments.map((segment, index) => {

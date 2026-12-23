@@ -1,12 +1,7 @@
 import { useMemo, useState } from "react";
 import { useI18n } from "../../i18n";
 import type { ConflictKind } from "../../shared/types";
-import {
-  IconCheck,
-  IconChevronRight,
-  IconSkipNext,
-  IconSkipPrev,
-} from "./ConflictIcons";
+import { IconCheck, IconChevronRight } from "./ConflictIcons";
 import type { TrackedFileItem } from "./useConflictSession";
 import { kindLabel, statusLabel } from "./mergerLabels";
 import {
@@ -23,7 +18,6 @@ interface ConflictSidebarProps {
   markBusyPath: string | null;
   onSelect: (path: string) => void;
   onQuickMark: (path: string) => void;
-  onStepUnresolved: (delta: -1 | 1) => void;
 }
 
 type FilterChip = "all" | "unresolved" | "saved" | "resolved" | "external";
@@ -48,7 +42,6 @@ export function ConflictSidebar({
   markBusyPath,
   onSelect,
   onQuickMark,
-  onStepUnresolved,
 }: ConflictSidebarProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
@@ -108,16 +101,6 @@ export function ConflictSidebar({
               {item.label}
             </button>
           ))}
-        </div>
-        <div className="cr-step-row">
-          <button type="button" onClick={() => onStepUnresolved(-1)} disabled={tracked.every((i) => i.isResolved)}>
-            <IconSkipPrev size={14} />
-            <span>{t("staging.mergerPrevUnresolved")}</span>
-          </button>
-          <button type="button" onClick={() => onStepUnresolved(1)} disabled={tracked.every((i) => i.isResolved)}>
-            <span>{t("staging.mergerNextUnresolved")}</span>
-            <IconSkipNext size={14} />
-          </button>
         </div>
       </div>
 
