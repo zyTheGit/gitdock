@@ -5,6 +5,7 @@
 
 mod compare;
 mod compare_equiv;
+mod conflict;
 mod detail;
 mod export;
 mod file_blame;

@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use git_core::{
-    ConflictFileDto, ConflictSaveRequestDto, ConflictSessionDto, ErrorCode, RepoId, Result,
-    UserVisibleError, WriteOutcomeDto,
+    ConflictFileDto, ConflictSaveRequestDto, ConflictSessionDto, RepoId, Result, WriteOutcomeDto,
 };
 use refresh::RefreshReason;
 use tauri::State;
@@ -19,11 +18,15 @@ pub async fn list_conflicts(
     state: State<'_, Shared>,
     repo_id: Option<RepoId>,
 ) -> Result<ConflictSessionDto> {
-    let _ = (&state, repo_id);
-    Err(
-        UserVisibleError::new(ErrorCode::Internal, "list_conflicts 尚未接入")
-            .with_key("errors.conflictReadUnavailable"),
-    )
+    let state = Arc::clone(&state);
+    blocking(move || {
+        state.with_entry(repo_id, |entry| {
+            let mut dto = entry.session.read.list_conflicts()?;
+            dto.generation = entry.session.read.current_generation()?;
+            Ok(dto)
+        })
+    })
+    .await
 }
 
 /// 单冲突文件三方内容（stage 1/2/3 + 工作区）与乐观锁版本令牌。
@@ -33,11 +36,13 @@ pub async fn read_conflict_file(
     path: String,
     repo_id: Option<RepoId>,
 ) -> Result<ConflictFileDto> {
-    let _ = (&state, &path, repo_id);
-    Err(
-        UserVisibleError::new(ErrorCode::Internal, "read_conflict_file 尚未接入")
-            .with_key("errors.conflictReadUnavailable"),
-    )
+    let state = Arc::clone(&state);
+    blocking(move || {
+        state.with_entry(repo_id, |entry| {
+            entry.session.read.read_conflict_file(&path)
+        })
+    })
+    .await
 }
 
 /// 保存冲突合并结果到工作区（内部经 git-write Gate 与写锁，不自动 stage / continue）。
