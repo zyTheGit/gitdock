@@ -8,6 +8,8 @@ on:
   push:
     tags:
       - "v*"
+  # 允许直接重跑指定 tag 的发布流程，无需删除并重推 tag。
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref }}
@@ -17,13 +19,13 @@ permissions:
   contents: write
 
 jobs:
-  # 发布前在三平台执行同一套 npm run check，防止 Windows/macOS 专属 #[cfg(...)]
-  # 分支跳过 clippy 与单元测试直接打包。
+  # 发布前在 Windows/Linux 执行同一套 npm run check；macOS 门禁由 verify-macos
+  # 复用同 commit 的 CI 结果，避免与 ci.yml 同时争抢容量紧张的 macOS hosted runner。
   verify:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04, macos-latest]
+        os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
@@ -57,8 +59,52 @@ jobs:
         with:
           command: check licenses advisories
 
+  # GitHub 托管 macOS arm64 runner 高峰期常出现 15 分钟未分配即取消的情况。
+  # 发版 tag 与触发它的 main push 指向同一 commit，CI 已跑过 macOS 全量门禁，
+  # 这里直接复核该 commit 的 CI 结果，不重复申请 macOS runner。
+  verify-macos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Verify macOS gate passed in CI for this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          for attempt in $(seq 1 40); do
+            run_ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&per_page=50" \
+              --jq ".workflow_runs[] | select(.head_sha == \"$COMMIT_SHA\" and .name == \"CI\") | .id" || true)
+            if [ -n "$run_ids" ]; then
+              pending=0
+              for run_id in $run_ids; do
+                conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+                  --jq ".jobs[] | select(.name == \"verify (macos-latest)\") | .conclusion" | head -1 || true)
+                case "$conclusion" in
+                  success)
+                    echo "✓ CI macOS verify 已通过（run $run_id, commit $COMMIT_SHA）"
+                    exit 0
+                    ;;
+                  ""|null)
+                    pending=1
+                    ;;
+                esac
+              done
+              if [ "$pending" -eq 0 ]; then
+                echo "::error::commit $COMMIT_SHA 的 CI macOS verify 未通过，请先让 CI 全绿"
+                exit 1
+              fi
+            fi
+            sleep 30
+          done
+          echo "::error::未找到 commit $COMMIT_SHA 的 CI macOS verify 结果"
+          exit 1
+
   build:
-    needs: [verify, licenses]
+    needs: [verify, verify-macos, licenses]
     strategy:
       fail-fast: false
       matrix:
