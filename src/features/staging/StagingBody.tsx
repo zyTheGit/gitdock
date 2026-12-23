@@ -1,8 +1,9 @@
-import { useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject } from "react";
+import { useEffect, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject } from "react";
 import { useI18n } from "../../i18n";
 import type { FileDiffDto, RepoStateDto, StagingFileDto, StagingStatusDto } from "../../shared/types";
 import type { FileListMode } from "../../shared/useFileListMode";
 import { PaneSplitter } from "../../shared/PaneSplitter";
+import { ConflictWorkspace } from "../conflicts/ConflictWorkspace";
 import { FileDiffView } from "../diff/FileDiffView";
 import type { HunkActionsConfig } from "../diff/HunkActions";
 import type { InterruptionActionKind, SingleInterruption } from "../../app/Banners";
@@ -81,6 +82,13 @@ export function StagingBody({
   const { t } = useI18n();
   // 回调 ref 存真实元素：加载完成前 .staging-body 尚未挂载，需要挂载后重新同步宽度。
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
+  // 合并器开关由 StagingBody 持有：最后一个冲突解决后分组会卸载，但「全部已解决」弹窗仍需完成引导。
+  const [mergerOpen, setMergerOpen] = useState(false);
+  const [mergerInitialPath, setMergerInitialPath] = useState<string | null>(null);
+  useEffect(() => {
+    setMergerOpen(false);
+    setMergerInitialPath(null);
+  }, [repo.path]);
   const listWidth = useStagingListWidth(bodyEl);
   // 已有用户偏好时用内联变量覆盖方案默认宽度；未拖过则继续吃 --stg-left-w 的方案默认值。
   const listsStyle = listWidth.custom
@@ -110,6 +118,7 @@ export function StagingBody({
   }
 
   return (
+    <>
     <div className="staging-body" ref={setBodyEl}>
       <div className="staging-lists" style={listsStyle}>
         {(
@@ -147,6 +156,10 @@ export function StagingBody({
             reload={() => reload()}
             onMutated={onMutated}
             onOpenTerminal={onOpenTerminal}
+            onOpenMerger={(path) => {
+              setMergerInitialPath(path);
+              setMergerOpen(true);
+            }}
           />
         ) : (
           onInterruptionAction && (
@@ -213,5 +226,20 @@ export function StagingBody({
         )}
       </div>
     </div>
+
+    {mergerOpen && (
+      <ConflictWorkspace
+        initialPath={mergerInitialPath}
+        kinds={repo.interruption.kinds}
+        disabled={conflictDisabled}
+        reload={() => reload()}
+        onMutated={onMutated}
+        onClose={() => {
+          setMergerOpen(false);
+          void reload();
+        }}
+      />
+    )}
+    </>
   );
 }

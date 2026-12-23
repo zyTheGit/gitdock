@@ -55,8 +55,10 @@ export function TextMergerView({
   const m = useTextMerger({ path, dialogs, onFileState, onToast, onRefreshSession });
   const currentBlockId = m.currentBlock;
 
-  const bridgeRef = useRef<ActiveEditorBridge | null>(null);
-  bridgeRef.current = {
+  // Keep the latest closures in a render-scoped ref; register a stable bridge once so
+  // guards (dirty check / save on switch) never read stale state from the mount render.
+  const latestBridgeRef = useRef<ActiveEditorBridge | null>(null);
+  latestBridgeRef.current = {
     isDirty: () => m.dirty,
     save: m.save,
     saveAndMark: () => onMarkResolved(m.beforeMark),
@@ -72,7 +74,16 @@ export function TextMergerView({
   };
 
   useEffect(() => {
-    registerBridge(bridgeRef.current);
+    const bridge: ActiveEditorBridge = {
+      isDirty: () => latestBridgeRef.current?.isDirty() ?? false,
+      save: () => latestBridgeRef.current?.save() ?? Promise.resolve(false),
+      saveAndMark: () => latestBridgeRef.current?.saveAndMark?.(),
+      goBlock: (delta) => latestBridgeRef.current?.goBlock?.(delta),
+      acceptCurrent: (side) => latestBridgeRef.current?.acceptCurrent?.(side),
+      undo: () => latestBridgeRef.current?.undo?.(),
+      redo: () => latestBridgeRef.current?.redo?.(),
+    };
+    registerBridge(bridge);
     return () => registerBridge(null);
   }, [registerBridge]);
 

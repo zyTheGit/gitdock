@@ -1,7 +1,5 @@
-import { useState } from "react";
 import { useI18n } from "../../i18n";
 import type { InterruptionKind, StagingStatusDto } from "../../shared/types";
-import { ConflictWorkspace } from "../conflicts/ConflictWorkspace";
 import { ConflictResolveDialog } from "./ConflictResolveDialog";
 import { conflictSideLabels } from "./conflictSides";
 import { useConflictFlow, type ConflictAction } from "./useConflictFlow";
@@ -19,6 +17,8 @@ interface ConflictFilesSectionProps {
   reload: () => Promise<StagingStatusDto | null>;
   onMutated: (message: string) => Promise<void>;
   onOpenTerminal: () => void;
+  /** 打开三方合并器；由上层持有开关，避免最后一个冲突解决后随分组一起卸载。 */
+  onOpenMerger: (path: string | null) => void;
 }
 
 /**
@@ -36,17 +36,12 @@ export function ConflictFilesSection({
   reload,
   onMutated,
   onOpenTerminal,
+  onOpenMerger,
 }: ConflictFilesSectionProps) {
   const { t } = useI18n();
   const flow = useConflictFlow({ disabled, isBusy, setBusy, setError, reload, onMutated });
   const sides = conflictSideLabels(t, kinds);
   const anyBusy = flow.busyTarget !== null;
-  const [mergerOpen, setMergerOpen] = useState(false);
-  const [mergerInitialPath, setMergerInitialPath] = useState<string | null>(null);
-  const openMerger = (path: string | null) => {
-    setMergerInitialPath(path);
-    setMergerOpen(true);
-  };
   const running = (path: string, action: ConflictAction) =>
     flow.busyTarget?.path === path && flow.busyTarget.action === action;
 
@@ -60,7 +55,7 @@ export function ConflictFilesSection({
             type="button"
             className="cr-section-open-btn"
             disabled={disabled}
-            onClick={() => openMerger(null)}
+            onClick={() => onOpenMerger(null)}
           >
             {t("staging.mergerOpen")}
           </button>
@@ -76,7 +71,7 @@ export function ConflictFilesSection({
                 <button
                   type="button"
                   disabled={disabled}
-                  onClick={() => openMerger(path)}
+                  onClick={() => onOpenMerger(path)}
                 >
                   {t("staging.mergerOpenRow")}
                 </button>
@@ -131,19 +126,6 @@ export function ConflictFilesSection({
         />
       )}
 
-      {mergerOpen && (
-        <ConflictWorkspace
-          initialPath={mergerInitialPath}
-          kinds={kinds}
-          disabled={disabled}
-          reload={reload}
-          onMutated={onMutated}
-          onClose={() => {
-            setMergerOpen(false);
-            void reload();
-          }}
-        />
-      )}
     </>
   );
 }
