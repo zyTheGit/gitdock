@@ -372,6 +372,37 @@ fn fetch_prune_removes_deleted_remote_tracking_ref() {
 }
 
 #[test]
+fn delete_remote_branch_cleans_stale_tracking_ref_when_remote_ref_missing() {
+    let sandbox = remote_sandbox("write-remote-delete-stale");
+    let (source, local) = (sandbox.source(), sandbox.local());
+    git_ok(source, &["branch", "topic"]);
+    git_ok(source, &["push", "origin", "topic"]);
+    git_ok(local, &["fetch", "origin"]);
+    assert!(ref_exists(local, "refs/remotes/origin/topic"));
+
+    // 远端分支已在别处删除，本地仍保留过期的远程跟踪引用。
+    git_ok(source, &["push", "origin", "--delete", "topic"]);
+    assert!(ref_exists(local, "refs/remotes/origin/topic"));
+
+    let module = GitWriteModule::new(local).expect("打开写模块");
+    let request = WriteRequest {
+        remote: Some("origin".to_owned()),
+        ..branch_request(WriteKind::DeleteBranchRemote, "topic")
+    };
+    let report = module.validate(&request).expect("Gate");
+    assert!(report.ok, "{:?}", report.issues);
+
+    // 远端引用不存在按成功收尾，同时必须清掉本地过期跟踪引用，侧栏才能同步消失。
+    let outcome = module.execute(&request).expect("执行");
+    assert_eq!(outcome.status, WriteStatus::Succeeded, "{outcome:?}");
+    assert_eq!(
+        outcome.key.as_deref(),
+        Some("errors.outcomeRemoteRefMissing")
+    );
+    assert!(!ref_exists(local, "refs/remotes/origin/topic"));
+}
+
+#[test]
 fn push_tag_creates_tag_on_remote() {
     let sandbox = remote_sandbox("write-remote-tag");
     let (local, remote) = (sandbox.local(), sandbox.remote());

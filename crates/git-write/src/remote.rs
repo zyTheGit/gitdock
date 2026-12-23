@@ -76,6 +76,19 @@ pub(crate) fn delete_remote_branch_args(remote: &str, branch: &str) -> Vec<Strin
     ]
 }
 
+/// 清理本地远程跟踪引用（ADR 0022 增补）：`update-ref -d refs/remotes/<remote>/<branch>`。
+///
+/// `git push <remote> --delete <branch>` 在远端引用本就不存在时非零退出
+/// （`remote ref does not exist`），不会顺带删除本地过期的远程跟踪引用；
+/// 该情况按成功收尾时必须显式清掉，否则侧栏会继续列出已不存在的远程分支。
+pub(crate) fn delete_remote_tracking_args(remote: &str, branch: &str) -> Vec<String> {
+    vec![
+        "update-ref".to_owned(),
+        "-d".to_owned(),
+        format!("refs/remotes/{remote}/{branch}"),
+    ]
+}
+
 /// 删除远程标签（ADR 0022 标签章节）：`push <remote> --delete <tag>`。
 ///
 /// 使用裸标签名与 Git 交互一致：远端标签不存在时 Git 报 `remote ref does not exist`，

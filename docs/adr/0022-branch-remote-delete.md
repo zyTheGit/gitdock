@@ -43,6 +43,7 @@ ADR-0008 的删除只使用安全形态 `git branch -d`，明确不提供远程�
 ## 6. 修订记录
 
 - 2026-11-06：远端引用已不存在时按成功收尾。用户反馈「删除本地和远程分支时，远程分支不存在的话，不需要再次弹框提示」。执行阶段 `push --delete` 返回 `remote ref does not exist` 时，`execute.rs` 将该结果标记为 `WriteStatus::Succeeded`（保留 `errors.outcomeRemoteRefMissing` key 与 `branch` 参数、清空 stderr），使 `DeleteRefDialog` 走成功路径直接关闭，而不是停留在失败提示。Gate 的本地缓存判断不变，缓存过期仍由执行阶段兜底。
+- 2026-12-23：成功收尾时同步清理本地远程跟踪引用。用户反馈「侧栏右键删除远程分支后列表没有同步删除」：远端分支已在别处删除、本地仍留有过期 `refs/remotes/<remote>/<branch>` 时，`push --delete` 以 `remote ref does not exist` 非零退出，不会像正常删除那样顺带清理本地跟踪引用，导致界面报成功但侧栏条目仍在。`execute.rs` 在 `delete_branch_remote` 成功（含远端引用不存在按成功收尾）后补执行 `git update-ref -d refs/remotes/<remote>/<branch>`（仅在该引用仍存在时），并补充集成测试覆盖过期缓存场景。
 
 ## 7. 标签远程删除（2026-11-13 增补）
 

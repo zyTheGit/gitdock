@@ -1,8 +1,8 @@
 //! 执行状态机：运行白名单命令并按退出码与操作态判定结果。
 
 use git_core::{
-    lossy_text as text, run_git_output, run_git_with_stdin, ErrorCode, Result, UserVisibleError,
-    WriteKind, WriteOutcomeDto, WriteRequest, WriteStatus,
+    lossy_text as text, run_git_output, run_git_with_stdin, ErrorCode, GateReportDto, Result,
+    UserVisibleError, WriteKind, WriteOutcomeDto, WriteRequest, WriteStatus,
 };
 
 use crate::description::description_message;
@@ -125,6 +125,7 @@ impl GitWriteModule {
         }
 
         if exit_code == Some(0) {
+            self.prune_deleted_remote_tracking_ref(request, &gate);
             let (message, key, args) =
                 crate::outcome::success_message(request, &gate, head_oid.as_ref());
             return Ok(WriteOutcomeDto {
@@ -268,6 +269,11 @@ impl GitWriteModule {
                 .and_then(|args| args.get("remote"))
                 .cloned()
                 .unwrap_or_default();
+            // 远端已无该分支时 push 非零退出，不会清理本地过期跟踪引用；
+            // 按成功收尾前补做清理，保证侧栏列表同步消失。
+            if remote_ref_missing && request.kind == WriteKind::DeleteBranchRemote {
+                self.prune_deleted_remote_tracking_ref(request, &gate);
+            }
             return Ok(WriteOutcomeDto {
                 key: Some(key.into()),
                 args: if remote_ref_missing {
@@ -384,5 +390,37 @@ impl GitWriteModule {
             generation: None,
             head_oid,
         })
+    }
+
+    /// 删除远程分支成功后清理本地残留的远程跟踪引用。
+    ///
+    /// `push --delete` 成功时 Git 会自行删除 `refs/remotes/<remote>/<branch>`；
+    /// 但远端引用本就不存在时 push 非零退出，Git 不会清理本地缓存，不处理会让
+    /// 侧栏继续显示已不存在的远程分支。仅在该引用仍存在时执行，失败不影响结果。
+    fn prune_deleted_remote_tracking_ref(&self, request: &WriteRequest, gate: &GateReportDto) {
+        if request.kind != WriteKind::DeleteBranchRemote {
+            return;
+        }
+        let Some(branch) = request.branch.as_deref() else {
+            return;
+        };
+        let Some(remote) = gate
+            .summary_args
+            .as_ref()
+            .and_then(|args| args.get("remote"))
+            .cloned()
+        else {
+            return;
+        };
+        if !crate::remote::is_safe_name(&remote) || !crate::remote::is_safe_name(branch) {
+            return;
+        }
+        let reference = format!("refs/remotes/{remote}/{branch}");
+        if !self.remote_ref_exists(&reference).unwrap_or(false) {
+            return;
+        }
+        let args = crate::remote::delete_remote_tracking_args(&remote, branch);
+        let args = args.iter().map(String::as_str).collect::<Vec<_>>();
+        let _ = run_git_output(Some(self.root.as_path()), &args, &[]);
     }
 }
