@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useI18n } from "../../i18n";
 import type { InterruptionKind, StagingStatusDto } from "../../shared/types";
+import { ConflictWorkspace } from "../conflicts/ConflictWorkspace";
 import { ConflictResolveDialog } from "./ConflictResolveDialog";
 import { conflictSideLabels } from "./conflictSides";
 import { useConflictFlow, type ConflictAction } from "./useConflictFlow";
@@ -39,6 +41,12 @@ export function ConflictFilesSection({
   const flow = useConflictFlow({ disabled, isBusy, setBusy, setError, reload, onMutated });
   const sides = conflictSideLabels(t, kinds);
   const anyBusy = flow.busyTarget !== null;
+  const [mergerOpen, setMergerOpen] = useState(false);
+  const [mergerInitialPath, setMergerInitialPath] = useState<string | null>(null);
+  const openMerger = (path: string | null) => {
+    setMergerInitialPath(path);
+    setMergerOpen(true);
+  };
   const running = (path: string, action: ConflictAction) =>
     flow.busyTarget?.path === path && flow.busyTarget.action === action;
 
@@ -48,6 +56,14 @@ export function ConflictFilesSection({
         <header className="staging-group-head">
           <strong>{t("staging.conflictFiles")}</strong>
           <span className="muted">{paths.length}</span>
+          <button
+            type="button"
+            className="cr-section-open-btn"
+            disabled={disabled}
+            onClick={() => openMerger(null)}
+          >
+            {t("staging.mergerOpen")}
+          </button>
         </header>
         <ul className="staging-list">
           {paths.map((path) => (
@@ -57,6 +73,13 @@ export function ConflictFilesSection({
                 {path}
               </span>
               <div className="conflict-row-actions">
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => openMerger(path)}
+                >
+                  {t("staging.mergerOpenRow")}
+                </button>
                 <button
                   className="danger"
                   disabled={disabled || anyBusy}
@@ -105,6 +128,20 @@ export function ConflictFilesSection({
           busy={flow.busy}
           onCancel={flow.cancel}
           onConfirm={() => void flow.confirm()}
+        />
+      )}
+
+      {mergerOpen && (
+        <ConflictWorkspace
+          initialPath={mergerInitialPath}
+          kinds={kinds}
+          disabled={disabled}
+          reload={reload}
+          onMutated={onMutated}
+          onClose={() => {
+            setMergerOpen(false);
+            void reload();
+          }}
         />
       )}
     </>
