@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { ipc } from "../shared/ipc";
+import { ipc, setActiveIpcRepoId } from "../shared/ipc";
 import type {
   RepoId,
   RepoListDto,
@@ -69,6 +69,9 @@ export function useRepoTabs(): RepoTabsHandle {
 
   const publish = useCallback((list: RepoListDto) => {
     tabsRef.current = list.repos;
+    // 后端活动仓库已切换，立刻同步 IPC 路由目标：同一微任务内后续读请求
+    // （如切换后的 workspace_status）不能等 React 渲染提交后才拿到新 id。
+    setActiveIpcRepoId(list.active);
     setTabs(list.repos);
     setActiveId(list.active);
     setDirtyIds((prev) => prev.filter((id) => list.repos.some((tab) => tab.repo_id === id)));

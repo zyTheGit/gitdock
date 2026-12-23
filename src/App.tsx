@@ -34,7 +34,7 @@ import type {
 import { useSearch } from "./features/search/useSearch";
 import { copyText } from "./shared/clipboard";
 import { errorText } from "./shared/error";
-import { ipc, setActiveIpcRepoId } from "./shared/ipc";
+import { ipc } from "./shared/ipc";
 import { initPlatform } from "./shared/platform";
 import type { RefDto } from "./shared/types";
 
@@ -69,7 +69,6 @@ export default function App() {
   const tabs = useRepoTabs();
   const activeRepoIdRef = useRef(tabs.activeId);
   activeRepoIdRef.current = tabs.activeId;
-  setActiveIpcRepoId(tabs.activeId);
   const scopeRef = useRef(scope);
   const firstParentRef = useRef(firstParent);
   scopeRef.current = scope;

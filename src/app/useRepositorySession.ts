@@ -94,6 +94,8 @@ export function useRepositorySession({
   const activeIdRef = useRef<RepoId | null>(activeRepoId);
   const backgroundRef = useRef(onBackgroundChange);
   const lastWorkspaceRefreshRef = useRef(0);
+  /** 活动仓库切换代际：丢弃切换前发出的 workspace_status 迟到响应，避免旧仓库计数落到新仓库。 */
+  const workspaceEpochRef = useRef(0);
   repoRef.current = repo;
   busyRef.current = busy;
   activeIdRef.current = activeRepoId;
@@ -123,9 +125,20 @@ export function useRepositorySession({
   }, []);
 
   const applyActiveState = useCallback(async (state: RepoStateDto | null) => {
+    const epoch = ++workspaceEpochRef.current;
     lastWorkspaceRefreshRef.current = Date.now();
     setRepo(state);
-    setWorkspace(state ? await ipc.workspaceStatus().catch(() => null) : null);
+    // 切换瞬间不沿用上一个仓库的计数；新状态落地前徽标暂不显示，而不是显示旧仓库数字。
+    setWorkspace(null);
+    if (!state) {
+      return;
+    }
+    const status = await ipc.workspaceStatus().catch(() => null);
+    if (epoch !== workspaceEpochRef.current) {
+      return;
+    }
+    lastWorkspaceRefreshRef.current = Date.now();
+    setWorkspace(status);
   }, []);
 
   const reloadSettings = useCallback(async () => {
@@ -142,6 +155,7 @@ export function useRepositorySession({
       setOpening(true);
       setError(null);
       setDiagnostic(null);
+      const epoch = ++workspaceEpochRef.current;
       setWorkspace(null);
       try {
         const result = await openTab(path);
@@ -156,7 +170,7 @@ export function useRepositorySession({
           ipc.rememberRepository(openedPath),
         ])
           .then(([status, settings]) => {
-            if (repoRef.current?.path !== openedPath) {
+            if (epoch !== workspaceEpochRef.current || repoRef.current?.path !== openedPath) {
               return;
             }
             lastWorkspaceRefreshRef.current = Date.now();
