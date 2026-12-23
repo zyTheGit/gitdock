@@ -33,7 +33,11 @@ Tauri 2 + React 18 + Rust workspace 的 Git 桌面客户端。前端在 `src/`�
 
 ## 验证
 
-- 前端改动跑 `npm run build`（含 `tsc --noEmit`），整体检查跑 `npm run check`。
+- **增量检查原则**：日常改完代码后**不要全量执行** `npm run check` 或全仓测试，只针对本次修改的文件做格式、语法与静态检查：
+  - 前端 `.ts`/`.tsx`：TypeScript 类型/语法检查（`tsc --noEmit`），必要时只运行与改动直接相关的测试文件，不跑 `vite build` 全量打包。
+  - Rust `.rs`：对改动文件跑 `rustfmt --check`，并按所属 crate 定向执行 `cargo check -p <crate>`（必要时只跑相关测试目标）。
+  - 通用项：自查改动文件行数 ≤ 600 行；仅当改动了 i18n key / 文案或 `errors.ts` 时才额外跑 `node scripts/check-i18n.mjs`。
+  - 例外：用户明确要求「发版」、要求完整 `npm run check` 或明确要求全量验证时，才执行全量门禁。
 - 涉及窗口、终端、CSP 的改动，必须构建 release 并直接运行 GUI exe 验证；dev 模式与测试会掩盖 Windows 终端接管和 CSP 差异。
 
 ## 发布与跨平台防错（硬规则）
