@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** 暂存区左列（未暂存 / 已暂存 / 提交表单）宽度。 */
-export const STAGING_LIST_WIDTH = { min: 220, max: 640, reset: 320 } as const;
+export const STAGING_LIST_WIDTH = { min: 220, max: 640, reset: 360 } as const;
 
 const STORAGE_KEY = "git-graph.staging-lists-width";
 // 右侧 diff 至少保留的宽度：左列再宽也不能把 diff 挤没。

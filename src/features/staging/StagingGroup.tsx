@@ -1,4 +1,5 @@
 import { useMemo, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { Icon } from "../../assets/icons";
 import { useI18n } from "../../i18n";
 import { FileListModeToggle } from "../../shared/FileListModeToggle";
 import { buildFileTree } from "../../shared/fileTree";
@@ -114,7 +115,13 @@ export function StagingGroup({
 
   return (
     <section
-      className={dropTarget ? "staging-group is-drop-target" : "staging-group"}
+      className={[
+        "staging-group",
+        files.length === 0 ? "is-empty" : "",
+        dropTarget ? "is-drop-target" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       aria-label={title}
       onDragOver={onGroupDragOver}
       onDragLeave={onGroupDragLeave}
@@ -153,11 +160,14 @@ export function StagingGroup({
           </button>
           {onDiscardSelected && selectedPaths.length > 0 && (
             <button
-              className="danger"
+              type="button"
+              className="staging-group-icon-action danger"
               disabled={disabled}
+              title={t("staging.discardSelectedCount", { n: selectedPaths.length })}
+              aria-label={t("staging.discardSelectedCount", { n: selectedPaths.length })}
               onClick={() => onDiscardSelected(selectedPaths)}
             >
-              {t("staging.discardSelectedCount", { n: selectedPaths.length })}
+              <Icon name="trash" />
             </button>
           )}
         </div>

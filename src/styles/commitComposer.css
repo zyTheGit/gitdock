@@ -1,0 +1,100 @@
+/* 内嵌提交表单与提交消息（从 staging.css 纯拆分，保持级联位置在 refinement/viewsRedesign 之前） */
+
+.commit-message-label {
+  display: block;
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.commit-amend-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.commit-amend-row input {
+  accent-color: var(--accent);
+}
+
+.commit-amend-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 0;
+}
+
+.commit-amend-hints p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--warning);
+}
+
+/* 内嵌提交表单（T03）：固定在左栏底部（不参与列表滚动）、可折叠，不遮挡右侧 diff。 */
+.commit-composer {
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.commit-composer-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  text-align: left;
+}
+
+.commit-composer-toggle[aria-expanded="false"] .file-tree-chevron {
+  transform: rotate(-90deg);
+}
+
+.commit-composer-hint {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+.commit-composer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+
+.commit-composer-input {
+  min-height: 84px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.commit-composer-error {
+  margin: 0;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+/* 提交模板预填提示（ADR-0034）：只做一行轻提示，不抢占输入区高度。 */
+.commit-template-hint {
+  margin: 0;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.commit-composer-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.commit-composer-actions button {
+  padding: 3px 12px;
+  font-size: 12px;
+}

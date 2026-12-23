@@ -46,6 +46,7 @@ import { tag } from "./tag";
 import { info } from "./info";
 import { close } from "./close";
 import { plus } from "./plus";
+import { minus } from "./minus";
 import { swap } from "./swap";
 import { dock } from "./dock";
 
@@ -99,6 +100,7 @@ const ICONS = {
   info,
   close,
   plus,
+  minus,
   swap,
   dock,
 } satisfies Record<string, IconSpec>;

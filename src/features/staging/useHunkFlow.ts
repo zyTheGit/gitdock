@@ -94,7 +94,8 @@ export function hunkActionsAllowed(
   diff: FileDiffDto | null,
   status: StagingStatusDto | null,
 ): boolean {
-  if (!selection || !diff) {
+  // 切换文件过渡期间 diff 仍属于上一个文件，不能把旧 hunk 的操作入口暴露给新选择。
+  if (!selection || !diff || diff.path !== selection.path) {
     return false;
   }
   if (diff.binary || diff.too_large || diff.gitlink || diff.truncated) {

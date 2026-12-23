@@ -123,10 +123,10 @@ export function StagingView({
     }
   }, []);
 
+  // 切换文件保留旧 diff 过渡（FileDiffView 在头部显示 loading），避免整块白屏闪烁。
   const select = useCallback(async (target: Selection) => {
     setSelection(target);
     const requestId = ++requestIdRef.current;
-    setDiff(null);
     setDiffLoading(true);
     try {
       const next = await ipc.readStagingDiff(
@@ -230,17 +230,44 @@ export function StagingView({
     }
   }, [status, selection, select]);
 
-  // 文件经 stage/unstage 或外部操作换边后，清掉失效的选择。
+  // 文件经 stage/unstage/discard 或外部操作离开当前列后，优先衔接同列相邻文件；
+  // 同列已空且该文件换到对侧时跟随过去，仅当两侧都不存在时才清空选择。
+  // 记录上一次确认有效的状态快照，用于在选中文件离开时取旧下标衔接相邻文件。
+  const lastCommittedStatusRef = useRef<StagingStatusDto | null>(null);
   useEffect(() => {
     if (!status || !selection) {
+      lastCommittedStatusRef.current = status;
       return;
     }
     const list = selection.side === "staged" ? status.staged : status.unstaged;
-    if (!list.some((file) => file.path === selection.path)) {
-      setSelection(null);
-      setDiff(null);
+    if (list.some((file) => file.path === selection.path)) {
+      lastCommittedStatusRef.current = status;
+      return;
     }
-  }, [status, selection]);
+    const prevStatus = lastCommittedStatusRef.current;
+    const prevList = prevStatus
+      ? selection.side === "staged"
+        ? prevStatus.staged
+        : prevStatus.unstaged
+      : [];
+    const prevIndex = Math.max(
+      0,
+      prevList.findIndex((file) => file.path === selection.path),
+    );
+    if (list.length > 0) {
+      const neighbor = list[Math.min(prevIndex, list.length - 1)];
+      void select({ path: neighbor.path, side: selection.side });
+      return;
+    }
+    const otherSide: Side = selection.side === "staged" ? "unstaged" : "staged";
+    const otherList = otherSide === "staged" ? status.staged : status.unstaged;
+    if (otherList.some((file) => file.path === selection.path)) {
+      void select({ path: selection.path, side: otherSide });
+      return;
+    }
+    setSelection(null);
+    setDiff(null);
+  }, [status, selection, select]);
 
   // 终端/LazyGit 等外部操作同样会改变 index：复用会话层单调计数静默重载，不再重复订阅事件。
   useEffect(() => {
@@ -275,7 +302,6 @@ export function StagingView({
         return;
       }
       const kind = side === "unstaged" ? "stage_files" : "unstage_files";
-      const previous = selection;
       setBusy(true);
       setError(null);
       try {
@@ -285,23 +311,16 @@ export function StagingView({
           return;
         }
         setChecked({});
-        const next = await load(true);
+        await load(true);
+        // 选择衔接统一交给上面的状态协调 effect，避免先清掉选择再恢复造成双次读取。
         await onMutatedRef.current(outcomeText(outcome));
-        if (next) {
-          const target: Side = side === "unstaged" ? "staged" : "unstaged";
-          const list = target === "staged" ? next.staged : next.unstaged;
-          const moved = previous ? list.find((file) => file.path === previous.path) : undefined;
-          if (moved) {
-            void select({ path: moved.path, side: target });
-          }
-        }
       } catch (err) {
         setError(errorText(err));
       } finally {
         setBusy(false);
       }
     },
-    [load, select, selection, writeDisabled],
+    [load, writeDisabled],
   );
 
   useEffect(() => {

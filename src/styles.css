@@ -14,6 +14,8 @@
 @import "./styles/compareSummary.css";
 @import "./styles/compareCommits.css";
 @import "./styles/staging.css";
+@import "./styles/commitComposer.css";
+@import "./styles/stash.css";
 @import "./styles/search.css";
 @import "./styles/controls.css";
 @import "./styles/dialogs.css";
