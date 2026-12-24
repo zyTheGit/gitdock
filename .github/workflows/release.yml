@@ -15,6 +15,11 @@ on:
         description: '要发布的 tag（如 v1.0.3）'
         required: true
         type: string
+      skip_macos:
+        description: '跳过 macOS 门禁与 dmg 构建（macOS runner 池紧张时先发 Windows/Linux）'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: release-${{ inputs.tag || github.ref }}
@@ -75,6 +80,7 @@ jobs:
   # 发版 tag 与触发它的 main push 指向同一 commit，CI 已跑过 macOS 全量门禁，
   # 这里直接复核该 commit 的 CI 结果，不重复申请 macOS runner。
   verify-macos:
+    if: ${{ inputs.skip_macos != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -124,18 +130,23 @@ jobs:
 
   build:
     needs: [verify, verify-macos, licenses]
+    # 手动指定 skip_macos 时允许 verify-macos 为 skipped；其余情况仍要求全部门禁通过。
+    if: >-
+      ${{
+        always() &&
+        needs.verify.result == 'success' &&
+        needs.licenses.result == 'success' &&
+        (needs.verify-macos.result == 'success' || needs.verify-macos.result == 'skipped')
+      }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # 只打 NSIS：targets 为 all 时 MSI 会再耗一遍构建，且 Release 里出现两套包。
-          - os: windows-latest
-            bundles: nsis
-          - os: ubuntu-22.04
-            bundles: deb
-          # macOS 取 Apple Silicon（macos-latest = arm64）；Intel 延后到 G4 评估。
-          - os: macos-latest
-            bundles: dmg
+        include: >-
+          ${{
+            inputs.skip_macos == true &&
+            fromJSON('[{"os":"windows-latest","bundles":"nsis"},{"os":"ubuntu-22.04","bundles":"deb"}]') ||
+            fromJSON('[{"os":"windows-latest","bundles":"nsis"},{"os":"ubuntu-22.04","bundles":"deb"},{"os":"macos-latest","bundles":"dmg"}]')
+          }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
