@@ -206,6 +206,9 @@ jobs:
 
   publish:
     needs: build
+    # 上游 build 带 always() 时，GitHub Actions 默认会跳过未显式声明 if 的下游任务；
+    # 这里显式限定仅在 build 成功时发布，兼容 verify-macos 被 skip_macos 跳过的场景。
+    if: ${{ always() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download bundle artifacts
